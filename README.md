@@ -1,6 +1,6 @@
-# Tela Studio v1.4（非官方可视化启动与创作中台）
+# Tela Studio v1.7（非官方可视化启动与创作中台）
 
-为 [sfumato-ai/tela](https://github.com/sfumato-ai/tela) 打造的第三方可视化 Web 工作台，提供一键环境自检、模型下载/ComfyUI 复用，以及角色换人、超清生图、有声视频三大界面。
+为 [sfumato-ai/tela](https://github.com/sfumato-ai/tela) 打造的第三方可视化 Web 工作台，提供一键环境自检、模型下载/ComfyUI 复用，以及角色换人、超清多参生图、多参 Ref2VA / 首尾帧 FL2VA 有声视频、官方标准提示词模板等完整界面。
 
 > **说明**：本项目为非官方社区前端，与 Sfumato AI 官方无关，**不包含** `tela` 主程序、CUDA 运行库或任何模型权重。
 
@@ -9,7 +9,8 @@
 ## 一、使用条件（需要提前手动准备什么）
 
 ### 需要你自己提前准备
-1. **系统与显卡**：Windows 10 / 11 + NVIDIA 显卡（显存建议 ≥ 6GB，推荐 12GB / 24GB+），提前安装好 [NVIDIA 官方显卡驱动](https://www.nvidia.cn/geforce/drivers/)（建议 **550+** 版本，支持 CUDA 12）。
+1. **系统与显卡**：Windows 10 / 11 + NVIDIA 显卡（RTX 20 / 30 / 40 / 50 系，显存 ≥ 6GB，推荐 12GB / 24GB+），提前安装好 [NVIDIA 官方显卡驱动](https://www.nvidia.cn/geforce/drivers/)（建议 **550+** 版本，支持 CUDA 12）。
+   - *内存提示*：若物理内存 ≤ 32GB，建议在 Windows 虚拟内存里设置 **45GB–65GB**（放在 SSD 上），防止流式加载 27GB 文本编码器时闪退。
 2. **Python 环境（3.9+，推荐 3.10–3.12）**：请提前安装 [Python 官方版本](https://www.python.org/downloads/windows/)（安装时勾选 `Add python.exe to PATH`；如电脑已有 Anaconda / Miniconda 或 ComfyUI 便携包，启动脚本也可自动识别）。
 3. **Tela 核心引擎（本仓库不含，需手动下载）**：
    前往 [sfumato-ai/tela Releases](https://github.com/sfumato-ai/tela/releases) 下载最新 Windows 压缩包并解压（内含 `bin/tela.exe`、`assets/`、`presets/` 等）。

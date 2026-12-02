@@ -143,7 +143,6 @@ def discover_nvidia_cuda_bin_dirs() -> list[Path]:
                 seen.add(key)
                 found.append(p)
 
-    # 1. Official NVIDIA pip packages (nvidia-cuda-runtime-cu12 / nvidia-cublas-cu12) & PyTorch libs
     site_roots: list[Path] = []
     try:
         for sp in site.getsitepackages():
@@ -160,7 +159,6 @@ def discover_nvidia_cuda_bin_dirs() -> list[Path]:
         if sp:
             site_roots.append(Path(sp))
 
-    # Also inspect configured ComfyUI environment if present
     cfg_models = load_config().get("models_dir", "")
     if cfg_models:
         mp = Path(cfg_models)
@@ -177,7 +175,6 @@ def discover_nvidia_cuda_bin_dirs() -> list[Path]:
         ):
             _add(root / rel)
 
-    # 2. System-installed official NVIDIA CUDA 12 Toolkit
     cuda_root = Path(r"C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA")
     if cuda_root.is_dir():
         for ver_dir in sorted(cuda_root.glob("v12.*"), reverse=True):
@@ -267,6 +264,58 @@ def inspect_nvidia_driver() -> dict[str, Any]:
     return res
 
 
+def get_host_ram_gb() -> float:
+    if os.name == "nt":
+        try:
+            import ctypes
+
+            class MEMORYSTATUSEX(ctypes.Structure):
+                _fields_ = [
+                    ("dwLength", ctypes.c_ulong),
+                    ("dwMemoryLoad", ctypes.c_ulong),
+                    ("ullTotalPhys", ctypes.c_ulonglong),
+                    ("ullAvailPhys", ctypes.c_ulonglong),
+                    ("ullTotalPageFile", ctypes.c_ulonglong),
+                    ("ullAvailPageFile", ctypes.c_ulonglong),
+                    ("ullTotalVirtual", ctypes.c_ulonglong),
+                    ("ullAvailVirtual", ctypes.c_ulonglong),
+                    ("sullAvailExtendedVirtual", ctypes.c_ulonglong),
+                ]
+
+            stat = MEMORYSTATUSEX()
+            stat.dwLength = ctypes.sizeof(stat)
+            if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(stat)):
+                return round(stat.ullTotalPhys / (1024**3), 1)
+        except Exception:
+            pass
+    else:
+        try:
+            pages = os.sysconf("SC_PHYS_PAGES")
+            page_size = os.sysconf("SC_PAGE_SIZE")
+            return round((pages * page_size) / (1024**3), 1)
+        except Exception:
+            pass
+    return 0.0
+
+
+def compute_vram_budget_flags(vram_total_gb: float, vram_policy: str) -> list[str]:
+    """Computes exact --vram-budget and --qkv-chunk flags for RTX 30/40/50 6GB~24GB+ GPUs."""
+    if vram_policy == "low_vram":
+        return ["--vram-budget", "6gb", "--qkv-chunk", "auto"]
+    if vram_total_gb <= 0:
+        return ["--qkv-chunk", "auto"]
+    if vram_total_gb <= 8.8:
+        # 6GB ~ 8GB cards (RTX 3060 8G, 3070, 4060 8G, etc.)
+        return ["--vram-budget", "6gb", "--qkv-chunk", "auto"]
+    if vram_total_gb <= 13.0:
+        # 10GB ~ 12GB cards (RTX 3080 10G, 3060 12G, 4070 12G, etc.)
+        return ["--vram-budget", "10gb", "--qkv-chunk", "auto"]
+    if vram_total_gb <= 17.5:
+        # 16GB cards (RTX 4060Ti 16G, 4080 16G, 5070Ti 16G — W4A8 Ref2VA peaks at 17.1 GiB without budget!)
+        return ["--vram-budget", "14gb", "--qkv-chunk", "auto"]
+    return ["--qkv-chunk", "auto"]
+
+
 def list_windows_drives() -> list[dict[str, Any]]:
     drives: list[dict[str, Any]] = []
     if os.name == "nt":
@@ -300,7 +349,7 @@ def run_tela_doctor(models_dir: str = "") -> dict[str, Any]:
         "gpu_name": "未检测到 (需先补齐运行库或驱动)",
         "vram_total_gb": 0.0,
         "vram_free_gb": 0.0,
-        "ram_total_gb": 0.0,
+        "ram_total_gb": get_host_ram_gb(),
         "vram_tier": "mid",
         "raw_output": "",
     }
@@ -515,7 +564,7 @@ class TaskManager:
 
 
 TASKS = TaskManager()
-app = FastAPI(title="Tela Studio (Unofficial Web UI)", version="1.4.0")
+app = FastAPI(title="Tela Studio (Unofficial Web UI)", version="1.7.0")
 app.mount("/outputs", StaticFiles(directory=str(OUTPUT_DIR)), name="outputs")
 app.mount("/static", StaticFiles(directory=str(STUDIO_DIR / "static")), name="static")
 
@@ -601,12 +650,13 @@ def seconds_to_h3_frames(sec: float) -> int:
 def select_quant_and_lora_flags(
     checkpoint: str,
     lora_file: str,
-    vram_tier: str,
+    vram_total_gb: float,
     vram_policy: str,
 ) -> list[str]:
     flags: list[str] = []
     is_int4 = "int4" in checkpoint.lower()
     if is_int4:
+        # On <= 8.5GB cards or explicit speed policy, W4A4 (dit=int4) is fastest & lightest; W4A8 gives highest fidelity
         if vram_policy == "speed":
             flags += ["--quant", "dit=int4"]
         else:
@@ -615,11 +665,7 @@ def select_quant_and_lora_flags(
         flags += ["--quant", "dit=int8"]
 
     flags += ["--quant", "vae-dec=int8"]
-
-    if vram_policy == "low_vram" or vram_tier == "low":
-        flags += ["--vram-budget", "6gb"]
-    elif vram_tier == "mid" and not is_int4:
-        flags += ["--vram-budget", "12gb"]
+    flags += compute_vram_budget_flags(vram_total_gb, vram_policy)
 
     flags += ["--lora", "none"]
     if lora_file and lora_file != "none":
@@ -662,7 +708,7 @@ class SettingsReq(BaseModel):
 
 
 class PolishPromptReq(BaseModel):
-    mode: str  # image | video | swap
+    mode: str  # image | video_base | video_multiref | video_fl2va | swap
     raw_text: str
     has_ref_image: bool = False
     blur_mode: str = "full_body"
@@ -675,6 +721,7 @@ class ImageGenReq(BaseModel):
     aspect: str = "9:16"  # 9:16 | 16:9 | 3:4 | 1:1
     megapixels: str = "4mp"  # 4mp | 8mp | 16mp
     ref_image: str = ""
+    ref_images: list[str] = []  # Native H3 multi-image reference (<Picture 1> .. <Picture 9>)
     steps: int = 25
     seed: int = -1
 
@@ -683,10 +730,15 @@ class VideoGenReq(BaseModel):
     checkpoint: str
     lora: str
     prompt: str
+    video_submode: str = "standard"  # standard | multiref | fl2va
     ref_image: str = ""
+    ref_items: list[str] = []  # Mixed multi-modal refs: images (<Picture N>), videos (<Video N>), audio (<Audio N>)
+    first_frame: str = ""
+    last_frame: str = ""
+    audio_file: str = ""  # Optional external soundtrack/voice file for --audio <path>
     size: str = "1280x704"
     seconds: int = 5
-    audio_mode: str = "generate"  # generate | none
+    audio_mode: str = "generate"  # generate | forced | custom_file | none
     seed: int = -1
 
 
@@ -695,6 +747,7 @@ class SwapGenReq(BaseModel):
     lora: str
     use_codecopsd: bool = False
     role_image: str
+    extra_ref_images: list[str] = []  # Optional outfit/prop/scene refs (<Picture 2>, <Picture 3>...)
     guide_video: str
     role_desc: str
     custom_prompt: str = ""
@@ -727,8 +780,10 @@ def api_status() -> dict[str, Any]:
     scan = scan_models_directory(models_path)
     return {
         "config": cfg,
+        "llm_enabled": bool(cfg.get("llm_api_base", "").strip() and cfg.get("llm_api_key", "").strip()),
         "env": {
             "root_dir": str(ROOT_DIR),
+            "ram_total_gb": doctor.get("ram_total_gb") or get_host_ram_gb(),
             "tela_exe_ok": TELA_EXE.is_file(),
             "cublas_ok": cuda_info["ok"],
             "cuda_missing_dlls": cuda_info["missing_dlls"],
@@ -1311,7 +1366,7 @@ def api_oneclick_bootstrap(req: NewbieBootstrapReq) -> dict[str, Any]:
         for item in scan["catalog"]
         if bundle in item.get("required_for", []) and not item.get("installed")
     ]
-    bundle_label = "魔搭满速全家桶" if bundle == "newbie_ms" else "轻量 INT4 全家桶"
+    bundle_label = {"newbie_ms": "24G+魔搭满速全家桶", "newbie_lite": "6G-16G甜品卡INT4全家桶", "image_only": "超清生图极简包"}.get(bundle, "轻量 INT4 全家桶")
     TASKS.start_task(
         "download",
         f"一键全自动配齐：CUDA 12 + FFmpeg + {bundle_label}",
@@ -1377,12 +1432,22 @@ async def api_upload_file(file: UploadFile = File(...)) -> dict[str, Any]:
     dst = OUTPUT_DIR / "uploads" / out_name
     content = await file.read()
     dst.write_bytes(content)
-    meta = probe_media_file(dst) if ext in (".mp4", ".mov", ".mkv", ".webm", ".avi") else {}
+    if ext in (".mp4", ".mov", ".mkv", ".webm", ".avi"):
+        media_type = "video"
+        meta = probe_media_file(dst)
+    elif ext in (".wav", ".mp3", ".m4a", ".flac", ".aac", ".ogg"):
+        media_type = "audio"
+        meta = probe_media_file(dst)
+    else:
+        media_type = "image"
+        meta = {}
     return {
         "ok": True,
         "path": str(dst),
         "url": f"/outputs/uploads/{out_name}",
         "filename": out_name,
+        "orig_name": file.filename or out_name,
+        "media_type": media_type,
         "meta": meta,
     }
 
@@ -1425,85 +1490,85 @@ def api_polish_prompt(req: PolishPromptReq) -> dict[str, str]:
     cfg = load_config()
     text = req.raw_text.strip()
     if not text:
-        raise HTTPException(status_code=400, detail="请先输入画面或人物描述")
+        raise HTTPException(status_code=400, detail="请先输入简要画面或角色要点，再调用 AI 扩写")
+    if not (cfg.get("llm_api_base", "").strip() and cfg.get("llm_api_key", "").strip()):
+        raise HTTPException(status_code=400, detail="尚未在右上角『⚙ 设置』配置大模型 API Key；无 AI 接口时请直接使用『📋 插入官方标准模板』。")
 
-    # Optional LLM API polish if configured by user
-    if cfg.get("llm_api_base"):
-        try:
-            base_url = cfg["llm_api_base"].rstrip("/")
-            if not base_url.endswith("/chat/completions"):
-                base_url = base_url + "/chat/completions"
-            sys_prompt = (
-                "You are an expert prompt engineer for MiniMax-H3 (Hailuo 3.0) audio-video model. "
-                "Convert the user's Chinese/rough description into one concise, vivid English prompt. "
-                "Output ONLY the final English prompt without quotes or explanations."
-            )
-            if req.mode == "swap":
-                target_subject = "blurred person" if req.blur_mode != "none" else "person"
-                bg_clause = "Keep the background, camera motion, and body movement from <Video 1>." if req.keep_bg else ""
-                sys_prompt += (
-                    f" Structure strictly as: 'Replace the {target_subject} in <Video 1> with [character description] "
-                    f"from <Picture 1>, preserving exact facial structure, hairstyle, and clothing from <Picture 1>. {bg_clause}'"
-                )
-            elif req.has_ref_image:
-                sys_prompt += " Reference the character in the input photo strictly using the exact tag <Picture 1>."
+    base_url = cfg["llm_api_base"].strip().rstrip("/")
+    if not base_url.endswith("/chat/completions"):
+        base_url = base_url + "/chat/completions"
 
-            headers = {"Content-Type": "application/json"}
-            if cfg.get("llm_api_key"):
-                headers["Authorization"] = f"Bearer {cfg['llm_api_key']}"
-            resp = requests.post(
-                base_url,
-                headers=headers,
-                json={
-                    "model": cfg.get("llm_model") or "deepseek-chat",
-                    "messages": [
-                        {"role": "system", "content": sys_prompt},
-                        {"role": "user", "content": text},
-                    ],
-                    "temperature": 0.4,
-                },
-                timeout=20,
-            )
-            if resp.ok:
-                out = resp.json()["choices"][0]["message"]["content"].strip().strip('"')
-                if out:
-                    return {"prompt": out, "engine": "llm"}
-        except Exception:
-            pass
-
-    # Built-in Zero-Dependency Offline Smart Composer (Qwen3-VL natively understands bilingual cues!)
     if req.mode == "swap":
-        subj = "blurred dancer and person" if req.blur_mode != "none" else "person"
-        bg_part = (
-            "matching exact choreography, graceful body movement, stage/scene background, camera motion, and lighting from <Video 1>."
+        target_subject = "blurred person" if req.blur_mode != "none" else "person"
+        bg_clause = (
+            "Keep the exact choreography, body movement, scene background, camera motion, and lighting from <Video 1>."
             if req.keep_bg
-            else "matching exact choreography, body movement, and camera motion from <Video 1>."
+            else "Keep the exact choreography, body movement, and camera motion from <Video 1>."
         )
-        composed = (
-            f"Replace the {subj} in <Video 1> with the character ({text}) from <Picture 1>, "
-            f"preserving exact facial structure, hairstyle, and complete outfit from <Picture 1>, {bg_part}"
+        sys_prompt = (
+            "You are the official prompt engineer for sfumato-ai/tela Ref2VA character swap. "
+            "Rewrite the user's character notes into ONE concise English prompt strictly following Tela's anti-suppression format: "
+            f"'Replace the {target_subject} in <Video 1> with [detailed character appearance, hair, and outfit] from <Picture 1>, "
+            f"preserving exact facial structure, hairstyle, and outfit from <Picture 1>. {bg_clause}' "
+            "Preserve any <Picture 2>, <Picture 3> tags if present. Output ONLY the prompt."
         )
-        return {"prompt": composed, "engine": "template"}
-    if req.mode == "image":
-        if req.has_ref_image:
-            return {
-                "prompt": f"Candid 35mm cinema portrait of the person from <Picture 1>, {text}, natural skin texture, crisp focus, cinematic lighting",
-                "engine": "template",
-            }
-        return {
-            "prompt": f"{text}, photorealistic 35mm photography, natural lighting, intricate details, sharp focus",
-            "engine": "template",
-        }
-    # video mode
-    if req.has_ref_image:
-        return {
-            "prompt": f"Animate <Picture 1>: {text}, smooth cinematic camera motion, natural movement, synchronized stereo ambience",
-            "engine": "template",
-        }
-    return {
-        "prompt": f"Cinematic shot: {text}, fluid natural motion, rich lighting, synchronized 32kHz stereo soundscape",
-        "engine": "template",
+    elif req.mode == "image":
+        sys_prompt = (
+            "You are the official prompt engineer for sfumato-ai/tela MiniMax-H3-Image photography. "
+            "Rewrite the user's idea into a concrete, photographic English prompt (shot framing, outfit fabric textures, "
+            "environment details, optical lens & lighting like 35mm natural light or direct flash, natural skin pores). "
+            "Avoid tag spam like 'masterpiece, 8k, best quality'. Keep any <Picture N> tags intact. Output ONLY the prompt."
+        )
+    elif req.mode == "video_multiref":
+        sys_prompt = (
+            "You are the official MiniMax-H3 Ref2VA prompt writer (following MiniMax's h3-prompt-writing SKILL.md). "
+            "Rewrite the user's request into the exact 6-section English H3 Ref2VA format in this strict order:\n"
+            "subject_definitions:\n"
+            "summary:\n"
+            "retention_analysis:\n"
+            "detailed_description:\n"
+            "overall_soundscape:\n"
+            "non_diegetic_music:\n"
+            "Keep <Picture N>, <Video N>, <Audio N> labels consistent across sections, and keep spoken dialogue in its original language inside quotes. "
+            "Output ONLY the 6-section prompt."
+        )
+    else:
+        sys_prompt = (
+            "You are the official MiniMax-H3 T2VA/I2VA/FL2VA prompt writer (following MiniMax's h3-prompt-writing SKILL.md). "
+            "Rewrite the user's idea into the exact 3-section English H3 Base format in this strict order:\n"
+            "integrated_multimodal_description:\n"
+            "overall_soundscape:\n"
+            "non_diegetic_music:\n"
+            "Describe concrete camera moves ([pan], [zoom], [static], tracking), continuous physical actions, and preserve any <Picture N>, || cuts, or quoted Chinese dialogue verbatim. "
+            "Output ONLY the 3-section prompt."
+        )
+
+    headers = {
+        "Content-Type": "application/json",
+        "Authorization": f"Bearer {cfg['llm_api_key'].strip()}",
     }
+    try:
+        resp = requests.post(
+            base_url,
+            headers=headers,
+            json={
+                "model": cfg.get("llm_model") or "deepseek-chat",
+                "messages": [
+                    {"role": "system", "content": sys_prompt},
+                    {"role": "user", "content": text},
+                ],
+                "temperature": 0.35,
+            },
+            timeout=25,
+        )
+        if not resp.ok:
+            raise HTTPException(status_code=502, detail=f"大模型接口返回错误 ({resp.status_code}): {resp.text[:160]}")
+        out = resp.json()["choices"][0]["message"]["content"].strip()
+        return {"prompt": out, "engine": "llm"}
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"调用大模型 API 失败: {exc}")
 
 
 # ==============================================================================
@@ -1525,6 +1590,40 @@ IMAGE_SIZE_MAP = {
 }
 
 
+_TELA_RENDER_HELP_CACHE: str | None = None
+
+
+def _get_tela_render_help() -> str:
+    global _TELA_RENDER_HELP_CACHE
+    if _TELA_RENDER_HELP_CACHE is not None:
+        return _TELA_RENDER_HELP_CACHE
+    if not TELA_EXE.is_file():
+        return ""
+    try:
+        proc = subprocess.run(
+            [str(TELA_EXE), "render", "--help"],
+            cwd=str(BIN_DIR),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=6,
+            creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+        )
+        _TELA_RENDER_HELP_CACHE = (proc.stdout or "") + "\n" + (proc.stderr or "")
+        return _TELA_RENDER_HELP_CACHE
+    except Exception:
+        return ""
+
+
+def _is_video_path(p: str) -> bool:
+    return Path(p).suffix.lower() in (".mp4", ".mov", ".mkv", ".webm", ".avi")
+
+
+def _is_audio_path(p: str) -> bool:
+    return Path(p).suffix.lower() in (".wav", ".mp3", ".m4a", ".flac", ".aac", ".ogg")
+
+
 def _worker_gen_image(req: ImageGenReq, cfg: dict[str, Any], vram_tier: str) -> dict[str, Any]:
     models_dir = cfg["models_dir"]
     size = IMAGE_SIZE_MAP.get((req.aspect, req.megapixels), "1728x2368")
@@ -1533,6 +1632,7 @@ def _worker_gen_image(req: ImageGenReq, cfg: dict[str, Any], vram_tier: str) -> 
     out_path = OUTPUT_DIR / "images" / out_name
 
     is_int4 = "int4" in req.checkpoint.lower()
+    is_h3_image_ckpt = "image" in req.checkpoint.lower()
     quant_dit = "dit=w4a8" if is_int4 else "dit=int8"
     cmd = [
         str(TELA_EXE),
@@ -1551,8 +1651,11 @@ def _worker_gen_image(req: ImageGenReq, cfg: dict[str, Any], vram_tier: str) -> 
         "euler",
         "--cfg",
         "1.0",
-        "--steps",
-        str(req.steps),
+    ]
+    # Native H3-Image checkpoint auto-detects 6-step PDD when steps is left to default
+    if not (is_h3_image_ckpt and req.steps == 25):
+        cmd += ["--steps", str(req.steps)]
+    cmd += [
         "--size",
         size,
         "--frames",
@@ -1560,22 +1663,30 @@ def _worker_gen_image(req: ImageGenReq, cfg: dict[str, Any], vram_tier: str) -> 
         "--seed",
         str(req.seed),
     ]
-    if vram_tier == "low" or cfg.get("vram_policy") == "low_vram":
-        cmd += ["--vram-budget", "6gb"]
-    if req.ref_image.strip():
-        ref_p = req.ref_image.strip()
-        prompt = req.prompt.strip()
-        if "<Picture 1>" not in prompt:
-            prompt = f"Portrait of the person from <Picture 1>, {prompt}"
-        cmd += ["--ref", f"{ref_p}:640x768", "--prompt", prompt]
-    else:
-        cmd += ["--prompt", req.prompt.strip()]
-    cmd += ["-o", str(out_path)]
+    cmd += compute_vram_budget_flags(float(vram_tier) if isinstance(vram_tier, (int, float)) else 0.0, cfg.get("vram_policy", "auto"))
 
-    TASKS.log(f"执行超清生图 ({size}) ...")
+    refs = [r.strip() for r in req.ref_images if r.strip()]
+    if not refs and req.ref_image.strip():
+        refs = [req.ref_image.strip()]
+    refs = refs[:9]
+
+    prompt = req.prompt.strip()
+    if refs:
+        mp_cap = "0.92mp" if len(refs) <= 2 else "0.5mp"
+        for rp in refs:
+            cmd += ["--ref", f"{rp}:{mp_cap}"]
+        if "<Picture" not in prompt:
+            if len(refs) == 1:
+                prompt = f"Portrait of the character from <Picture 1>, {prompt}"
+            else:
+                pic_tags = " and ".join(f"<Picture {i}>" for i in range(1, len(refs) + 1))
+                prompt = f"Compose scene combining {pic_tags}: {prompt}"
+
+    cmd += ["--prompt", prompt, "-o", str(out_path)]
+    TASKS.log(f"执行超清生图 ({size}, 参考图数={len(refs)}) ...")
     rc = TASKS.run_cmd(cmd)
     if rc != 0 or not out_path.is_file():
-        raise RuntimeError("生图执行失败，请检查右侧终端日志。")
+        raise RuntimeError("生图执行失败，请打开调试日志查看具体原因。")
     return {
         "kind": "image",
         "url": f"/outputs/images/{out_name}",
@@ -1591,6 +1702,22 @@ def _worker_gen_video(req: VideoGenReq, cfg: dict[str, Any], vram_tier: str) -> 
     out_name = f"vid_{ts}_{req.seconds}s.mp4"
     out_path = OUTPUT_DIR / "videos" / out_name
 
+    # Resolve audio argument (--audio generate | forced | <path> | none)
+    audio_arg = req.audio_mode
+    if req.audio_mode == "custom_file":
+        if req.audio_file.strip() and Path(req.audio_file.strip()).is_file():
+            audio_arg = req.audio_file.strip()
+        else:
+            audio_arg = "generate"
+    elif req.audio_mode == "forced":
+        # Ensure at least one input video has an audio track; otherwise fallback to generate
+        cand_vids = [p for p in req.ref_items if _is_video_path(p)]
+        if cand_vids and any(probe_media_file(Path(v)).get("has_audio") for v in cand_vids):
+            audio_arg = "forced"
+        else:
+            TASKS.log("提示：参考素材中未检测到原视频音轨，已自动切换为 AI 同步立体声生成 (generate)。")
+            audio_arg = "generate"
+
     cmd = [
         str(TELA_EXE),
         "render",
@@ -1604,7 +1731,7 @@ def _worker_gen_video(req: VideoGenReq, cfg: dict[str, Any], vram_tier: str) -> 
         "--frames",
         str(frames),
         "--audio",
-        req.audio_mode,
+        audio_arg,
         "--seed",
         str(req.seed),
     ]
@@ -1612,19 +1739,69 @@ def _worker_gen_video(req: VideoGenReq, cfg: dict[str, Any], vram_tier: str) -> 
         cmd += ["--sampler", "euler", "--cfg", "1.0", "--shift", "6/3", "--steps", "8"]
 
     if req.seconds > 10:
-        cmd += ["--window-frames", "141", "--window-overlap", "39", "--spark", "on"]
+        cmd += ["--window-frames", "141", "--window-overlap", "39", "--window-rope", "local", "--spark", "on"]
 
     prompt = req.prompt.strip()
-    if req.ref_image.strip():
-        if "<Picture 1>" not in prompt:
-            prompt = f"Animate <Picture 1>: {prompt}"
-        cmd += ["--ref", f"{req.ref_image.strip()}:1024"]
-    cmd += ["--prompt", prompt, "-o", str(out_path)]
+    submode = req.video_submode or "standard"
 
-    TASKS.log(f"执行有声视频生成 ({req.size}, {req.seconds}秒 / {frames}帧) ...")
+    if submode == "fl2va":
+        help_txt = _get_tela_render_help()
+        ff = req.first_frame.strip()
+        lf = req.last_frame.strip()
+        if not ff and not lf:
+            raise RuntimeError("首尾帧模式下请至少上传一张『起始首帧图』或『结束尾帧图』。")
+        if "--first-frame" in help_txt and "--last-frame" in help_txt:
+            if ff:
+                cmd += ["--first-frame", ff]
+            if lf:
+                cmd += ["--last-frame", lf]
+        elif "--last-ref" in help_txt and ff and lf:
+            cmd += ["--ref", f"{ff}:0.92mp", "--last-ref", f"{lf}:0.92mp"]
+        else:
+            if ff:
+                cmd += ["--ref", f"{ff}:0.92mp"]
+            if lf:
+                cmd += ["--ref", f"{lf}:0.92mp"]
+            if ff and lf and "fl2va" not in req.checkpoint.lower() and "<Picture" not in prompt:
+                prompt = (
+                    f"<Picture 1> is the exact opening frame at 0.00 seconds, transitioning smoothly until the final frame matches <Picture 2>: {prompt}"
+                )
+    elif submode == "multiref":
+        items = [x.strip() for x in req.ref_items if x.strip()][:12]
+        if not items:
+            raise RuntimeError("多参模式下请至少添加 1 个参考素材（图片/视频/音频）。")
+        img_count = sum(1 for x in items if not _is_video_path(x) and not _is_audio_path(x))
+        mp_cap = "0.92mp" if img_count <= 2 else "0.5mp"
+        for it in items:
+            if _is_video_path(it) or _is_audio_path(it):
+                cmd += ["--ref", it]
+            else:
+                cmd += ["--ref", f"{it}:{mp_cap}"]
+        if "<Picture" not in prompt and "<Video" not in prompt and "<Audio" not in prompt:
+            tags: list[str] = []
+            p_idx, v_idx, a_idx = 0, 0, 0
+            for it in items:
+                if _is_video_path(it):
+                    v_idx += 1
+                    tags.append(f"<Video {v_idx}>")
+                elif _is_audio_path(it):
+                    a_idx += 1
+                    tags.append(f"<Audio {a_idx}>")
+                else:
+                    p_idx += 1
+                    tags.append(f"<Picture {p_idx}>")
+            prompt = f"Using multimodal references ({', '.join(tags)}): {prompt}"
+    else:
+        if req.ref_image.strip():
+            if "<Picture 1>" not in prompt:
+                prompt = f"Animate <Picture 1>: {prompt}"
+            cmd += ["--ref", f"{req.ref_image.strip()}:0.92mp"]
+
+    cmd += ["--prompt", prompt, "-o", str(out_path)]
+    TASKS.log(f"执行有声视频渲染 (子模式={submode}, 尺寸={req.size}, 时长={req.seconds}秒/{frames}帧) ...")
     rc = TASKS.run_cmd(cmd)
     if rc != 0 or not out_path.is_file():
-        raise RuntimeError("视频生成未成功，请检查右侧终端日志。")
+        raise RuntimeError("视频生成未成功，请打开调试日志查看详情。")
     return {
         "kind": "video",
         "url": f"/outputs/videos/{out_name}",
@@ -1729,12 +1906,18 @@ def _worker_gen_swap(req: SwapGenReq, cfg: dict[str, Any], vram_tier: str) -> di
     else:
         final_audio = req.audio_mode
 
+    extra_imgs = [Path(p.strip()) for p in req.extra_ref_images if p.strip() and Path(p.strip()).is_file()][:6]
+
     # Assemble anti-suppression prompt
     if req.custom_prompt.strip():
         final_prompt = req.custom_prompt.strip()
     else:
         desc = req.role_desc.strip() or "the character"
         subj = "blurred person" if req.blur_mode != "none" else "person"
+        extra_clause = ""
+        if extra_imgs:
+            extra_tags = ", ".join(f"<Picture {i}>" for i in range(2, len(extra_imgs) + 2))
+            extra_clause = f" incorporating outfit/styling/prop details from {extra_tags},"
         bg_txt = (
             "matching exact choreography, graceful body movement, scene background, camera motion, and lighting."
             if req.keep_bg
@@ -1742,7 +1925,7 @@ def _worker_gen_swap(req: SwapGenReq, cfg: dict[str, Any], vram_tier: str) -> di
         )
         final_prompt = (
             f"Replace the {subj} in <Video 1> with the character ({desc}) from <Picture 1>, "
-            f"preserving exact facial structure, hairstyle, and outfit from <Picture 1>, {bg_txt}"
+            f"preserving exact facial structure and identity from <Picture 1>,{extra_clause} {bg_txt}"
         )
 
     cmd = [
@@ -1757,9 +1940,11 @@ def _worker_gen_swap(req: SwapGenReq, cfg: dict[str, Any], vram_tier: str) -> di
     if req.use_codecopsd and (Path(models_dir) / "loras" / "codecopsd_minimax_h3_ref2va.safetensors").is_file():
         cmd += ["--lora", "codecopsd_minimax_h3_ref2va.safetensors:1.0:ref", "--ref-tokens", "codec"]
 
+    img_cap = "0.92mp" if not extra_imgs else "0.6mp"
+    cmd += ["--ref", f"{role_p}:{img_cap}"]
+    for ep in extra_imgs:
+        cmd += ["--ref", f"{ep}:0.5mp"]
     cmd += [
-        "--ref",
-        f"{role_p}:0.92mp",
         "--ref",
         str(guide_input_path),
         "--size",
@@ -1796,7 +1981,7 @@ def api_gen_image(req: ImageGenReq) -> dict[str, Any]:
     if not cfg.get("models_dir"):
         raise HTTPException(status_code=400, detail="请先配置模型目录")
     doc = run_tela_doctor(cfg["models_dir"])
-    TASKS.start_task("generate", "生成超清图像", _worker_gen_image, req, cfg, doc["vram_tier"])
+    TASKS.start_task("generate", "生成超清图像", _worker_gen_image, req, cfg, doc["vram_total_gb"])
     return {"ok": True}
 
 
@@ -1806,7 +1991,7 @@ def api_gen_video(req: VideoGenReq) -> dict[str, Any]:
     if not cfg.get("models_dir"):
         raise HTTPException(status_code=400, detail="请先配置模型目录")
     doc = run_tela_doctor(cfg["models_dir"])
-    TASKS.start_task("generate", f"生成 {req.seconds} 秒有声视频", _worker_gen_video, req, cfg, doc["vram_tier"])
+    TASKS.start_task("generate", f"生成 {req.seconds} 秒有声视频", _worker_gen_video, req, cfg, doc["vram_total_gb"])
     return {"ok": True}
 
 
@@ -1817,7 +2002,7 @@ def api_gen_swap(req: SwapGenReq) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail="请先配置模型目录")
     doc = run_tela_doctor(cfg["models_dir"])
     label = "极速换人 (5秒试片)" if req.duration_mode == "preview_5s" else "极速换人 (一镜到底全长)"
-    TASKS.start_task("generate", label, _worker_gen_swap, req, cfg, doc["vram_tier"])
+    TASKS.start_task("generate", label, _worker_gen_swap, req, cfg, doc["vram_total_gb"])
     return {"ok": True}
 
 

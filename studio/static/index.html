@@ -239,6 +239,29 @@
     font-size: 11px; color: var(--green); background: var(--green-soft);
     padding: 2px 8px; border-radius: 6px; margin-top: 4px; font-weight: 600;
   }
+  .ref-tray {
+    display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px;
+  }
+  .ref-item {
+    display: flex; align-items: center; gap: 7px;
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 9px; padding: 5px 8px 5px 5px;
+    box-shadow: 0 1px 3px rgba(15,23,42,0.04);
+  }
+  .ref-item img, .ref-item video {
+    width: 44px; height: 44px; object-fit: cover; border-radius: 6px; background: #0f172a;
+  }
+  .ref-tag-btn {
+    border: 1px solid #c7d2fe; background: var(--primary-soft); color: var(--primary);
+    font-size: 11.5px; font-weight: 700; padding: 2px 7px; border-radius: 6px;
+    cursor: pointer; white-space: nowrap;
+  }
+  .ref-tag-btn:hover { background: var(--primary); color: #fff; }
+  .ref-del {
+    border: none; background: transparent; color: var(--muted);
+    font-size: 14px; font-weight: 700; cursor: pointer; padding: 0 3px;
+  }
+  .ref-del:hover { color: var(--red); }
 
   /* Collapsible Advanced Box */
   details.adv-box {
@@ -383,7 +406,7 @@
   <nav class="nav-tabs">
     <button class="nav-tab active" id="nav-swap" onclick="switchView('swap')">🎭 视频换人</button>
     <button class="nav-tab" id="nav-image" onclick="switchView('image')">🎨 超清生图</button>
-    <button class="nav-tab" id="nav-video" onclick="switchView('video')">🎬 有声视频</button>
+    <button class="nav-tab" id="nav-video" onclick="switchView('video')">🎬 视频与多参</button>
     <button class="nav-tab" id="nav-guide" onclick="switchView('guide')">📖 用法与提示词宝典</button>
   </nav>
 
@@ -435,6 +458,11 @@
               </div>
               <input type="file" id="file-swap-video" accept="video/*" class="hidden" onchange="handleFilePicked(event, 'swap-video')" />
             </div>
+          </div>
+          <div style="margin-top:8px;">
+            <button type="button" class="btn btn-sm" onclick="document.getElementById('file-swap-extra').click()" style="font-size:11.5px;">➕ 可选：追加服装/道具/场景参考图 (&lt;Picture 2&gt;...)</button>
+            <input type="file" id="file-swap-extra" accept="image/*" multiple class="hidden" onchange="handleMultiPicked(event, 'swap-extra')" />
+            <div class="ref-tray" id="tray-swap-extra"></div>
           </div>
         </div>
 
@@ -512,8 +540,11 @@
             </div>
             <div class="field-sm">
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-                <span class="label-sm" style="margin:0;">自定义完整英文指令（留空则自动组装）</span>
-                <button type="button" class="btn btn-sm" onclick="polishPrompt('swap')">✨ 预览/润色完整咒语</button>
+                <span class="label-sm" style="margin:0;">完整控制提示词（留空则自动按 Tela 标准组装）</span>
+                <div style="display:flex;gap:6px;">
+                  <button type="button" class="btn btn-sm" onclick="insertStandardTemplate('swap')">📋 填入 Tela 换人模板</button>
+                  <button type="button" class="btn btn-sm btn-soft hidden" id="aiBtn-swap" onclick="polishPrompt('swap')">✨ AI 扩写</button>
+                </div>
               </div>
               <textarea id="swap-custom-prompt" rows="2" placeholder="默认留空即可自动生成防残留指令"></textarea>
             </div>
@@ -533,7 +564,10 @@
         <div class="step-block">
           <div class="step-title">
             <span><span class="step-num">1</span>描述想生成的画面</span>
-            <button class="btn btn-sm btn-soft" onclick="polishPrompt('image')">✨ 一键润色</button>
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="btn btn-sm" onclick="insertStandardTemplate('image')">📋 Tela 生图标准模板</button>
+              <button type="button" class="btn btn-sm btn-soft hidden" id="aiBtn-image" onclick="polishPrompt('image')">✨ AI 扩写</button>
+            </div>
           </div>
           <div class="tip-inline">
             💡 <b>写法诀窍：</b>直接用自然句子写<b>「景别 + 人物穿搭材质 + 场景光线」</b>；若用来做换人底图，开头写<b>“全身照，正面站立”</b>效果最稳！
@@ -541,7 +575,7 @@
           <textarea id="img-prompt" rows="4" placeholder="例如：全身照，一位清冷气质的东方古风仙侠少女正面站在烟雨江南庭院中，身穿月白色真丝广袖汉服长裙，柔和自然晨光，35mm电影摄影质感">全身照，一位清冷气质的东方古风仙侠少女正面站在烟雨江南庭院中，身穿月白色真丝刺绣广袖汉服长裙，黑色长发配白玉簪，柔和自然晨光，35mm电影镜头真实肤质</textarea>
           <div class="chips">
             <span class="chip" onclick="setVal('img-prompt', '全身照，一位清冷气质的东方古风仙侠少女正面站在烟雨江南庭院中，身穿月白色真丝刺绣广袖汉服长裙，黑色长发配白玉簪，柔和自然晨光，35mm电影镜头真实肤质')">古风侠女全身底图</span>
-            <span class="chip" onclick="setVal('img-prompt', '全身街拍，身穿红色机能冲锋衣的银发少女站在雨夜霓虹街头，地面雨水倒影，50mm定焦镜头电影感')">赛博街拍全身图</span>
+            <span class="chip" onclick="setVal('img-prompt', '让 <Picture 1> 中的人物与 <Picture 2> 中的人物并肩站立，身穿 <Picture 3> 的服饰，电影级自然光影合照')">👥 多图人物+服装合拍模板</span>
             <span class="chip" onclick="setVal('img-prompt', '中近景哈苏人像棚拍，身穿黑色丝绒礼服的东方女性，温暖窗边光影，真实细腻毛孔肤质')">杂志级高级棚拍</span>
           </div>
         </div>
@@ -557,15 +591,15 @@
         </div>
 
         <div class="step-block">
-          <div class="step-title"><span><span class="step-num">3</span>可选：上传参考图锁脸换装</span></div>
-          <div class="dropzone" style="min-height:92px;" onclick="triggerUpload('img-ref')">
-            <div id="dz-img-ref-empty">
-              <div style="font-size:12.5px;font-weight:600;color:var(--muted);">➕ 点击上传参考人脸（不传则为纯文字生图）</div>
-            </div>
-            <img id="dz-img-ref-preview" class="hidden" />
-            <button type="button" id="dz-img-ref-clear" class="dz-clear hidden" onclick="clearUpload(event, 'img-ref')">清除</button>
+          <div class="step-title">
+            <span><span class="step-num">3</span>可选：参考图（支持 1~9 张多参组合）</span>
+            <span style="font-size:11.5px;color:var(--muted);">点标签可插入提示词</span>
           </div>
-          <input type="file" id="file-img-ref" accept="image/*" class="hidden" onchange="handleFilePicked(event, 'img-ref')" />
+          <div class="dropzone" id="dz-img-multi" style="min-height:80px;padding:10px;" onclick="document.getElementById('file-img-multi').click()">
+            <div style="font-size:12.5px;font-weight:600;color:var(--muted);">➕ 点击或拖拽添加 1~9 张参考图（单图锁脸 / 多人同框 / 人物+衣服+场景）</div>
+          </div>
+          <input type="file" id="file-img-multi" accept="image/*" multiple class="hidden" onchange="handleMultiPicked(event, 'img-multi')" />
+          <div class="ref-tray" id="tray-img-multi"></div>
         </div>
 
         <details class="adv-box">
@@ -595,29 +629,92 @@
         <button class="btn btn-primary btn-cta" onclick="submitImage()">🎨 生成超清大图</button>
       </div>
 
-      <!-- ================= PANEL 3: VIDEO ================= -->
+      <!-- ================= PANEL 3: VIDEO & OMNI MULTI-REF ================= -->
       <div id="panel-video" class="hidden">
         <div class="step-block">
-          <div class="step-title">
-            <span><span class="step-num">1</span>写动作、镜头与声音/台词</span>
-            <div style="display:flex;gap:6px;">
-              <button class="btn btn-sm" onclick="appendMultiShot()">➕ 切分镜 ||</button>
-              <button class="btn btn-sm btn-soft" onclick="polishPrompt('video')">✨ 润色</button>
+          <div class="step-title"><span><span class="step-num">1</span>选择 H3 原生视频模式</span></div>
+          <div class="seg-row">
+            <button type="button" class="seg-item active" id="vsub-standard" onclick="setVideoSubmode('standard')">✨ 文生 / 单图</button>
+            <button type="button" class="seg-item" id="vsub-multiref" onclick="setVideoSubmode('multiref')">🧩 多参组合 (Ref2VA)</button>
+            <button type="button" class="seg-item" id="vsub-fl2va" onclick="setVideoSubmode('fl2va')">🎞️ 首尾帧 (FL2VA)</button>
+          </div>
+        </div>
+
+        <!-- Submode Box A: Standard optional 1 image -->
+        <div class="step-block" id="vid-box-standard">
+          <div class="dropzone" style="min-height:82px;padding:10px;" onclick="triggerUpload('vid-ref')">
+            <div id="dz-vid-ref-empty">
+              <div style="font-size:12.5px;font-weight:600;color:var(--muted);">➕ 可选：上传单张首帧图（不传则为纯文字生有声视频）</div>
             </div>
+            <img id="dz-vid-ref-preview" class="hidden" />
+            <button type="button" id="dz-vid-ref-clear" class="dz-clear hidden" onclick="clearUpload(event, 'vid-ref')">清除</button>
           </div>
-          <div class="tip-inline">
-            💡 <b>写法诀窍：</b>把<b>动作 + 环境音效</b>写在一起；想让人物开口说话直接加中文引号 <code class="k">"台词内容"</code>；用 <code class="k"> || </code> 可一镜切换多个分镜！
+          <input type="file" id="file-vid-ref" accept="image/*" class="hidden" onchange="handleFilePicked(event, 'vid-ref')" />
+        </div>
+
+        <!-- Submode Box B: Full H3 Omni Multi-Ref (Up to 12 images/videos/audio!) -->
+        <div class="step-block hidden" id="vid-box-multiref">
+          <div class="tip-inline" style="margin-bottom:8px;">
+            🧩 <b>H3 原生全模态多参：</b>可同时添加<b>多张人物/服装/场景图 + 动作/运镜视频 + 参考音频</b>（最多12个），点击下方生成的 <code class="k">&lt;Picture N&gt;</code> / <code class="k">&lt;Video N&gt;</code> 标签即可插入提示词！
           </div>
-          <textarea id="vid-prompt" rows="4" placeholder="例如：跟拍镜头，古风白衣侠女在落花庭院中缓缓转身，微风吹动衣袂，伴随悠扬古琴声与花瓣飘落声">平滑跟拍镜头，白衣古风少女在漫天飞舞的桃花林中缓步前行并温柔回眸，丝绸衣袖随风轻扬，立体声伴随悠扬古琴旋律与微风树叶声</textarea>
-          <div class="chips">
-            <span class="chip" onclick="setVal('vid-prompt', '固定中近景镜头，<Picture 1> 中的人物温柔看向镜头，自然开口说道：\"山高路远，这一程我陪你走完。\" 微风拂动发丝，背景伴随轻柔古琴声')">🗣️ 开口说台词模板</span>
-            <span class="chip" onclick="setVal('vid-prompt', '远景航拍，白衣剑客独立于风雪山巅，披风翻飞，呼啸寒风声 || 骤然切至眼部大特写，剑客猛然睁眼拔剑，清脆金属剑鸣声')">🎬 || 双分镜切镜模板</span>
-            <span class="chip" onclick="setVal('vid-prompt', '低角度跟拍，雨夜霓虹老街，红衣少女撑透明伞走过水洼溅起水花，清晰雨滴打伞声与电子配乐')">🌧️ 雨夜电影音效模板</span>
+          <div class="dropzone" id="dz-vid-multi" style="min-height:84px;padding:10px;" onclick="document.getElementById('file-vid-multi').click()">
+            <div style="font-size:12.5px;font-weight:600;color:var(--primary);">➕ 点击或拖拽添加多个参考素材（支持多图 / 视频 / 音频混传）</div>
+          </div>
+          <input type="file" id="file-vid-multi" accept="image/*,video/*,audio/*" multiple class="hidden" onchange="handleMultiPicked(event, 'vid-multi')" />
+          <div class="ref-tray" id="tray-vid-multi"></div>
+        </div>
+
+        <!-- Submode Box C: FL2VA First + Last Frame -->
+        <div class="step-block hidden" id="vid-box-fl2va">
+          <div class="tip-inline" style="margin-bottom:8px;">
+            🎞️ <b>H3 首尾帧锚定过渡：</b>上传起始画面与结束画面，AI 自动补全中间运镜、物理变化与同步立体声音效（若已下载 FL2VA 模型会自动优先选用）。
+          </div>
+          <div class="row-2">
+            <div>
+              <div class="dropzone" style="min-height:105px;" onclick="triggerUpload('vid-first')">
+                <div id="dz-vid-first-empty">
+                  <div style="font-size:20px;">🟢</div>
+                  <div style="font-size:12px;font-weight:600;">起始首帧图</div>
+                </div>
+                <img id="dz-vid-first-preview" class="hidden" />
+                <button type="button" id="dz-vid-first-clear" class="dz-clear hidden" onclick="clearUpload(event, 'vid-first')">更换</button>
+              </div>
+              <input type="file" id="file-vid-first" accept="image/*" class="hidden" onchange="handleFilePicked(event, 'vid-first')" />
+            </div>
+            <div>
+              <div class="dropzone" style="min-height:105px;" onclick="triggerUpload('vid-last')">
+                <div id="dz-vid-last-empty">
+                  <div style="font-size:20px;">🏁</div>
+                  <div style="font-size:12px;font-weight:600;">结束尾帧图</div>
+                </div>
+                <img id="dz-vid-last-preview" class="hidden" />
+                <button type="button" id="dz-vid-last-clear" class="dz-clear hidden" onclick="clearUpload(event, 'vid-last')">更换</button>
+              </div>
+              <input type="file" id="file-vid-last" accept="image/*" class="hidden" onchange="handleFilePicked(event, 'vid-last')" />
+            </div>
           </div>
         </div>
 
         <div class="step-block">
-          <div class="step-title"><span><span class="step-num">2</span>选择画幅与时长</span></div>
+          <div class="step-title">
+            <span><span class="step-num">2</span>写动作、关系与声音/台词</span>
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="btn btn-sm" onclick="appendMultiShot()">➕ 切分镜 ||</button>
+              <button type="button" class="btn btn-sm" onclick="insertStandardTemplate('video')">📋 H3 官方结构模板</button>
+              <button type="button" class="btn btn-sm btn-soft hidden" id="aiBtn-video" onclick="polishPrompt('video')">✨ AI 扩写</button>
+            </div>
+          </div>
+          <textarea id="vid-prompt" rows="4" placeholder="提示：多参模式下说明每个参考素材的角色（如：<Picture 1> 的侠客与 <Picture 2> 的少女在 <Picture 3> 的竹林里并肩拔剑）；加中文引号可对口型说话">平滑跟拍镜头，白衣古风少女在漫天飞舞的桃花林中缓步前行并温柔回眸，丝绸衣袖随风轻扬，立体声伴随悠扬古琴旋律与微风树叶声</textarea>
+          <div class="chips">
+            <span class="chip" onclick="setVideoSubmode('multiref');setVal('vid-prompt', '中景电影镜头，<Picture 1> 中的男主与 <Picture 2> 中的女主在 <Picture 3> 的古风庭院中相对而立，女主微笑着开口说：\"好久不见。\" 伴随轻柔夜风与古琴声')">👥 多参双人对手戏</span>
+            <span class="chip" onclick="setVideoSubmode('multiref');setVal('vid-prompt', '<Picture 1> 中的角色身穿 <Picture 2> 中的服饰，完全复刻 <Video 1> 的镜头运动与动作节奏，光影自然细腻')">👗 多参人物+服装+运镜</span>
+            <span class="chip" onclick="setVal('vid-prompt', '固定中近景镜头，<Picture 1> 中的人物温柔看向镜头，自然开口说道：\"山高路远，这一程我陪你走完。\" 微风拂动发丝，背景伴随轻柔古琴声')">🗣️ 开口说台词</span>
+            <span class="chip" onclick="setVal('vid-prompt', '远景航拍，白衣剑客独立于风雪山巅，披风翻飞，呼啸寒风声 || 骤然切至眼部大特写，剑客猛然睁眼拔剑，清脆金属剑鸣声')">🎬 || 双分镜切镜</span>
+          </div>
+        </div>
+
+        <div class="step-block">
+          <div class="step-title"><span><span class="step-num">3</span>选择画幅与时长</span></div>
           <div class="row-2">
             <select id="vid-size">
               <option value="1280x704">16:9 横屏 (1280×704)</option>
@@ -635,32 +732,30 @@
           </div>
         </div>
 
-        <div class="step-block">
-          <div class="step-title"><span><span class="step-num">3</span>可选：上传首帧图片（图生视频）</span></div>
-          <div class="dropzone" style="min-height:92px;" onclick="triggerUpload('vid-ref')">
-            <div id="dz-vid-ref-empty">
-              <div style="font-size:12.5px;font-weight:600;color:var(--muted);">➕ 点击上传首帧图片（不传则为纯文字生视频）</div>
-            </div>
-            <img id="dz-vid-ref-preview" class="hidden" />
-            <button type="button" id="dz-vid-ref-clear" class="dz-clear hidden" onclick="clearUpload(event, 'vid-ref')">清除</button>
-          </div>
-          <input type="file" id="file-vid-ref" accept="image/*" class="hidden" onchange="handleFilePicked(event, 'vid-ref')" />
-        </div>
-
         <details class="adv-box">
-          <summary>⚙️ 高级微调（音轨开关 / 模型 / LoRA / 种子）</summary>
+          <summary>⚙️ 高级微调（外部配音驱动 / 原声音轨 / 模型 / LoRA / 种子）</summary>
           <div class="adv-body">
             <div class="row-2 field-sm">
               <div>
-                <span class="label-sm">有声音轨</span>
-                <select id="vid-audio">
-                  <option value="generate">同步生成立体声音效/语音</option>
+                <span class="label-sm">音轨模式</span>
+                <select id="vid-audio" onchange="toggleCustomAudioBox()">
+                  <option value="generate">AI 同步生成 32kHz 立体声</option>
+                  <option value="forced">继承参考视频原声 (多参含视频时)</option>
+                  <option value="custom_file">🎵 上传外部音频驱动 (--audio 文件)</option>
                   <option value="none">静音输出</option>
                 </select>
               </div>
               <div>
                 <span class="label-sm">随机种子 (-1随机)</span>
                 <input type="number" id="vid-seed" value="-1" />
+              </div>
+            </div>
+            <div class="field-sm hidden" id="vid-custom-audio-wrap">
+              <span class="label-sm">外部配音/音乐音频文件 (.mp3 / .wav / .m4a)</span>
+              <div style="display:flex;gap:8px;align-items:center;">
+                <button type="button" class="btn btn-sm btn-soft" onclick="document.getElementById('file-vid-audio').click()">🎵 选择音频文件</button>
+                <span id="vid-audio-filename" style="font-size:12px;color:var(--muted);">尚未选择音频</span>
+                <input type="file" id="file-vid-audio" accept="audio/*" class="hidden" onchange="handleAudioFilePicked(event)" />
               </div>
             </div>
             <div class="row-2">
@@ -840,6 +935,49 @@
           </div>
         </div>
       </div>
+
+      <!-- Guide Card 4: H3 Native Multi-Reference & First-Last Frame -->
+      <div class="guide-card" style="grid-column: 1 / -1;">
+        <div style="font-size:15.5px;font-weight:800;">🧩 H3 王牌进阶：多参全模态组合（Multi-Ref2VA）与首尾帧过渡（FL2VA）</div>
+        <div style="font-size:12.5px;color:var(--muted);">
+          MiniMax-H3 原生支持最多 <b>9 张图片 + 3 段视频 + 3 段音频</b>（总计不超过 12 个参考文件）！按上传顺序自动编号为 <code class="k">&lt;Picture 1&gt;</code>、<code class="k">&lt;Picture 2&gt;</code>… 与 <code class="k">&lt;Video 1&gt;</code>、<code class="k">&lt;Audio 1&gt;</code>，只需在提示词里点名“谁负责外貌、谁负责衣服、谁负责场景或动作”即可：
+        </div>
+        <div class="row-2" style="gap:12px;">
+          <div class="tpl-box">
+            <b>双人同框 + 指定场景（上传图1男主 + 图2女主 + 图3场景）：</b><br>
+            电影中景镜头，&lt;Picture 1&gt; 中的少年与 &lt;Picture 2&gt; 中的白衣少女在 &lt;Picture 3&gt; 的烟雨长廊下并肩避雨，少女转头微笑开口说："雨快停了，我们走吧。" 伴随清晰雨滴落檐声
+            <div style="margin-top:8px;">
+              <button class="btn btn-sm btn-soft" onclick="applyGuideMultiRef('中景电影镜头，<Picture 1> 中的少年与 <Picture 2> 中的白衣少女在 <Picture 3> 的烟雨长廊下并肩避雨，少女转头微笑开口说：\"雨快停了，我们走吧。\" 伴随清晰雨滴落檐声')">一键切到『多参模式』并填入 →</button>
+            </div>
+          </div>
+          <div class="tpl-box">
+            <b>首尾帧丝滑变形过渡（上传首帧图 + 尾帧图）：</b><br>
+            平滑推进镜头，从白昼阳光下的古风庭院无缝流转至夜晚万家灯火点亮，灯笼随夜风微微摇曳，伴随轻柔晚风与虫鸣声
+            <div style="margin-top:8px;">
+              <button class="btn btn-sm btn-soft" onclick="applyGuideFL2VA('平滑推进镜头，从白昼阳光下的古风庭院无缝流转至夜晚万家灯火点亮，灯笼随夜风微微摇曳，伴随轻柔晚风与虫鸣声')">一键切到『首尾帧模式』并填入 →</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Guide Card 5: GPU Tiers, VAE/Text Encoder Rules & Official Templates vs AI Polish -->
+      <div class="guide-card" style="grid-column: 1 / -1; background: var(--subtle);">
+        <div style="font-size:15.5px;font-weight:800;">🎮 全系显卡（20/30/40/50系 & 6G~24G+）配置、VAE/编码器避坑与模板说明</div>
+        <div class="row-2" style="gap:14px;">
+          <div class="tpl-box" style="background:#fff;">
+            <b>1. 30/40 系及 6G~16G 小显卡怎么跑？能换 VAE 或编码器吗？</b><br>
+            • <b>Text Encoder 切勿乱换：</b><code>qwen3vl_32b_minimax_h3_int8_convrot</code> (27.1G) 是 20/30/40/50 系唯一通用版！千万别换 50 系专属的 <code>nvfp4_awq</code>（30/40系直接报错）或 ComfyUI 魔改 8B 节点权重。<br>
+            • <b>VAE 精简规则：</b>跑视频/换人保留默认 Video VAE（INT8 分块解码仅占约 1.2G 显存）；若<b>只拍照片</b>，在模型管家选「🎨 16MP 极简生图套装」只需 1.1G 的 2D Image VAE。<br>
+            • <b>小显存防爆原理：</b>6G~16G 卡选「🪶 轻量 INT4 全家桶」(11.8G主模型)，Tela 会从<b>系统内存流式刷入</b>权重并自动按 6G/8G→<code>6gb</code>、12G→<code>10gb</code>、16G→<code>14gb</code> 注入预算。<b>若物理内存 ≤ 32GB，请将 Windows 虚拟内存设为 45GB+ 防闪退！</b>
+          </div>
+          <div class="tpl-box" style="background:#fff;">
+            <b>2. 官方标准结构模板 vs 真实 AI 扩写说明</b><br>
+            • <b>未填 API Key 时（默认离线）：</b>绝不搞假润色！点击各面板右上角的 <b>「📋 H3 官方结构模板 / Tela 标准模板」</b>，会直接生成符合官方规范的可编辑填空结构——视频基础/首尾帧为 H3 标准 <b>3 段式</b>，多参 Ref2VA 为自动带入参考编号的 <b>6 段式</b>，换人与生图为 Tela 官方防残留与 35mm 摄影模板。<br>
+            • <b>开启真实 AI 扩写（可选）：</b>点击顶部右上角 <b>「⚙」</b> 填入 DeepSeek / 硅基流动 / OpenAI 兼容接口地址与 API Key 保存后，界面会自动亮起 <b>「✨ AI 扩写」</b> 按钮，把一句话中文构思真正改写为完整官方结构提示词。
+          </div>
+        </div>
+      </div>
+
     </div>
   </div>
 
@@ -898,9 +1036,10 @@
           <button class="btn" onclick="pickFolderInto('wiz-newbie-path')">浏览</button>
         </div>
         <select id="wiz-newbie-bundle" style="margin-bottom:10px;font-size:12.5px;">
-          <option value="auto">🤖 根据我的显卡显存智能选择最佳套餐（推荐）</option>
-          <option value="newbie_ms">⚡ 24G+ 大显存：阿里云魔搭满速全家桶 (INT8满血)</option>
-          <option value="newbie_lite">🪶 6G~16G 显存：轻量极速 INT4 全家桶 (省显存秒开)</option>
+          <option value="auto">🤖 根据本机显卡显存自动匹配最佳套装（推荐）</option>
+          <option value="newbie_lite">🪶 6G~16G 主流显卡 (3060/4060/4070等)：轻量 INT4 全家桶</option>
+          <option value="newbie_ms">⚡ 24G+ 旗舰显卡 (3090/4090/5090)：魔搭 INT8 满血全家桶</option>
+          <option value="image_only">🎨 仅玩超清生图：16MP 极简生图套装 (省空间免视频VAE)</option>
         </select>
         <button class="btn btn-green" style="width:100%;" onclick="runOneClickBootstrap()">🚀 一键全自动配齐（CUDA + FFmpeg + 模型）</button>
       </div>
@@ -923,11 +1062,17 @@
 
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;" id="mgr-env-actions"></div>
 
-    <div class="tip-inline" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;background:var(--primary-soft);border-color:#c7d2fe;">
-      <div><b>🚀 新手一键下载全家桶：</b>优先走阿里云 ModelScope 满速下载，缺失项自动走 HF-Mirror 国内直连！</div>
+    <div class="tip-inline" style="background:var(--primary-soft);border-color:#c7d2fe;">
+      <div style="margin-bottom:8px;">
+        <b>💡 20 / 30 / 40 / 50 全系显卡与小显存选型指南：</b><br>
+        • <b>Text Encoder (Qwen3-VL INT8) 与 Video VAE 是全系通用底座</b>（切勿换成 50 系专属的 <code>nvfp4</code>，否则 30/40 系直接报错）。<br>
+        • <b>6G / 8G / 12G / 16G 中小显存怎么跑？</b> 主模型选 <b>11.8G INT4</b> 即可！Tela 会自动开启 <b>2MiB 内存环形流式加载</b> 与 <b>VAE INT8 分块解码 (~1.2G显存)</b>，自动按显存注入 <code>6G / 10G / 14G</code> 防爆预算。
+      </div>
+      <div id="mgr-ram-hint" class="hidden" style="margin-bottom:8px;padding:6px 10px;border-radius:7px;background:var(--amber-soft);border:1px solid #fde68a;color:#92400e;"></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button class="btn btn-sm btn-primary" onclick="downloadBundle('newbie_ms')">⚡ 一键下齐「魔搭满速全家桶」(24G+显卡)</button>
-        <button class="btn btn-sm btn-green" onclick="downloadBundle('newbie_lite')">🪶 一键下齐「轻量 INT4 全家桶」(6G-16G显卡)</button>
+        <button class="btn btn-sm btn-green" onclick="downloadBundle('newbie_lite')">🪶 6G~16G 甜品卡：一键下齐「轻量 INT4 全家桶」</button>
+        <button class="btn btn-sm btn-primary" onclick="downloadBundle('newbie_ms')">⚡ 24G+ 大显存：一键下齐「魔搭 INT8 满血全家桶」</button>
+        <button class="btn btn-sm" onclick="downloadBundle('image_only')">🎨 仅玩生图：一键下齐「16MP 极简生图包」</button>
       </div>
     </div>
 
@@ -992,7 +1137,13 @@ const STATE = {
   view: 'swap',
   swapDuration: 'preview_5s',
   imgAspect: '9:16',
-  uploads: { 'swap-role': '', 'swap-video': '', 'img-ref': '', 'vid-ref': '' },
+  videoSubmode: 'standard',
+  uploads: { 'swap-role': '', 'swap-video': '', 'vid-ref': '', 'vid-first': '', 'vid-last': '', 'vid-audio-file': '' },
+  multiTrays: {
+    'swap-extra': [],
+    'img-multi': [],
+    'vid-multi': []
+  },
   wasRunning: false,
   lastRenderedUrl: '',
   logDismissedByUser: false,
@@ -1033,7 +1184,57 @@ function applyGuideTemplate(targetTab, text) {
   switchView(targetTab);
   if (targetTab === 'swap') setVal('swap-role-desc', text);
   else if (targetTab === 'image') setVal('img-prompt', text);
-  else if (targetTab === 'video') setVal('vid-prompt', text);
+  else if (targetTab === 'video') { setVideoSubmode('standard'); setVal('vid-prompt', text); }
+}
+
+function applyGuideMultiRef(text) {
+  switchView('video');
+  setVideoSubmode('multiref');
+  setVal('vid-prompt', text);
+}
+
+function applyGuideFL2VA(text) {
+  switchView('video');
+  setVideoSubmode('fl2va');
+  setVal('vid-prompt', text);
+}
+
+function setVideoSubmode(sub) {
+  STATE.videoSubmode = sub;
+  ['standard', 'multiref', 'fl2va'].forEach(k => {
+    document.getElementById(`vsub-${k}`).classList.toggle('active', k === sub);
+    document.getElementById(`vid-box-${k}`).classList.toggle('hidden', k !== sub);
+  });
+  // Auto-prefer FL2VA checkpoint when switching to fl2va, or Ref2VA checkpoint when switching to multiref
+  const vidSel = document.getElementById('vid-ckpt');
+  if (vidSel && vidSel.options.length > 1) {
+    const opts = Array.from(vidSel.options);
+    if (sub === 'fl2va') {
+      const fl = opts.find(o => o.value.toLowerCase().includes('fl2va'));
+      if (fl) vidSel.value = fl.value;
+    } else if (sub === 'multiref') {
+      const rf = opts.find(o => o.value.toLowerCase().includes('ref2va') || o.value.toLowerCase().includes('singularity'));
+      if (rf) vidSel.value = rf.value;
+    }
+  }
+}
+
+function toggleCustomAudioBox() {
+  const isCustom = document.getElementById('vid-audio').value === 'custom_file';
+  document.getElementById('vid-custom-audio-wrap').classList.toggle('hidden', !isCustom);
+}
+
+function insertTagIntoInput(inputId, tag) {
+  const el = document.getElementById(inputId);
+  if (!el) return;
+  const start = el.selectionStart ?? el.value.length;
+  const end = el.selectionEnd ?? el.value.length;
+  const before = el.value.slice(0, start);
+  const after = el.value.slice(end);
+  const padL = (before && !before.endsWith(' ')) ? ' ' : '';
+  const padR = (after && !after.startsWith(' ')) ? ' ' : '';
+  el.value = before + padL + tag + padR + after;
+  el.focus();
 }
 
 function setSwapDuration(m) {
@@ -1063,6 +1264,10 @@ async function refreshAll(firstLoad = false) {
     renderPreflightChecklist(data);
     populateSelects(data.models);
     renderModelsModal(data);
+    ['swap', 'image', 'video'].forEach(k => {
+      const b = document.getElementById(`aiBtn-${k}`);
+      if (b) b.classList.toggle('hidden', !data.llm_enabled);
+    });
     populateSettings(data.config);
     renderDrives(data.env.drives || []);
     updateTaskBanner(data.task);
@@ -1146,6 +1351,16 @@ function renderModelsModal(data) {
     : `<button class="btn btn-sm btn-primary" onclick="fixFfmpeg()">🔧 一键配置免安装 FFmpeg</button>`);
   document.getElementById('mgr-env-actions').innerHTML = btns.join('');
 
+  const ramGb = env.ram_total_gb || 0;
+  const ramBox = document.getElementById('mgr-ram-hint');
+  if (ramBox) {
+    if (ramGb > 0 && ramGb < 34) {
+      ramBox.classList.remove('hidden');
+      ramBox.innerHTML = `⚠️ 检测到本机物理内存为 <b>${ramGb} GB</b>：流式加载 27GB 文本编码器时，建议在 Windows『高级系统设置 → 虚拟内存』中确保可用虚拟内存 ≥ 45GB，防止内存不足闪退。`;
+    } else {
+      ramBox.classList.add('hidden');
+    }
+  }
   const inc = document.getElementById('mgr-incompat-box');
   if (m.incompatible_dit && m.incompatible_dit.length) {
     inc.classList.remove('hidden');
@@ -1393,7 +1608,7 @@ async function uploadFile(file, slot) {
   } catch (e) { alert(`上传失败: ${e.message}`); }
 }
 
-['swap-role', 'swap-video', 'img-ref', 'vid-ref'].forEach(slot => {
+['swap-role', 'swap-video', 'vid-ref', 'vid-first', 'vid-last'].forEach(slot => {
   const input = document.getElementById(`file-${slot}`);
   const dz = input ? input.previousElementSibling : null;
   if (!dz) return;
@@ -1405,18 +1620,244 @@ async function uploadFile(file, slot) {
   });
 });
 
-// ==================== Polish & Generate ====================
+['img-multi', 'vid-multi'].forEach(trayKey => {
+  const dz = document.getElementById(`dz-${trayKey}`);
+  if (!dz) return;
+  dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('dragover'); });
+  dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+  dz.addEventListener('drop', async e => {
+    e.preventDefault(); dz.classList.remove('dragover');
+    if (e.dataTransfer.files && e.dataTransfer.files.length) {
+      await uploadMultiFiles(Array.from(e.dataTransfer.files), trayKey);
+    }
+  });
+});
+
+async function handleMultiPicked(ev, trayKey) {
+  const files = ev.target.files ? Array.from(ev.target.files) : [];
+  ev.target.value = '';
+  if (files.length) await uploadMultiFiles(files, trayKey);
+}
+
+async function uploadMultiFiles(files, trayKey) {
+  const maxItems = trayKey === 'vid-multi' ? 12 : (trayKey === 'img-multi' ? 9 : 6);
+  for (const f of files) {
+    if (STATE.multiTrays[trayKey].length >= maxItems) {
+      alert(`最多可添加 ${maxItems} 个参考素材`);
+      break;
+    }
+    const fd = new FormData();
+    fd.append('file', f);
+    try {
+      const res = await api('/api/upload', { method: 'POST', body: fd });
+      STATE.multiTrays[trayKey].push({
+        path: res.path,
+        url: res.url,
+        name: res.orig_name || res.filename,
+        media_type: res.media_type || 'image'
+      });
+    } catch (e) {
+      alert(`上传失败 (${f.name}): ${e.message}`);
+    }
+  }
+  renderMultiTray(trayKey);
+}
+
+function removeMultiItem(trayKey, idx) {
+  STATE.multiTrays[trayKey].splice(idx, 1);
+  renderMultiTray(trayKey);
+}
+
+function renderMultiTray(trayKey) {
+  const trayEl = document.getElementById(`tray-${trayKey}`);
+  if (!trayEl) return;
+  const list = STATE.multiTrays[trayKey];
+  if (!list.length) {
+    trayEl.innerHTML = '';
+    return;
+  }
+  let pCount = trayKey === 'swap-extra' ? 1 : 0; // In swap-extra, <Picture 1> is the main role image!
+  let vCount = 0;
+  let aCount = 0;
+  const targetInput = trayKey === 'img-multi' ? 'img-prompt' : (trayKey === 'vid-multi' ? 'vid-prompt' : 'swap-role-desc');
+
+  trayEl.innerHTML = list.map((it, idx) => {
+    let tag = '';
+    let thumb = '';
+    if (it.media_type === 'video') {
+      vCount++;
+      tag = `<Video ${vCount}>`;
+      thumb = `<video src="${esc(it.url)}#t=0.2" muted preload="metadata"></video>`;
+    } else if (it.media_type === 'audio') {
+      aCount++;
+      tag = `<Audio ${aCount}>`;
+      thumb = `<div style="width:44px;height:44px;border-radius:6px;background:var(--primary-soft);display:flex;align-items:center;justify-content:center;font-size:20px;">🎵</div>`;
+    } else {
+      pCount++;
+      tag = `<Picture ${pCount}>`;
+      thumb = `<img src="${esc(it.url)}" />`;
+    }
+    return `
+      <div class="ref-item">
+        ${thumb}
+        <button type="button" class="ref-tag-btn" title="点击插入到提示词" onclick="insertTagIntoInput('${targetInput}', '${tag}')">${esc(tag)}</button>
+        <button type="button" class="ref-del" title="移除" onclick="removeMultiItem('${trayKey}', ${idx})">×</button>
+      </div>`;
+  }).join('');
+}
+
+async function handleAudioFilePicked(ev) {
+  const f = ev.target.files && ev.target.files[0];
+  if (!f) return;
+  const fd = new FormData();
+  fd.append('file', f);
+  try {
+    const res = await api('/api/upload', { method: 'POST', body: fd });
+    STATE.uploads['vid-audio-file'] = res.path;
+    document.getElementById('vid-audio-filename').textContent = `✓ 已选: ${res.orig_name || res.filename}`;
+  } catch (e) {
+    alert(`音频上传失败: ${e.message}`);
+  }
+}
+
+// ==================== Official Standard Templates & Optional Real AI Polish ====================
+function insertStandardTemplate(mode) {
+  if (mode === 'swap') {
+    // Official sfumato-ai/tela Anti-Suppression Swap Template
+    const desc = document.getElementById('swap-role-desc').value.trim() || '[填写新角色外貌、发型与完整服装材质]';
+    const blur = document.getElementById('swap-blur').value;
+    const keepBg = document.getElementById('swap-keep-bg').checked;
+    const subj = blur !== 'none' ? 'blurred person' : 'person';
+    const extras = STATE.multiTrays['swap-extra'];
+    const extraClause = extras.length
+      ? ` Incorporate outfit/prop details from ${extras.map((_, i) => `<Picture ${i + 2}>`).join(', ')}.`
+      : '';
+    const bgClause = keepBg
+      ? 'Keep the exact choreography, body movement, scene background, camera motion, and lighting from <Video 1>.'
+      : 'Keep the exact choreography, body movement, and camera motion from <Video 1>, set in [填写想替换的新场景环境与光线].';
+    const tpl = `Replace the ${subj} in <Video 1> with ${desc} from <Picture 1>, preserving exact facial structure, hairstyle, and complete outfit from <Picture 1>.${extraClause} ${bgClause}`;
+    setVal('swap-custom-prompt', tpl);
+    document.getElementById('swap-custom-prompt').focus();
+    return;
+  }
+
+  if (mode === 'image') {
+    // Official sfumato-ai/tela Photography Template (Pure T2I vs <Picture N> Reference)
+    const refs = STATE.multiTrays['img-multi'];
+    let tpl = '';
+    if (refs.length === 0) {
+      tpl = 'Full-body candid 35mm photography of [填写人物年龄气质、发型与服装面料细节], standing in [填写具体场景环境与空间层次], [填写光线：如 soft golden-hour rim light / crisp direct flash], natural skin pores and fabric texture, sharp optical focus.';
+    } else if (refs.length === 1) {
+      tpl = 'Candid 35mm portrait of the person from <Picture 1> wearing [填写服装款式与材质] in [填写具体场景与环境细节], preserving exact facial structure and hairstyle from <Picture 1>, [填写光线氛围], natural skin texture, crisp focus.';
+    } else {
+      const picDesc = refs.map((_, i) => `<Picture ${i + 1}> ([说明图${i + 1}提供的人物/服装/场景])`).join(', ');
+      tpl = `Candid 35mm photography combining ${picDesc}: [填写人物站位互动、动作姿态与光线氛围], natural skin pores, coherent lighting, sharp focus.`;
+    }
+    setVal('img-prompt', tpl);
+    document.getElementById('img-prompt').focus();
+    return;
+  }
+
+  // Video mode: Official MiniMax-H3 Prompt Guide (h3-prompt-writing SKILL.md)
+  const sub = STATE.videoSubmode;
+  if (sub === 'multiref') {
+    // Official 6-Section MiniMax-H3 Ref2VA Format
+    const items = STATE.multiTrays['vid-multi'];
+    let pIdx = 0, vIdx = 0, aIdx = 0;
+    const defs = [];
+    const rets = [];
+    if (items.length) {
+      items.forEach((it, i) => {
+        if (it.media_type === 'video') {
+          vIdx++;
+          defs.push(`<Video ${vIdx}>: motion and camera reference ([简述参考视频的动作或运镜]).`);
+          rets.push(`<Video ${vIdx}>: attribute_transfer - transfer camera movement and motion rhythm.`);
+        } else if (it.media_type === 'audio') {
+          aIdx++;
+          defs.push(`<Audio ${aIdx}>: vocal timbre / rhythm reference.`);
+          rets.push(`<Audio ${aIdx}>: reference - retain speaker vocal tone / musical beat.`);
+        } else {
+          pIdx++;
+          defs.push(`<Subject ${pIdx}>: the character/outfit/scene in <Picture ${pIdx}> ([简述特征]).`);
+          rets.push(`<Picture ${pIdx}>: fully_preserved - retain exact identity, facial structure, and key details.`);
+        }
+      });
+    } else {
+      defs.push('<Subject 1>: the character in <Picture 1> ([简述人物外貌与服装]).');
+      defs.push('<Subject 2>: the environment or second character in <Picture 2> ([简述特征]).');
+      rets.push('<Picture 1>: fully_preserved - retain exact facial structure and outfit.');
+      rets.push('<Picture 2>: fully_preserved - retain scene layout and lighting.');
+    }
+    const tpl = [
+      'subject_definitions:',
+      ...defs,
+      '',
+      'summary:',
+      '[reference generation] Generate a cohesive target video combining the defined subjects and references.',
+      '',
+      'retention_analysis:',
+      ...rets,
+      '',
+      'detailed_description:',
+      'Realistic 35mm cinema look. [Shot 1] At 0.00 seconds, medium shot; [按时间顺序写清楚 <Subject 1> 等主体的具体连续动作、运镜与互动，若有台词写 speaking: "中文台词"].',
+      '',
+      'overall_soundscape:',
+      '[填写环境声与物理动作音效，如脚步声、风声、衣物摩擦声，勿重复写台词].',
+      '',
+      'non_diegetic_music:',
+      '[填写背景配乐乐器、情绪与切入时机；若不需要配乐填 N/A].'
+    ].join('\n');
+    setVal('vid-prompt', tpl);
+  } else if (sub === 'fl2va') {
+    // Official 3-Section MiniMax-H3 FL2VA Format
+    const tpl = [
+      'integrated_multimodal_description:',
+      '[Shot 1] Continuous camera motion transitioning from the opening state in the first frame (0.00s) to the destination state in the last frame: [填写首尾帧之间的连续动作演变、光影变化与镜头运动如 [pan] / [zoom] / tracking].',
+      '',
+      'overall_soundscape:',
+      '[填写贯穿全片的环境底噪与动作物理音效].',
+      '',
+      'non_diegetic_music:',
+      '[填写背景配乐乐器与节奏演变；若不需要配乐填 N/A].'
+    ].join('\n');
+    setVal('vid-prompt', tpl);
+  } else {
+    // Official 3-Section MiniMax-H3 Base T2VA / I2VA Format
+    const hasImg = Boolean(STATE.uploads['vid-ref']);
+    const actor = hasImg ? '<Picture 1> 中的主体' : '[填写主体外貌与穿搭]';
+    const tpl = [
+      'integrated_multimodal_description:',
+      `[Shot 1] Medium tracking shot; ${actor} in [填写具体场景与光线]. Over five seconds, [填写连续动作过程与镜头推拉，若有台词写 speaking: "中文台词"].`,
+      '',
+      'overall_soundscape:',
+      '[填写环境底噪与现场物理音效，如雨声、呼吸声、脚步声，不在此处重复台词].',
+      '',
+      'non_diegetic_music:',
+      '[填写背景配乐乐器、速度与情绪；若不需要配乐填 N/A].'
+    ].join('\n');
+    setVal('vid-prompt', tpl);
+  }
+  document.getElementById('vid-prompt').focus();
+}
+
 async function polishPrompt(mode) {
   const raw = mode === 'swap' ? document.getElementById('swap-role-desc').value
             : mode === 'image' ? document.getElementById('img-prompt').value
             : document.getElementById('vid-prompt').value;
-  if (!raw.trim()) return alert('请先输入简要描述');
-  const hasRef = mode === 'swap' ? true : mode === 'image' ? Boolean(STATE.uploads['img-ref']) : Boolean(STATE.uploads['vid-ref']);
+  if (!raw.trim()) return alert('请先输入简要想法或草稿，再调用 AI 扩写');
+  const apiMode = mode === 'video'
+    ? (STATE.videoSubmode === 'multiref' ? 'video_multiref' : (STATE.videoSubmode === 'fl2va' ? 'video_fl2va' : 'video_base'))
+    : mode;
+  const hasRef = mode === 'swap'
+    ? true
+    : mode === 'image'
+      ? STATE.multiTrays['img-multi'].length > 0
+      : (STATE.videoSubmode === 'multiref' ? STATE.multiTrays['vid-multi'].length > 0 : Boolean(STATE.uploads['vid-ref'] || STATE.uploads['vid-first']));
   try {
     const res = await api('/api/polish-prompt', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        mode, raw_text: raw, has_ref_image: hasRef,
+        mode: apiMode, raw_text: raw, has_ref_image: hasRef,
         blur_mode: document.getElementById('swap-blur').value,
         keep_bg: document.getElementById('swap-keep-bg').checked
       })
@@ -1440,6 +1881,7 @@ async function submitSwap() {
         lora: document.getElementById('swap-lora').value || 'none',
         use_codecopsd: document.getElementById('swap-codecopsd').checked,
         role_image: STATE.uploads['swap-role'],
+        extra_ref_images: STATE.multiTrays['swap-extra'].map(x => x.path),
         guide_video: STATE.uploads['swap-video'],
         role_desc: document.getElementById('swap-role-desc').value,
         custom_prompt: document.getElementById('swap-custom-prompt').value,
@@ -1461,6 +1903,7 @@ async function submitImage() {
   if (!ckpt) return openModal('modelsModal');
   const prompt = document.getElementById('img-prompt').value.trim();
   if (!prompt) return alert('请填写画面描述');
+  const refs = STATE.multiTrays['img-multi'].map(x => x.path);
   try {
     await api('/api/generate/image', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -1469,7 +1912,7 @@ async function submitImage() {
         prompt,
         aspect: STATE.imgAspect,
         megapixels: document.getElementById('img-mp').value,
-        ref_image: STATE.uploads['img-ref'] || '',
+        ref_images: refs,
         steps: parseInt(document.getElementById('img-steps').value || '25', 10),
         seed: parseInt(document.getElementById('img-seed').value || '-1', 10)
       })
@@ -1483,6 +1926,13 @@ async function submitVideo() {
   if (!ckpt) return openModal('modelsModal');
   const prompt = document.getElementById('vid-prompt').value.trim();
   if (!prompt) return alert('请填写视频描述');
+  const sub = STATE.videoSubmode;
+  if (sub === 'multiref' && !STATE.multiTrays['vid-multi'].length) {
+    return alert('多参模式下请至少添加 1 个参考素材（图片/视频/音频）');
+  }
+  if (sub === 'fl2va' && !STATE.uploads['vid-first'] && !STATE.uploads['vid-last']) {
+    return alert('首尾帧模式下请上传起始首帧图或结束尾帧图');
+  }
   try {
     await api('/api/generate/video', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -1490,7 +1940,12 @@ async function submitVideo() {
         checkpoint: ckpt,
         lora: document.getElementById('vid-lora').value || 'none',
         prompt,
+        video_submode: sub,
         ref_image: STATE.uploads['vid-ref'] || '',
+        ref_items: STATE.multiTrays['vid-multi'].map(x => x.path),
+        first_frame: STATE.uploads['vid-first'] || '',
+        last_frame: STATE.uploads['vid-last'] || '',
+        audio_file: STATE.uploads['vid-audio-file'] || '',
         size: document.getElementById('vid-size').value,
         seconds: parseInt(document.getElementById('vid-seconds').value || '5', 10),
         audio_mode: document.getElementById('vid-audio').value,

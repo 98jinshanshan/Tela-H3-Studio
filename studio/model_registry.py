@@ -17,11 +17,11 @@ MODEL_CATALOG: list[dict[str, Any]] = [
         "name": "Qwen3-VL 32B 多模态文本编码器",
         "category": "text_encoders",
         "filename": "qwen3vl_32b_minimax_h3_int8_convrot.safetensors",
-        "alt_filenames": ["qwen3vl_32b_minimax_h3_int4_convrot.safetensors", "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors"],
+        "alt_filenames": [],
         "size_gb": 27.1,
-        "required_for": ["base", "newbie_ms", "newbie_lite"],
-        "badge": "必装核心",
-        "desc": "负责读懂中文/英文提示词、参考人物图与原动作视频语义。",
+        "required_for": ["base", "newbie_ms", "newbie_lite", "image_only"],
+        "badge": "全系通用必装",
+        "desc": "20/30/40/50系全兼容(INT8 ConvRot)；6G~16G小显存卡由Tela自动从内存流式加载，不爆显存（勿用50系专属nvfp4）。",
         "ms_repo": "Comfy-Org/MiniMax-H3",
         "ms_path": "text_encoders/qwen3vl_32b_minimax_h3_int8_convrot.safetensors",
         "hf_repo": "Comfy-Org/MiniMax-H3",
@@ -79,8 +79,8 @@ MODEL_CATALOG: list[dict[str, Any]] = [
         "filename": "ostris_h3_image_vae_fp16.safetensors",
         "alt_filenames": ["minimax_h3_image_vae_fp16.safetensors"],
         "size_gb": 1.11,
-        "required_for": ["newbie_lite", "newbie_ms"],
-        "badge": "生图强烈推荐",
+        "required_for": ["newbie_lite", "newbie_ms", "image_only"],
+        "badge": "生图必装轻量VAE",
         "desc": "拍 4MP–16MP 照片自动调用，解码快 8 倍且彻底消除皮肤网格纹。",
         "ms_repo": None,
         "ms_path": None,
@@ -101,6 +101,36 @@ MODEL_CATALOG: list[dict[str, Any]] = [
         "ms_path": None,
         "hf_repo": "sfumato-ai/MiniMax-H3-INT4",
         "hf_path": "dit/minimax-h3-ref2va-int4.safetensors",
+    },
+    {
+        "id": "dit_fl2va_int4",
+        "name": "Sfumato FL2VA 首尾帧/文生有声主模型 (INT4 · 均衡音画校准)",
+        "category": "diffusion_models",
+        "filename": "minimax-h3-fl2va-int4.safetensors",
+        "alt_filenames": [],
+        "size_gb": 11.78,
+        "required_for": [],
+        "badge": "首尾帧/口型推荐",
+        "desc": "专为纯文生视频、首帧/首尾帧过渡 (FL2VA) 与精准口型语音校准的 11.8GB 极速底座。",
+        "ms_repo": None,
+        "ms_path": None,
+        "hf_repo": "sfumato-ai/MiniMax-H3-INT4",
+        "hf_path": "dit/minimax-h3-fl2va-int4.safetensors",
+    },
+    {
+        "id": "dit_image_int4",
+        "name": "Sfumato H3-Image 原生 16MP 6步生图底座 (INT4)",
+        "category": "diffusion_models",
+        "filename": "minimax-h3-image-int4.safetensors",
+        "alt_filenames": [],
+        "size_gb": 11.79,
+        "required_for": ["image_only"],
+        "badge": "16MP超清专用",
+        "desc": "原生 6 步 PDD 极速直出 4MP–16.8MP 商业级超清大图，支持单图与多图参考。",
+        "ms_repo": None,
+        "ms_path": None,
+        "hf_repo": "sfumato-ai/MiniMax-H3-INT4",
+        "hf_path": "dit/minimax-h3-image-int4.safetensors",
     },
     {
         "id": "dit_ref2va_int8",
@@ -345,11 +375,13 @@ def scan_models_directory(models_dir: Path | None) -> dict[str, Any]:
                 })
 
     cat_map = {c["id"]: c["installed"] for c in result["catalog"]}
-    base_ok = cat_map.get("qwen3vl_int8", False) and cat_map.get("video_vae_fp16", False) and cat_map.get("video_vae_int8", False)
+    qwen_ok = cat_map.get("qwen3vl_int8", False)
+    vid_vae_ok = cat_map.get("video_vae_fp16", False) and cat_map.get("video_vae_int8", False)
+    img_vae_ok = cat_map.get("image_vae_2d", False) or vid_vae_ok
     has_any_dit = len(result["available_dit"]) > 0
     has_ref2va_dit = any(d["role"] == "ref2va" for d in result["available_dit"])
 
-    result["ready_for_image"] = base_ok and has_any_dit
-    result["ready_for_video"] = base_ok and cat_map.get("audio_vae_fp32", False) and has_any_dit
-    result["ready_for_swap"] = base_ok and cat_map.get("audio_vae_fp32", False) and has_ref2va_dit
+    result["ready_for_image"] = qwen_ok and img_vae_ok and has_any_dit
+    result["ready_for_video"] = qwen_ok and vid_vae_ok and cat_map.get("audio_vae_fp32", False) and has_any_dit
+    result["ready_for_swap"] = qwen_ok and vid_vae_ok and cat_map.get("audio_vae_fp32", False) and has_ref2va_dit
     return result
