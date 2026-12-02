@@ -1,0 +1,355 @@
+# -*- coding: utf-8 -*-
+"""Model registry, safetensors pruned-header inspector, and dual-source downloader."""
+
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+import shutil
+import struct
+from typing import Any
+
+# Complete verified model catalog with ModelScope priority + HF-Mirror fallback
+MODEL_CATALOG: list[dict[str, Any]] = [
+    {
+        "id": "qwen3vl_int8",
+        "name": "Qwen3-VL 32B 多模态文本编码器",
+        "category": "text_encoders",
+        "filename": "qwen3vl_32b_minimax_h3_int8_convrot.safetensors",
+        "alt_filenames": ["qwen3vl_32b_minimax_h3_int4_convrot.safetensors", "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors"],
+        "size_gb": 27.1,
+        "required_for": ["base", "newbie_ms", "newbie_lite"],
+        "badge": "必装核心",
+        "desc": "负责读懂中文/英文提示词、参考人物图与原动作视频语义。",
+        "ms_repo": "Comfy-Org/MiniMax-H3",
+        "ms_path": "text_encoders/qwen3vl_32b_minimax_h3_int8_convrot.safetensors",
+        "hf_repo": "Comfy-Org/MiniMax-H3",
+        "hf_path": "text_encoders/qwen3vl_32b_minimax_h3_int8_convrot.safetensors",
+    },
+    {
+        "id": "video_vae_fp16",
+        "name": "3D 视频编码器 VAE (FP16)",
+        "category": "vae",
+        "filename": "minimax_h3_video_vae_fp16.safetensors",
+        "alt_filenames": [],
+        "size_gb": 4.8,
+        "required_for": ["base", "newbie_ms", "newbie_lite"],
+        "badge": "必装核心",
+        "desc": "用于参考图与引导视频编码及高精度回退解码。",
+        "ms_repo": "Comfy-Org/MiniMax-H3",
+        "ms_path": "vae/minimax_h3_video_vae_fp16.safetensors",
+        "hf_repo": "Comfy-Org/MiniMax-H3",
+        "hf_path": "vae/minimax_h3_video_vae_fp16.safetensors",
+    },
+    {
+        "id": "video_vae_int8",
+        "name": "3D 视频极速解码器 VAE (INT8)",
+        "category": "vae",
+        "filename": "minimax_h3_video_vae_int8_convrot.safetensors",
+        "alt_filenames": [],
+        "size_gb": 2.4,
+        "required_for": ["base", "newbie_ms", "newbie_lite"],
+        "badge": "必装核心",
+        "desc": "开启 TileShare 极速分块解码，显存占用仅 ~1.2GB 且防爆显存。",
+        "ms_repo": "Comfy-Org/MiniMax-H3",
+        "ms_path": "vae/minimax_h3_video_vae_int8_convrot.safetensors",
+        "hf_repo": "Comfy-Org/MiniMax-H3",
+        "hf_path": "vae/minimax_h3_video_vae_int8_convrot.safetensors",
+    },
+    {
+        "id": "audio_vae_fp32",
+        "name": "BigVGAN 32kHz 立体声音频 VAE",
+        "category": "vae",
+        "filename": "minimax_h3_audio_vae_fp32.safetensors",
+        "alt_filenames": [],
+        "size_gb": 0.5,
+        "required_for": ["base", "newbie_ms", "newbie_lite"],
+        "badge": "必装核心",
+        "desc": "原生同步生成立体声环境音、音乐与人物口型语音。",
+        "ms_repo": "Comfy-Org/MiniMax-H3",
+        "ms_path": "vae/minimax_h3_audio_vae_fp32.safetensors",
+        "hf_repo": "Comfy-Org/MiniMax-H3",
+        "hf_path": "vae/minimax_h3_audio_vae_fp32.safetensors",
+    },
+    {
+        "id": "image_vae_2d",
+        "name": "高清生图专用 2D Image VAE",
+        "category": "vae",
+        "filename": "ostris_h3_image_vae_fp16.safetensors",
+        "alt_filenames": ["minimax_h3_image_vae_fp16.safetensors"],
+        "size_gb": 1.11,
+        "required_for": ["newbie_lite", "newbie_ms"],
+        "badge": "生图强烈推荐",
+        "desc": "拍 4MP–16MP 照片自动调用，解码快 8 倍且彻底消除皮肤网格纹。",
+        "ms_repo": None,
+        "ms_path": None,
+        "hf_repo": "ostris/ostris_h3_image_vae",
+        "hf_path": "ostris_h3_image_vae_fp16.safetensors",
+    },
+    {
+        "id": "dit_ref2va_int4",
+        "name": "Sfumato Ref2VA 全能主模型 (INT4 · 1秒秒开)",
+        "category": "diffusion_models",
+        "filename": "minimax-h3-ref2va-int4.safetensors",
+        "alt_filenames": ["minimax-h3-ref2va-v1.3-int4.safetensors"],
+        "size_gb": 11.77,
+        "required_for": ["newbie_lite"],
+        "badge": "6G-16G显卡首选",
+        "desc": "基于 Singularity 剪枝精调，同时支持生图、图生视频与极速换人（W4A8/INT4）。",
+        "ms_repo": None,
+        "ms_path": None,
+        "hf_repo": "sfumato-ai/MiniMax-H3-INT4",
+        "hf_path": "dit/minimax-h3-ref2va-int4.safetensors",
+    },
+    {
+        "id": "dit_ref2va_int8",
+        "name": "官方 Ref2VA 剪枝满血主模型 (INT8 · 魔搭直连)",
+        "category": "diffusion_models",
+        "filename": "minimax_h3_ref2va_pruned_int8_convrot.safetensors",
+        "alt_filenames": ["Minimax-h3_Singularity_ref2va_Pruned_v1.3_int8.safetensors"],
+        "size_gb": 21.0,
+        "required_for": ["newbie_ms"],
+        "badge": "24G+显卡 / 魔搭满速",
+        "desc": "魔搭阿里云直连满速下载！支持生图、图生视频与换人，且可在本机 20 秒自压出 INT4。",
+        "ms_repo": "Comfy-Org/MiniMax-H3",
+        "ms_path": "diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors",
+        "hf_repo": "Comfy-Org/MiniMax-H3",
+        "hf_path": "diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors",
+    },
+    {
+        "id": "dit_singularity_int8",
+        "name": "Singularity v1.3 增强版换人主模型 (INT8 · 魔搭直连)",
+        "category": "diffusion_models",
+        "filename": "Minimax-h3_Singularity_ref2va_Pruned_v1.3_int8.safetensors",
+        "alt_filenames": [],
+        "size_gb": 21.0,
+        "required_for": [],
+        "badge": "进阶换人增强",
+        "desc": "社区口碑极佳的精调融合底座，远景人脸还原、抗动态模糊与换人遵循度更强。",
+        "ms_repo": "zhouwenbin1994/Minimax-h3_Singularity_ref2va_Pruned_v1.3_int8",
+        "ms_path": "Minimax-h3_Singularity_ref2va_Pruned_v1.3_int8.safetensors",
+        "hf_repo": None,
+        "hf_path": None,
+    },
+    {
+        "id": "dit_fl2va_int8",
+        "name": "官方 FL2VA 纯文生/首尾帧主模型 (INT8 · 魔搭直连)",
+        "category": "diffusion_models",
+        "filename": "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+        "alt_filenames": ["minimax-h3-fl2va-int4.safetensors"],
+        "size_gb": 21.0,
+        "required_for": [],
+        "badge": "纯文生视频底座",
+        "desc": "专攻纯文字生有声视频（T2V）与首尾帧过渡控制，支持 Pika 与 pi-H3 加速。",
+        "ms_repo": "Comfy-Org/MiniMax-H3",
+        "ms_path": "diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+        "hf_repo": "Comfy-Org/MiniMax-H3",
+        "hf_path": "diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+    },
+    {
+        "id": "lora_pika_ref2va_6step",
+        "name": "Pika Flex 6 步极速换人/图生视频 LoRA",
+        "category": "loras",
+        "filename": "pika_h3_flex_ref2va_v1_bf16.safetensors",
+        "alt_filenames": ["pika_h3_flex_turbo_8step_hd_ref2va.safetensors"],
+        "size_gb": 1.96,
+        "required_for": ["base", "newbie_ms", "newbie_lite"],
+        "badge": "必装加速器",
+        "desc": "将参考换人与图生视频采样步数压缩到 6 步极速出片，魔搭阿里云直连。",
+        "ms_repo": "Comfy-Org/MiniMax-H3",
+        "ms_path": "loras/pika_h3_flex_ref2va_v1_bf16.safetensors",
+        "hf_repo": "Comfy-Org/MiniMax-H3",
+        "hf_path": "loras/pika_h3_flex_ref2va_v1_bf16.safetensors",
+    },
+    {
+        "id": "lora_pika_fl2va_6step",
+        "name": "Pika Flex 6 步纯文生视频加速 LoRA",
+        "category": "loras",
+        "filename": "pika_h3_flex_fl2va_v1_bf16.safetensors",
+        "alt_filenames": ["pika_h3_flex_turbo_8step_hd_fl2va.safetensors"],
+        "size_gb": 1.96,
+        "required_for": [],
+        "badge": "文生视频加速",
+        "desc": "配合 FL2VA 主模型实现 6 步极速文生有声视频。",
+        "ms_repo": "Comfy-Org/MiniMax-H3",
+        "ms_path": "loras/pika_h3_flex_fl2va_v1_bf16.safetensors",
+        "hf_repo": "Comfy-Org/MiniMax-H3",
+        "hf_path": "loras/pika_h3_flex_fl2va_v1_bf16.safetensors",
+    },
+    {
+        "id": "lora_codecopsd",
+        "name": "CodecOPSD 换人参考 Token 裁剪加速器",
+        "category": "loras",
+        "filename": "codecopsd_minimax_h3_ref2va.safetensors",
+        "alt_filenames": [],
+        "size_gb": 2.6,
+        "required_for": [],
+        "badge": "可选双倍狂飙",
+        "desc": "自动剪除 70% 冗余参考 Token，让 Ref2VA 换人去噪速度再快约 1.8 倍。",
+        "ms_repo": None,
+        "ms_path": None,
+        "hf_repo": "HikariDawn/CodecOPSD-H3-Ref2VA",
+        "hf_path": "codecopsd_minimax_h3_ref2va.safetensors",
+    },
+]
+
+
+def inspect_safetensors_header(file_path: Path) -> dict[str, Any]:
+    """Reads only the JSON header of a .safetensors file (<2ms) to check Tela compatibility."""
+    info = {
+        "valid": False,
+        "is_tela_compatible": True,
+        "has_adaln_table": False,
+        "is_sfumato_int4": False,
+        "reason": "",
+    }
+    try:
+        with open(file_path, "rb") as f:
+            raw_len = f.read(8)
+            if len(raw_len) < 8:
+                info["reason"] = "文件损坏或未下载完整"
+                return info
+            header_len = struct.unpack("<Q", raw_len)[0]
+            if header_len <= 0 or header_len > 100 * 1024 * 1024:
+                info["reason"] = "非标准 safetensors 文件头"
+                return info
+            header_bytes = f.read(header_len)
+        header = json.loads(header_bytes.decode("utf-8", errors="replace"))
+        info["valid"] = True
+        keys = [k for k in header.keys() if k != "__metadata__"]
+
+        has_adaln_table = any("adaln_t_table" in k for k in keys)
+        has_time_embedder = any("time_embedder." in k for k in keys)
+        has_int4_markers = any(
+            ("qweight" in k or "svd_" in k or "smooth" in k or "int4" in file_path.name.lower())
+            for k in keys[:60]
+        ) or ("int4" in file_path.name.lower())
+
+        info["has_adaln_table"] = has_adaln_table
+        info["is_sfumato_int4"] = has_int4_markers and ("int4" in file_path.name.lower())
+
+        # Only diffusion_models need the pruned adaln_t_table check
+        if has_time_embedder and not has_adaln_table and not info["is_sfumato_int4"]:
+            info["is_tela_compatible"] = False
+            info["reason"] = "未剪枝原版（缺 adaln_t_table），Tela 不支持，请用带 pruned 或 int4 的模型"
+        return info
+    except Exception as exc:
+        info["reason"] = f"读取头部失败: {exc}"
+        return info
+
+
+def flatten_subfolders_with_hardlinks(models_dir: Path) -> list[str]:
+    """Maps nested .safetensors inside vae/ and loras/ subfolders to category root via 0-byte HardLinks."""
+    linked: list[str] = []
+    for sub in ("vae", "loras", "diffusion_models", "text_encoders"):
+        cat_dir = models_dir / sub
+        if not cat_dir.is_dir():
+            continue
+        for p in cat_dir.rglob("*.safetensors"):
+            if p.parent == cat_dir:
+                continue
+            dst = cat_dir / p.name
+            if dst.exists():
+                continue
+            try:
+                os.link(str(p), str(dst))
+                linked.append(f"{sub}/{p.name} <- {p.relative_to(cat_dir)}")
+            except OSError:
+                # Fallback if filesystem doesn't support hardlinks
+                try:
+                    shutil.copy2(str(p), str(dst))
+                    linked.append(f"{sub}/{p.name} (已复制)")
+                except OSError:
+                    pass
+    return linked
+
+
+def scan_models_directory(models_dir: Path | None) -> dict[str, Any]:
+    """Scans the configured models directory and returns catalog statuses + discovered local weights."""
+    result: dict[str, Any] = {
+        "models_dir": str(models_dir) if models_dir else "",
+        "exists": bool(models_dir and models_dir.is_dir()),
+        "catalog": [],
+        "available_dit": [],
+        "incompatible_dit": [],
+        "available_loras": [],
+        "ready_for_image": False,
+        "ready_for_video": False,
+        "ready_for_swap": False,
+    }
+    if not models_dir or not models_dir.is_dir():
+        for item in MODEL_CATALOG:
+            entry = dict(item)
+            entry["installed"] = False
+            entry["matched_file"] = ""
+            result["catalog"].append(entry)
+        return result
+
+    # Inspect catalog items
+    for item in MODEL_CATALOG:
+        cat_dir = models_dir / item["category"]
+        candidates = [item["filename"]] + list(item.get("alt_filenames", []))
+        matched = ""
+        for cand in candidates:
+            p = cat_dir / cand
+            if p.is_file() and p.stat().st_size > 1024 * 1024:
+                if item["category"] == "diffusion_models":
+                    h = inspect_safetensors_header(p)
+                    if not h["is_tela_compatible"]:
+                        continue
+                matched = cand
+                break
+        entry = dict(item)
+        entry["installed"] = bool(matched)
+        entry["matched_file"] = matched
+        result["catalog"].append(entry)
+
+    # Scan all local diffusion_models and classify compatible vs incompatible
+    dit_dir = models_dir / "diffusion_models"
+    if dit_dir.is_dir():
+        for p in sorted(dit_dir.glob("*.safetensors")):
+            if p.stat().st_size < 10 * 1024 * 1024:
+                continue
+            h = inspect_safetensors_header(p)
+            name_low = p.name.lower()
+            if "ref2va" in name_low or "singularity" in name_low:
+                role = "ref2va"
+            elif "fl2va" in name_low:
+                role = "fl2va"
+            elif "image" in name_low:
+                role = "image"
+            else:
+                role = "general"
+            precision = "int4" if "int4" in name_low else ("int8" if "int8" in name_low else "other")
+            rec = {
+                "filename": p.name,
+                "size_gb": round(p.stat().st_size / (1024**3), 2),
+                "role": role,
+                "precision": precision,
+                "compatible": h["is_tela_compatible"] and precision in ("int4", "int8"),
+                "reason": h["reason"] or ("" if precision in ("int4", "int8") else "非 INT4/INT8 量化格式（如 BF16 原版）"),
+            }
+            if rec["compatible"]:
+                result["available_dit"].append(rec)
+            else:
+                result["incompatible_dit"].append(rec)
+
+    lora_dir = models_dir / "loras"
+    if lora_dir.is_dir():
+        for p in sorted(lora_dir.glob("*.safetensors")):
+            if p.stat().st_size > 1024 * 1024:
+                result["available_loras"].append({
+                    "filename": p.name,
+                    "size_gb": round(p.stat().st_size / (1024**3), 2),
+                })
+
+    cat_map = {c["id"]: c["installed"] for c in result["catalog"]}
+    base_ok = cat_map.get("qwen3vl_int8", False) and cat_map.get("video_vae_fp16", False) and cat_map.get("video_vae_int8", False)
+    has_any_dit = len(result["available_dit"]) > 0
+    has_ref2va_dit = any(d["role"] == "ref2va" for d in result["available_dit"])
+
+    result["ready_for_image"] = base_ok and has_any_dit
+    result["ready_for_video"] = base_ok and cat_map.get("audio_vae_fp32", False) and has_any_dit
+    result["ready_for_swap"] = base_ok and cat_map.get("audio_vae_fp32", False) and has_ref2va_dit
+    return result
