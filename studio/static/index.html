@@ -141,10 +141,11 @@
   /* Clean Step Blocks */
   .step-block { margin-bottom: 18px; }
   .step-title {
-    display: flex; align-items: center; justify-content: space-between;
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px;
     font-size: 14px; font-weight: 700; color: var(--text);
     margin-bottom: 8px;
   }
+  .step-title > div { margin-left: auto; } /* button group stays right-aligned when it wraps to its own line */
   .step-num {
     display: inline-flex; align-items: center; justify-content: center;
     width: 20px; height: 20px; border-radius: 6px;
@@ -650,13 +651,13 @@
             <span><span class="step-num">1</span>描述想生成的画面</span>
             <div style="display:flex;gap:6px;">
               <button type="button" class="btn btn-sm" title="保留你已写的描述，智能套用 Tela 生图标准结构" onclick="insertStandardTemplate('image')">📋 套用生图模板</button>
-              <button type="button" class="btn btn-sm btn-soft hidden" id="aiBtn-image" onclick="polishPrompt('image')">✨ AI 扩写</button>
+              <button type="button" class="btn btn-sm btn-soft hidden" id="aiBtn-image" onclick="aiAssistPrompt('image')" title="AI 看你上传的参考图直接写出完整提示词；写了草稿会按草稿来；没有参考图时把草稿扩写成完整结构">🤖 AI 写提示词</button>
             </div>
           </div>
           <div class="tip-inline">
             💡 <b>写法诀窍：</b>直接用自然句子写<b>「景别 + 人物穿搭材质 + 场景光线」</b>；若用来做换人底图，开头写<b>“全身照，正面站立”</b>效果最稳！
           </div>
-          <textarea id="img-prompt" rows="4" placeholder="例如：全身照，一位清冷气质的东方古风仙侠少女正面站在烟雨江南庭院中，身穿月白色真丝广袖汉服长裙，柔和自然晨光，35mm电影摄影质感">全身照，一位清冷气质的东方古风仙侠少女正面站在烟雨江南庭院中，身穿月白色真丝刺绣广袖汉服长裙，黑色长发配白玉簪，柔和自然晨光，35mm电影镜头真实肤质</textarea>
+          <textarea id="img-prompt" rows="4" placeholder="例如：全身照，一位清冷气质的东方古风仙侠少女正面站在烟雨江南庭院中，身穿月白色真丝广袖汉服长裙，柔和自然晨光，35mm电影摄影质感"></textarea>
           <div class="chips">
             <span class="chip" onclick="setVal('img-prompt', '全身照，一位清冷气质的东方古风仙侠少女正面站在烟雨江南庭院中，身穿月白色真丝刺绣广袖汉服长裙，黑色长发配白玉簪，柔和自然晨光，35mm电影镜头真实肤质')">古风侠女全身底图</span>
             <span class="chip" onclick="setVal('img-prompt', '让 <Picture 1> 中的人物与 <Picture 2> 中的人物并肩站立，身穿 <Picture 3> 的服饰，电影级自然光影合照')">👥 多图人物+服装合拍模板</span>
@@ -793,10 +794,10 @@
             <div style="display:flex;gap:6px;">
               <button type="button" class="btn btn-sm" onclick="appendMultiShot()">➕ 切分镜 ||</button>
               <button type="button" class="btn btn-sm" title="保留你已写的正文，智能包裹进 H3 官方结构模板" onclick="insertStandardTemplate('video')">📋 套用 H3 结构模板</button>
-              <button type="button" class="btn btn-sm btn-soft hidden" id="aiBtn-video" onclick="polishPrompt('video')">✨ AI 扩写</button>
+              <button type="button" class="btn btn-sm btn-soft hidden" id="aiBtn-video" onclick="aiAssistPrompt('video')" title="AI 看参考图写完整提示词：多参自动写六段式并标好 &lt;Picture N&gt; / &lt;Subject N&gt;，首尾帧自动写过渡；没有参考图时扩写草稿">🤖 AI 写提示词</button>
             </div>
           </div>
-          <textarea id="vid-prompt" rows="4" placeholder="提示：多参模式下说明每个参考素材的角色（如：<Picture 1> 的侠客与 <Picture 2> 的少女在 <Picture 3> 的竹林里并肩拔剑）；加中文引号可对口型说话">平滑跟拍镜头，白衣古风少女在漫天飞舞的桃花林中缓步前行并温柔回眸，丝绸衣袖随风轻扬，立体声伴随悠扬古琴旋律与微风树叶声</textarea>
+          <textarea id="vid-prompt" rows="4" placeholder="提示：多参模式下说明每个参考素材的角色（如：<Picture 1> 的侠客与 <Picture 2> 的少女在 <Picture 3> 的竹林里并肩拔剑）；加中文引号可对口型说话"></textarea>
           <div class="chips">
             <span class="chip" onclick="setVideoSubmode('multiref');setVal('vid-prompt', '中景电影镜头，<Picture 1> 中的男主与 <Picture 2> 中的女主在 <Picture 3> 的古风庭院中相对而立，女主微笑着开口说：\"好久不见。\" 伴随轻柔夜风与古琴声')">👥 多参双人对手戏</span>
             <span class="chip" onclick="setVideoSubmode('multiref');setVal('vid-prompt', '<Picture 1> 中的角色身穿 <Picture 2> 中的服饰，完全复刻 <Video 1> 的镜头运动与动作节奏，光影自然细腻')">👗 多参人物+服装+运镜</span>
@@ -1074,8 +1075,8 @@
           <div class="tpl-box" style="background:#fff;">
             <b>2. 官方标准结构模板 vs 真实 AI 扩写说明</b><br>
             • <b>未填 API Key 时（默认离线）：</b>绝不搞假润色！视频基础/首尾帧面板的 <b>「📋 套用 H3 结构模板」</b> 会把你已写的描述无损包进 H3 标准 <b>3 段式</b>，多参 Ref2VA 为自动带入参考编号的 <b>6 段式</b>，生图的 <b>「📋 套用生图模板」</b> 按参考图数量套用 Tela 35mm 摄影写法；<b>换人面板无需点按钮</b>——完整指令会随「换掉谁」「换成谁」、角色类型与各开关实时生成（Tela 简洁指令或 H3 六段式），展开 <b>「✍️ 高级：查看 / 手动修改完整提示词」</b> 可查看和改写。<br>
-            • <b>开启真实 AI 扩写（可选）：</b>点击顶部右上角 <b>「⚙」</b>，在最上方地址框直接填任意 OpenAI 兼容地址（<b>套餐 / 中转站的专属地址都能用</b>，可随时修改），也可用下方服务商预设快速填入（不会覆盖你已填的地址），支持 <b>「拉取模型」「测试连接」</b>；保存后界面会自动亮起 <b>「✨ AI 扩写」</b> 按钮，把一句话中文构思真正改写为完整官方结构提示词。<br>
-            • <b>看图自动填表（可选）：</b>模型支持看图时（如 qwen-vl-max、glm-4.5v、gpt-4o-mini），换人面板上传素材后会自动识别角色外观与被替换对象并填入两栏；纯文本模型（如 deepseek-chat）只能用于 AI 扩写。该开关在设置里，随时可关。
+            • <b>开启真实 AI 辅助（可选）：</b>点击顶部右上角 <b>「⚙」</b>，在最上方地址框直接填任意 OpenAI 兼容地址（<b>套餐 / 中转站的专属地址都能用</b>，可随时修改），也可用下方服务商预设快速填入（不会覆盖你已填的地址），支持 <b>「拉取模型」「测试连接」</b>。保存后：生图 / 生视频面板会亮起 <b>「🤖 AI 写提示词」</b>——上传了参考图时 AI 直接看图写出完整提示词（多参自动写六段式并标好 <code>&lt;Picture N&gt;</code> / <code>&lt;Subject N&gt;</code>，首尾帧自动写首帧到尾帧的过渡），输入框里写的一句话草稿会按你的意思融进去；没传参考图时，把草稿扩写成完整官方结构。换人面板「✍️ 高级」里的 <b>「✨ AI 扩写」</b> 则把角色描述改写成完整换人指令。<br>
+            • <b>看图自动填表（可选）：</b>模型支持看图时（如 qwen-vl-max、glm-4.5v、gpt-4o-mini），换人面板上传素材后会自动识别角色外观与被替换对象并填入两栏；纯文本模型（如 deepseek-chat）看不了图，只能走「写草稿 → 扩写」这一路，也不会自动填表。该开关在设置里，随时可关。
           </div>
         </div>
       </div>
@@ -1612,12 +1613,12 @@ function swapAutoAnalyzeEnabled() {
   return Boolean(chk && chk.checked);
 }
 
-function setAiBtnBusy(btn, busy) {
+function setAiBtnBusy(btn, busy, busyText) {
   if (!btn) return;
   if (busy) {
     btn.dataset.label = btn.textContent;
     btn.disabled = true;
-    btn.textContent = '⏳ 识别中...';
+    btn.textContent = busyText || '⏳ 识别中...';
   } else {
     btn.disabled = false;
     btn.textContent = btn.dataset.label || '🤖 AI识别';
@@ -2427,6 +2428,74 @@ function insertStandardTemplate(mode) {
     setVal('vid-prompt', tpl);
   }
   el.focus();
+}
+
+// ==================== AI-assisted prompt writing (image / video panels) ====================
+// Reference pictures go to the vision writer with the tags numbered exactly like the render workers pass them
+// to tela (<Picture N> in upload order; videos / audios counted per kind). Without any picture the draft is expanded instead.
+function aiPromptInputs(mode) {
+  if (mode === 'image') {
+    return {
+      images: STATE.multiTrays['img-multi'].filter(x => x.media_type === 'image').map(x => x.path),
+      others: [], apiMode: 'image', target: 'img-prompt'
+    };
+  }
+  const sub = STATE.videoSubmode;
+  if (sub === 'multiref') {
+    const items = STATE.multiTrays['vid-multi'];
+    const others = [];
+    let v = 0, a = 0;
+    items.forEach(it => {
+      if (it.media_type === 'video') others.push(`<Video ${++v}>`);
+      else if (it.media_type === 'audio') others.push(`<Audio ${++a}>`);
+    });
+    return {
+      images: items.filter(x => x.media_type === 'image').map(x => x.path),
+      others, apiMode: 'video_multiref', target: 'vid-prompt'
+    };
+  }
+  if (sub === 'fl2va') {
+    const first = STATE.uploads['vid-first'];
+    return {
+      images: [first, STATE.uploads['vid-last']].filter(Boolean),
+      others: [], apiMode: 'video_fl2va', target: 'vid-prompt',
+      frameRole: first ? 'first' : 'last' // with a single frame, tell the model whether it opens or ends the shot
+    };
+  }
+  return {
+    images: STATE.uploads['vid-ref'] ? [STATE.uploads['vid-ref']] : [],
+    others: [], apiMode: 'video_standard', target: 'vid-prompt'
+  };
+}
+
+async function aiAssistPrompt(mode) {
+  const t = aiPromptInputs(mode);
+  const draft = (document.getElementById(t.target).value || '').trim();
+  if (!t.images.length) {
+    if (!draft) {
+      return alert(mode === 'image'
+        ? '请先上传参考图，或写几句想要画面的草稿，再点「AI 写提示词」'
+        : '请先上传参考图（首帧 / 首尾帧 / 多参素材），或写几句草稿，再点「AI 写提示词」');
+    }
+    return polishPrompt(mode); // nothing to look at: expand the written draft
+  }
+  const btn = document.getElementById(mode === 'image' ? 'aiBtn-image' : 'aiBtn-video');
+  setAiBtnBusy(btn, true, '⏳ AI 写作中...');
+  try {
+    const res = await api('/api/ai-write-prompt', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode: t.apiMode, images: t.images, other_refs: t.others, frame_role: t.frameRole || '', user_text: draft })
+    });
+    setVal(t.target, res.prompt);
+    const el = document.getElementById(t.target);
+    if (el) el.rows = Math.min(18, Math.max(4, res.prompt.split('\n').length));
+  } catch (e) {
+    // A text-only model cannot take pictures: expand the draft instead of failing
+    if (draft && String(e.message).includes('不支持看图')) return polishPrompt(mode);
+    alert(e.message);
+  } finally {
+    setAiBtnBusy(btn, false);
+  }
 }
 
 async function polishPrompt(mode) {

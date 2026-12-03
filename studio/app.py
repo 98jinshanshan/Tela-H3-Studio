@@ -1007,6 +1007,14 @@ class AnalyzeMediaReq(BaseModel):
     guide_video: str = ""
 
 
+class AiWritePromptReq(BaseModel):
+    mode: str = "image"  # image | video_standard | video_multiref | video_fl2va
+    images: list[str] = []  # uploaded reference images, in <Picture 1..N> order
+    frame_role: str = ""  # video_fl2va with a single picture: "first" or "last"
+    other_refs: list[str] = []  # tags of references the model cannot look at, e.g. ["<Video 1>", "<Audio 1>"]
+    user_text: str = ""  # optional notes in any language; may be empty
+
+
 class PolishPromptReq(BaseModel):
     mode: str  # image | video_base | video_multiref | video_fl2va | swap
     raw_text: str
@@ -2166,6 +2174,126 @@ def api_analyze_media(req: AnalyzeMediaReq) -> dict[str, Any]:
         "target_desc": re.sub(r"^(the|a|an)\s+", "", target_desc, flags=re.I) if target_desc else "",
         "shot_note": str(parsed.get("shot_note") or "").strip(),
     }
+
+
+def _clean_model_output(text: str) -> str:
+    """Drops reasoning blocks and code fences some models wrap around their answer."""
+    t = re.sub(r"<think>.*?</think>", "", text or "", flags=re.S | re.I).strip()
+    t = re.sub(r"^```[a-zA-Z]*\s*", "", t)
+    t = re.sub(r"\s*```\s*$", "", t)
+    return t.strip()
+
+
+@app.post("/api/ai-write-prompt")
+def api_ai_write_prompt(req: AiWritePromptReq) -> dict[str, Any]:
+    """Writes a complete prompt for the image / video panel by looking at the uploaded reference pictures.
+    Tag numbering must match what the render workers pass to tela: pictures become <Picture 1..N> in upload order,
+    and videos / audios are numbered per kind (<Video N>, <Audio N>)."""
+    cfg = load_config()
+    if not _llm_configured(cfg):
+        raise HTTPException(status_code=400, detail="尚未配置大模型接口，请到右上角『⚙ 设置』填写支持看图的模型。")
+    model_name = (cfg.get("llm_model") or "").strip()
+    if not model_name:
+        raise HTTPException(status_code=400, detail="请先在『⚙ 设置』填写模型名称。")
+    if req.mode not in ("image", "video_standard", "video_multiref", "video_fl2va"):
+        raise HTTPException(status_code=400, detail=f"无效的写词模式：{req.mode}")
+    image_uris = [_image_to_data_uri(_ensure_upload_path(p)) for p in req.images[:9] if p.strip()]
+    if not image_uris:
+        raise HTTPException(status_code=400, detail="没有参考图时请先写几句草稿，再点「AI 写提示词」。")
+
+    pics = ", ".join(f"<Picture {i}>" for i in range(1, len(image_uris) + 1))
+    unseen = [t.strip() for t in req.other_refs if re.fullmatch(r"<(?:Video|Audio) \d+>", t.strip())]
+    notes = (req.user_text or "").strip()
+    notes_line = (
+        f" The user's notes (any language, may be rough): \"{notes[:800]}\". Use them for the scene, action, mood and spoken "
+        "lines (keep spoken lines in their original language, inside quotes); ignore bracketed placeholders like [填写...]."
+        if notes else " The user wrote no notes: choose a natural scene and action that fit what the pictures show."
+    )
+    unseen_line = (
+        " The user also attached references you cannot see: " + ", ".join(unseen)
+        + ". Add them the same way as the pictures: for each <Video N> a subject_definitions line '<Video N>: motion and camera "
+        "reference.' and a retention_analysis line '<Video N>: attribute_transfer - transfer camera movement and motion rhythm.'; "
+        "for each <Audio N> '<Audio N>: vocal timbre / rhythm reference.' and '<Audio N>: reference - retain vocal tone / musical beat.'."
+        if unseen else ""
+    )
+    only = " Output ONLY the prompt text: no explanations, no markdown fences."
+    headers_3 = "integrated_multimodal_description:\noverall_soundscape:\nnon_diegetic_music:\n"
+
+    if req.mode == "video_multiref":
+        sys_prompt = (
+            "You write prompts for MiniMax-H3 Ref2VA video generation (sfumato-ai/tela). "
+            f"The attached pictures are the references, in order: {pics}. Write the exact 6-section English H3 format with these "
+            "headers, each on its own line, in this order:\n"
+            "subject_definitions:\nsummary:\nretention_analysis:\ndetailed_description:\noverall_soundscape:\nnon_diegetic_music:\n"
+            "subject_definitions: one line per picture, '<Subject N>: who or what is in <Picture N>' with the key visible features "
+            "(identity, outfit, style). summary: '[reference generation]' plus one line on what the shot shows. retention_analysis: "
+            "every <Picture N> is fully_preserved (exact identity, outfit and key visual details). detailed_description: '[Shot 1]' "
+            "with concrete continuous actions and interactions between the subjects and explicit camera moves that suit how they look. "
+            f"overall_soundscape: ambience and physical action sounds, no dialogue. non_diegetic_music: N/A.{unseen_line}{notes_line}{only}"
+        )
+    elif req.mode == "video_fl2va":
+        if len(image_uris) >= 2:
+            frames = "<Picture 1> is the FIRST frame and <Picture 2> is the LAST frame of one continuous shot."
+        elif req.frame_role == "last":
+            frames = "<Picture 1> is the FINAL frame of the shot: describe the motion that leads into it."
+        else:
+            frames = "<Picture 1> is the opening frame of the shot: carry the action forward naturally."
+        sys_prompt = (
+            "You write prompts for MiniMax-H3 first/last-frame (FL2VA) video generation (sfumato-ai/tela). " + frames
+            + " Write the exact 3-section English H3 format with these headers, each on its own line:\n" + headers_3
+            + "integrated_multimodal_description: start with '[Shot 1]' and describe ONE continuous camera move with physically "
+            "plausible motion that leads from the first frame to the last (what the subject does, how light and the surroundings "
+            "change, how the camera pushes or pans). overall_soundscape: ambience and physical action sounds. "
+            f"non_diegetic_music: N/A.{notes_line}{only}"
+        )
+    elif req.mode == "video_standard":
+        sys_prompt = (
+            "You write prompts for MiniMax-H3 image-to-video generation (sfumato-ai/tela). <Picture 1> is the starting frame of the shot."
+            " Write the exact 3-section English H3 format with these headers, each on its own line:\n" + headers_3
+            + "integrated_multimodal_description: start with '[Shot 1] Starting from <Picture 1>, ' then describe the subject, one "
+            "concrete continuous action with realistic physics, and explicit camera work ([static], [zoom], tracking). "
+            f"overall_soundscape: ambience and physical action sounds. non_diegetic_music: N/A.{notes_line}{only}"
+        )
+    else:
+        sys_prompt = (
+            "You write prompts for MiniMax-H3 image generation (sfumato-ai/tela). "
+            f"The attached pictures are the references, in order: {pics}. Write ONE photographic English prompt (40-100 words): "
+            "shot framing, the subject and outfit taken strictly from the references (cite <Picture N> whenever a reference defines "
+            "a person, outfit or object), the environment, lens and lighting (e.g. 35mm natural light, crisp direct flash), natural "
+            f"skin and fabric texture. Never contradict the references. No tag spam such as 'masterpiece, 8k'.{notes_line}{only}"
+        )
+
+    content: list[dict[str, Any]] = [{"type": "text", "text": (f"Notes: {notes}" if notes else "No notes.") + " Write the prompt."}]
+    for i, uri in enumerate(image_uris, 1):
+        content.append({"type": "text", "text": f"<Picture {i}>:"})
+        content.append({"type": "image_url", "image_url": {"url": uri}})
+
+    try:
+        resp = requests.post(
+            _llm_chat_url(cfg["llm_api_base"]),
+            headers=_llm_headers(cfg.get("llm_api_key", "")),
+            json={
+                "model": model_name,
+                "messages": [
+                    {"role": "system", "content": sys_prompt},
+                    {"role": "user", "content": content},
+                ],
+                "temperature": 0.35,
+                "max_tokens": 3000,
+            },
+            timeout=90,
+        )
+    except requests.exceptions.Timeout as exc:
+        raise HTTPException(status_code=504, detail="AI 写提示词超时（90秒），请重试或换一个更快的模型。") from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"调用大模型接口失败：{exc}") from exc
+    if not resp.ok:
+        raise _vision_error(resp, model_name)
+
+    out = _clean_model_output(_extract_llm_content(resp.json()))
+    if not out:
+        raise HTTPException(status_code=502, detail="模型返回了空内容，请重试或更换模型。")
+    return {"ok": True, "prompt": out, "model": model_name}
 
 
 @app.post("/api/polish-prompt")
