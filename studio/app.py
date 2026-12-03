@@ -7,6 +7,7 @@ import asyncio
 from collections import deque
 import datetime
 import importlib
+import io
 import json
 import os
 from pathlib import Path
@@ -48,6 +49,10 @@ for sub in ("images", "videos", "swaps", "uploads", "cache"):
     (OUTPUT_DIR / sub).mkdir(parents=True, exist_ok=True)
 
 ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[a-zA-Z]|\x1b\].*?(?:\x07|\x1b\\)")
+HUD_UP_RE = re.compile(r"\x1b\[(\d+)A")
+HUD_HIDE_CURSOR = "\x1b[?25l"
+HUD_SHOW_CURSOR = "\x1b[?25h"
+HUD_EL = "\x1b[K"
 
 
 def load_config() -> dict[str, Any]:
@@ -422,9 +427,39 @@ class TaskManager:
         self.proc: subprocess.Popen[str] | None = None
         self.cancel_flag = False
         self.history: deque[str] = deque(maxlen=2000)
-        self.subscribers: list[queue.Queue[str]] = []
+        self.hud_lines: list[str] = []
+        self.hud_status: str = ""
+        self.subscribers: list[queue.Queue[dict[str, Any]]] = []
 
-    def log(self, msg: str, is_progress_cr: bool = False) -> None:
+    def _broadcast(self, payload: dict[str, Any]) -> None:
+        for q in list(self.subscribers):
+            try:
+                q.put_nowait(payload)
+            except queue.Full:
+                try:
+                    q.get_nowait()
+                    q.put_nowait(payload)
+                except Exception:
+                    pass
+
+    def update_hud(self, lines: list[str]) -> None:
+        self.hud_lines = list(lines)
+        # Extract the stage/progress line (usually contains step / encode / decode / calibrate / done) for top banner
+        for raw_ln in lines:
+            plain = ANSI_RE.sub("", raw_ln).replace("▀", "").strip()
+            if plain and any(k in plain for k in ("step ", "encode", "decode", "calibrate", "done ", "loading")):
+                self.progress_text = plain[:140]
+                break
+        self._broadcast({"hud_lines": self.hud_lines})
+
+    def update_hud_status(self, raw_line: str) -> None:
+        self.hud_status = raw_line
+        plain = ANSI_RE.sub("", raw_line).strip()
+        if plain:
+            self.progress_text = plain[:140]
+        self._broadcast({"hud_status": self.hud_status})
+
+    def log(self, msg: str, is_progress_cr: bool = False, preserve_ansi: bool = False) -> None:
         clean = ANSI_RE.sub("", msg).rstrip("\r\n")
         if not clean.strip():
             return
@@ -438,11 +473,10 @@ class TaskManager:
                 lf.write(line + "\n")
         except OSError:
             pass
-        for q in list(self.subscribers):
-            try:
-                q.put_nowait(line)
-            except queue.Full:
-                pass
+        payload: dict[str, Any] = {"line": line}
+        if preserve_ansi and "\x1b[" in msg:
+            payload["ansi"] = f"{prefix}{msg.rstrip(chr(13) + chr(10))}"
+        self._broadcast(payload)
 
     def start_task(self, task_type: str, title: str, target_fn, *args) -> None:
         with self.lock:
@@ -456,6 +490,9 @@ class TaskManager:
             self.last_result = None
             self.cancel_flag = False
             self.history.clear()
+            self.hud_lines = []
+            self.hud_status = ""
+            self._broadcast({"clear_hud": True})
             try:
                 DEBUG_LOG_FILE.write_text(
                     f"=== Tela Studio Debug Log ({datetime.datetime.now().isoformat()}) ===\n",
@@ -491,15 +528,22 @@ class TaskManager:
 
         threading.Thread(target=wrapper, daemon=True).start()
 
-    def run_cmd(self, cmd: list[str], cwd: Path | None = None, env: dict[str, str] | None = None) -> int:
+    def run_cmd(
+        self,
+        cmd: list[str],
+        cwd: Path | None = None,
+        env: dict[str, str] | None = None,
+        capture_tela_hud: bool = False,
+    ) -> int:
         if self.cancel_flag:
             raise RuntimeError("任务已取消")
         work_cwd = cwd or BIN_DIR
         cmd_display = " ".join(f'"{c}"' if (" " in c and not c.startswith('"')) else c for c in cmd)
         self.log(f"[CMD] {cmd_display}")
         if env:
-            env_summary = ", ".join(f"{k}={v}" for k, v in env.items())
-            self.log(f"[ENV] {env_summary}")
+            env_summary = ", ".join(f"{k}={v}" for k, v in env.items() if v != "")
+            if env_summary:
+                self.log(f"[ENV] {env_summary}")
 
         merged_env = dict(os.environ)
         merged_env["PYTHONUNBUFFERED"] = "1"
@@ -508,48 +552,180 @@ class TaskManager:
         merged_env["PIP_PROGRESS_BAR"] = "on"
         merged_env["TQDM_MININTERVAL"] = "1.0"
         if env:
-            merged_env.update(env)
+            for k, v in env.items():
+                if v == "":
+                    merged_env.pop(k, None)
+                else:
+                    merged_env[k] = v
 
         creationflags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
-        proc = subprocess.Popen(
-            cmd,
-            cwd=str(work_cwd),
-            env=merged_env,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            bufsize=1,
-            creationflags=creationflags,
-        )
+        if capture_tela_hud:
+            proc = subprocess.Popen(
+                cmd,
+                cwd=str(work_cwd),
+                env=merged_env,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                bufsize=0,
+                creationflags=creationflags,
+            )
+            assert proc.stdout is not None
+            stream = io.TextIOWrapper(proc.stdout, encoding="utf-8", errors="replace", newline="")
+        else:
+            proc = subprocess.Popen(
+                cmd,
+                cwd=str(work_cwd),
+                env=merged_env,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                bufsize=1,
+                creationflags=creationflags,
+            )
+            assert proc.stdout is not None
+            stream = proc.stdout
         with self.lock:
             self.proc = proc
 
         buf = ""
         last_cr_emit = 0.0
-        assert proc.stdout is not None
+        in_hud = False
+        hud_rows: list[str] = []
+        hud_expected_rows = 0
+        last_hud_emit = 0.0
         while True:
-            ch = proc.stdout.read(1)
+            ch = stream.read(1)
             if not ch:
+                if hud_rows:
+                    self.update_hud(hud_rows)
+                    hud_rows = []
                 if buf.strip():
-                    self.log(buf)
+                    self.log(buf, preserve_ansi=capture_tela_hud)
                 break
-            if ch == "\n":
-                if buf.strip():
-                    self.log(buf, is_progress_cr=False)
-                buf = ""
-            elif ch == "\r":
-                now = time.monotonic()
-                if buf.strip() and (now - last_cr_emit >= 0.9 or "100%" in buf):
-                    self.log(buf, is_progress_cr=True)
-                    last_cr_emit = now
-                buf = ""
+
+            if capture_tela_hud:
+                if ch == "\n":
+                    line = buf
+                    buf = ""
+                    if HUD_HIDE_CURSOR in line:
+                        in_hud = True
+                        hud_rows = []
+                        hud_expected_rows = 0
+                        self.update_hud_status("")
+                        line = line.replace(HUD_HIDE_CURSOR, "")
+                    m_up = HUD_UP_RE.search(line)
+                    if m_up:
+                        if hud_rows:
+                            self.update_hud(hud_rows)
+                        in_hud = True
+                        hud_expected_rows = int(m_up.group(1))
+                        hud_rows = []
+                        line = HUD_UP_RE.sub("", line).lstrip("\r")
+                        if not line:
+                            continue
+                    has_show = HUD_SHOW_CURSOR in line
+                    if has_show:
+                        line = line.replace(HUD_SHOW_CURSOR, "")
+
+                    if in_hud and (HUD_EL in line or "▀" in line):
+                        row = line.replace(HUD_EL, "").rstrip("\r")
+                        hud_rows.append(row)
+                        now = time.monotonic()
+                        if hud_expected_rows > 0:
+                            if len(hud_rows) >= hud_expected_rows:
+                                self.update_hud(hud_rows)
+                                last_hud_emit = now
+                        elif now - last_hud_emit >= 0.08:
+                            self.update_hud(hud_rows)
+                            last_hud_emit = now
+                    else:
+                        if in_hud:
+                            if hud_rows:
+                                self.update_hud(hud_rows)
+                            in_hud = False
+                        clean_chunk = line.replace(HUD_EL, "")
+                        if clean_chunk.strip():
+                            self.log(clean_chunk, preserve_ansi=True)
+
+                    if has_show:
+                        if hud_rows:
+                            self.update_hud(hud_rows)
+                        in_hud = False
+                        self.update_hud_status("")
+                elif ch == "\r":
+                    m_up = HUD_UP_RE.search(buf)
+                    if m_up:
+                        if hud_rows:
+                            self.update_hud(hud_rows)
+                        in_hud = True
+                        hud_expected_rows = int(m_up.group(1))
+                        hud_rows = []
+                        buf = ""
+                    elif HUD_SHOW_CURSOR in buf:
+                        if hud_rows:
+                            self.update_hud(hud_rows)
+                        in_hud = False
+                        self.update_hud_status("")
+                        buf = ""
+                    elif not in_hud and HUD_EL in buf:
+                        status_txt = buf.replace(HUD_EL, "")
+                        self.update_hud_status(status_txt if status_txt.strip() else "")
+                        buf = ""
+                    else:
+                        # Either leading \r before a status line, or Windows CRLF \r before \n — keep buf!
+                        pass
+                else:
+                    buf += ch
+                    if buf.endswith(HUD_HIDE_CURSOR):
+                        in_hud = True
+                        hud_rows = []
+                        hud_expected_rows = 0
+                        self.update_hud_status("")
+                        buf = buf[:-len(HUD_HIDE_CURSOR)]
+                    elif buf.endswith(HUD_SHOW_CURSOR):
+                        if hud_rows:
+                            self.update_hud(hud_rows)
+                        in_hud = False
+                        self.update_hud_status("")
+                        buf = buf[:-len(HUD_SHOW_CURSOR)]
+                    elif not in_hud and buf.endswith(HUD_EL):
+                        # Immediate flush for single-line boot/calibrate status ending with ESC[K
+                        status_txt = buf[:-len(HUD_EL)]
+                        self.update_hud_status(status_txt if status_txt.strip() else "")
+                        buf = ""
             else:
-                buf += ch
+                if ch == "\n":
+                    if buf.strip():
+                        self.log(buf, is_progress_cr=False)
+                    buf = ""
+                elif ch == "\r":
+                    now = time.monotonic()
+                    if buf.strip() and (now - last_cr_emit >= 0.9 or "100%" in buf):
+                        self.log(buf, is_progress_cr=True)
+                        last_cr_emit = now
+                    buf = ""
+                else:
+                    buf += ch
+
             if self.cancel_flag and proc.poll() is None:
                 proc.terminate()
                 break
+
+        if capture_tela_hud and self.hud_lines:
+            # Record a compact plain-text summary of the final HUD stats into latest_debug.log
+            summary_parts = [
+                ANSI_RE.sub("", ln).replace("▀", "").strip()
+                for ln in self.hud_lines
+            ]
+            summary_parts = [s for s in summary_parts if s]
+            if summary_parts:
+                try:
+                    with open(DEBUG_LOG_FILE, "a", encoding="utf-8") as lf:
+                        lf.write("[TELA HUD SUMMARY]\n" + "\n".join(summary_parts) + "\n")
+                except OSError:
+                    pass
 
         rc = proc.wait()
         self.log(f"[EXIT] 子进程退出码: {rc}")
@@ -814,8 +990,13 @@ class PolishPromptReq(BaseModel):
     mode: str  # image | video_base | video_multiref | video_fl2va | swap
     raw_text: str
     has_ref_image: bool = False
-    blur_mode: str = "full_body"
+    blur_mode: str = "none"
     keep_bg: bool = True
+    char_type: str = "realistic"  # realistic | cartoon_3d | anime
+    prompt_style: str = "concise"  # concise | h3_6section
+    is_turnaround: bool = False
+    extra_ref_count: int = 0
+    target_desc: str = ""  # who in <Video 1> gets replaced (essential in multi-person shots)
 
 
 class ImageGenReq(BaseModel):
@@ -857,9 +1038,14 @@ class SwapGenReq(BaseModel):
     extra_ref_images: list[str] = []  # Optional outfit/prop/scene refs (<Picture 2>, <Picture 3>...)
     guide_video: str
     role_desc: str
+    target_desc: str = ""  # who in <Video 1> gets replaced (essential in multi-person shots)
     custom_prompt: str = ""
+    char_type: str = "realistic"  # realistic | cartoon_3d | anime
+    prompt_style: str = "concise"  # concise | h3_6section
+    is_turnaround: bool = False
     keep_bg: bool = True
-    blur_mode: str = "full_body"  # full_body | head_only | none
+    blur_mode: str = "none"  # none | head_only | full_body (blurring also wipes bystanders; keep off by default)
+    guide_mp: str = "auto"  # auto | 0.23 | <mp>: resolution of the guide video fed to the model
     duration_mode: str = "preview_5s"  # preview_5s | full
     start_sec: float = 4.0
     size: str = "auto"
@@ -939,23 +1125,33 @@ def api_logs_full() -> dict[str, Any]:
 
 @app.get("/api/logs/stream")
 async def api_logs_stream() -> StreamingResponse:
-    q: queue.Queue[str] = queue.Queue(maxsize=500)
+    q: queue.Queue[dict[str, Any]] = queue.Queue(maxsize=500)
     for old_line in list(TASKS.history):
         try:
-            q.put_nowait(old_line)
+            q.put_nowait({"line": old_line})
         except queue.Full:
             break
+    if TASKS.hud_lines:
+        try:
+            q.put_nowait({"hud_lines": list(TASKS.hud_lines)})
+        except queue.Full:
+            pass
+    if TASKS.hud_status:
+        try:
+            q.put_nowait({"hud_status": TASKS.hud_status})
+        except queue.Full:
+            pass
     TASKS.subscribers.append(q)
 
     async def event_gen():
         try:
             while True:
                 try:
-                    line = q.get_nowait()
-                    yield f"data: {json.dumps({'line': line}, ensure_ascii=False)}\n\n"
+                    ev = q.get_nowait()
+                    yield f"data: {json.dumps(ev, ensure_ascii=False)}\n\n"
                 except queue.Empty:
                     yield ": ping\n\n"
-                    await asyncio.sleep(0.35)
+                    await asyncio.sleep(0.15)
         finally:
             if q in TASKS.subscribers:
                 TASKS.subscribers.remove(q)
@@ -1587,6 +1783,41 @@ def api_gallery() -> dict[str, Any]:
     return {"items": items[:30]}
 
 
+class DeleteGalleryReq(BaseModel):
+    kind: str  # swap | video | image
+    name: str
+
+
+@app.post("/api/gallery/delete")
+def api_gallery_delete(req: DeleteGalleryReq) -> dict[str, Any]:
+    folder_map = {"swap": "swaps", "video": "videos", "image": "images"}
+    folder = folder_map.get(req.kind)
+    if not folder:
+        raise HTTPException(status_code=400, detail="无效的作品类型")
+    name = req.name.strip()
+    if not name or "/" in name or "\\" in name or ".." in name or Path(name).name != name:
+        raise HTTPException(status_code=400, detail="无效的文件名")
+    base_dir = (OUTPUT_DIR / folder).resolve()
+    target = (base_dir / name).resolve()
+    if target.parent != base_dir or not target.is_file():
+        raise HTTPException(status_code=404, detail="找不到指定作品文件")
+    deleted: list[str] = []
+    try:
+        target.unlink()
+        deleted.append(target.name)
+    except OSError as exc:
+        raise HTTPException(status_code=500, detail=f"删除文件失败：{exc}")
+    if req.kind == "swap":
+        orig_pair = (base_dir / f"{target.stem}_orig_ref.mp4").resolve()
+        if orig_pair.parent == base_dir and orig_pair.is_file():
+            try:
+                orig_pair.unlink()
+                deleted.append(orig_pair.name)
+            except OSError:
+                pass
+    return {"ok": True, "deleted": deleted}
+
+
 @app.post("/api/open-folder")
 def api_open_folder() -> dict[str, Any]:
     if os.name == "nt":
@@ -1601,26 +1832,69 @@ def api_polish_prompt(req: PolishPromptReq) -> dict[str, str]:
     if not text:
         raise HTTPException(status_code=400, detail="请先输入简要画面或角色要点，再调用 AI 扩写")
     if not (cfg.get("llm_api_base", "").strip() and cfg.get("llm_api_key", "").strip()):
-        raise HTTPException(status_code=400, detail="尚未在右上角『⚙ 设置』配置大模型 API Key；无 AI 接口时请直接使用『📋 插入官方标准模板』。")
+        raise HTTPException(status_code=400, detail="尚未在右上角『⚙ 设置』配置大模型 API Key；无 AI 接口时可直接使用面板中实时生成的提示词，或点『📋 套用模板』按钮。")
 
     base_url = cfg["llm_api_base"].strip().rstrip("/")
     if not base_url.endswith("/chat/completions"):
         base_url = base_url + "/chat/completions"
 
     if req.mode == "swap":
-        target_subject = "blurred person" if req.blur_mode != "none" else "person"
+        target_raw = req.target_desc.strip()
+        if target_raw:
+            target_subject = f"the blurred {target_raw}" if req.blur_mode != "none" else f"the {target_raw}"
+        else:
+            target_subject = "the blurred person" if req.blur_mode != "none" else "the main person"
+        turnaround_hint = (
+            "<Picture 1> is a multi-view character turnaround sheet of ONE single character; explicitly instruct to render only ONE character matching all views of <Picture 1>. "
+            if req.is_turnaround
+            else ""
+        )
+        extra_hint = (
+            f"Reference additional visual details from {', '.join(f'<Picture {i}>' for i in range(2, req.extra_ref_count + 2))}. "
+            if req.extra_ref_count > 0
+            else ""
+        )
+        if req.char_type == "cartoon_3d":
+            type_hint = (
+                "The target character is a 3D cartoon / chibi / mascot character (NOT a human). "
+                "Translate any Chinese notes into vivid positive English visual traits (head-to-body ratio, chubby/compact body build, short limbs, surface texture, facial features, bare feet if applicable — convert negatives like '不穿鞋' into positive phrasing like 'bare round feet'). "
+                "Do NOT invent human hairstyle, clothing, or tall human proportions; explicitly preserve the original 3D cartoon proportions without stretching into human limbs. "
+            )
+        elif req.char_type == "anime":
+            type_hint = (
+                "The target character is a 2D/3D anime stylized character. "
+                "Translate Chinese notes into concrete positive English visual traits (anime facial proportions, hair, outfit, cel-shaded/stylized rendering) without forcing photorealistic human skin. "
+            )
+        else:
+            type_hint = (
+                "The target character is a realistic human. "
+                "Translate Chinese notes into concrete positive English appearance traits (facial identity, hairstyle, outfit fabric textures). "
+            )
         bg_clause = (
-            "Keep the exact choreography, body movement, scene background, camera motion, and lighting from <Video 1>."
+            "Preserve the scene background, camera motion, and lighting from <Video 1>."
             if req.keep_bg
-            else "Keep the exact choreography, body movement, and camera motion from <Video 1>."
+            else "Preserve the motion rhythm and camera movement from <Video 1>, allowing a fitting new background environment."
         )
-        sys_prompt = (
-            "You are the official prompt engineer for sfumato-ai/tela Ref2VA character swap. "
-            "Rewrite the user's character notes into ONE concise English prompt strictly following Tela's anti-suppression format: "
-            f"'Replace the {target_subject} in <Video 1> with [detailed character appearance, hair, and outfit] from <Picture 1>, "
-            f"preserving exact facial structure, hairstyle, and outfit from <Picture 1>. {bg_clause}' "
-            "Preserve any <Picture 2>, <Picture 3> tags if present. Output ONLY the prompt."
-        )
+        if req.prompt_style == "h3_6section":
+            sys_prompt = (
+                "You are the official MiniMax-H3 Ref2VA & sfumato-ai/tela character-swap prompt engineer. "
+                "Rewrite the user's character description into the exact 6-section English H3 Ref2VA format in this strict order:\n"
+                "subject_definitions:\nsummary:\nretention_analysis:\ndetailed_description:\noverall_soundscape:\nnon_diegetic_music:\n"
+                f"{type_hint}{turnaround_hint}{extra_hint}"
+                f"State that {target_subject} is fully replaced by <Subject 1> from <Picture 1>, who stands in the same position and performs the same actions. "
+                "Define the other people and the scene as a separate fully_preserved subject. "
+                "In retention_analysis, mark <Subject 1> as fully_preserved (locking exact visual design and proportions) and the replaced person's motion as attribute_transfer. "
+                f"{bg_clause} Set non_diegetic_music to N/A unless requested. Output ONLY the 6-section English prompt."
+            )
+        else:
+            sys_prompt = (
+                "You are the official prompt engineer for sfumato-ai/tela Ref2VA character swap. "
+                "Rewrite the user's character notes into ONE concise, pure-English prompt referencing <Video 1> and <Picture 1>. "
+                f"{type_hint}{turnaround_hint}{extra_hint}"
+                f"Start with 'Replace {target_subject} in <Video 1> with the character from <Picture 1>', then state that the character stands "
+                f"in the same position and repeats the same actions. {bg_clause} "
+                "Preserve any <Picture 2>, <Picture 3> tags if present. Output ONLY the English prompt."
+            )
     elif req.mode == "image":
         sys_prompt = (
             "You are the official prompt engineer for sfumato-ai/tela MiniMax-H3-Image photography. "
@@ -1736,8 +2010,166 @@ def _write_utf8_prompt_file(prefix: str, prompt_text: str) -> Path:
     return pfile
 
 
+_COMPLETE_PROMPT_RE = re.compile(
+    r"<Video\s+\d+>|<Audio\s+\d+>|^\s*(subject_definitions:|integrated_multimodal_description:)",
+    re.IGNORECASE | re.MULTILINE,
+)
+_SWAP_WRAP_HEAD = "replace the "
+_SWAP_WRAP_MID = " in <video 1> with a single character ("
+
+
+def _is_complete_prompt(text: str) -> bool:
+    """A text that already addresses references by tag or uses the H3 section format is a full prompt."""
+    return bool(_COMPLETE_PROMPT_RE.search(text or ""))
+
+
+def _build_swap_prompt(
+    *,
+    role_desc: str,
+    target_desc: str = "",
+    char_type: str = "realistic",
+    prompt_style: str = "concise",
+    is_turnaround: bool = False,
+    keep_bg: bool = True,
+    blur_mode: str = "none",
+    keep_audio: bool = True,
+    extra_count: int = 0,
+) -> str:
+    """Fallback swap prompt builder; must stay in sync with buildSwapPrompt() in static/index.html.
+    Structure validated on the Ref2VA checkpoint 2026-12-03 (single-person and crowd swaps, no guide blur):
+    a clean edit instruction that names WHO is replaced is what makes the swap happen."""
+    desc = role_desc.strip() or "the character"
+    target_raw = target_desc.strip()
+    blurred = blur_mode != "none"
+    if target_raw:
+        target_short = f"the blurred {target_raw}" if blurred else f"the {target_raw}"
+    else:
+        target_short = "the blurred person" if blurred else "the main person"
+    lead = {"cartoon_3d": "the 3D cartoon character", "anime": "the anime character"}.get(char_type, "the character")
+    turnaround_note = (
+        " (which is a multi-view character turnaround sheet of a single character; render only ONE character)"
+        if is_turnaround
+        else ""
+    )
+    extra_tags = ", ".join(f"<Picture {i}>" for i in range(2, extra_count + 2))
+    extra_clause = f", incorporating details from {extra_tags}," if extra_tags else ","
+
+    if char_type == "cartoon_3d":
+        retained = (
+            "the 3D cartoon design, head-to-body proportions, limb length, surface texture and expression style "
+            "from <Picture 1> are retained, without stretching into human proportions"
+        )
+        motion_tail = " onto its original compact cartoon body"
+    elif char_type == "anime":
+        retained = "the anime character design, facial style, hair, outfit and stylized proportions from <Picture 1> are retained"
+        motion_tail = ""
+    else:
+        retained = "the face, hairstyle and outfit from <Picture 1> are retained"
+        motion_tail = ""
+    others = "other people, scene background, camera movement and lighting" if keep_bg else "other people and camera movement"
+
+    if prompt_style == "h3_6section":
+        lines = ["subject_definitions:", f"<Subject 1> is {lead} {desc} from <Picture 1>{turnaround_note}."]
+        lines += [
+            f"<Picture {i}> provides supplementary outfit/prop/scene details for <Subject 1>."
+            for i in range(2, extra_count + 2)
+        ]
+        lines += [
+            f"<Subject 2> is {target_short} in <Video 1>, the one being replaced.",
+            f"<Subject 3> is everything else in <Video 1>: the {others}.",
+            "<Video 1> is the source video for the target video edit.",
+        ]
+        if keep_audio:
+            lines.append("<Audio 1> is the synchronized audio track of <Video 1> and is reused in the target video.")
+        compact_note = ", keeping its whole compact cartoon body in proportion" if char_type == "cartoon_3d" else ""
+        lines += [
+            "",
+            "summary:",
+            f"[video editing + reference generation{' + audio reuse' if keep_audio else ''}] The target video is an edited "
+            "version of <Video 1>. <Subject 2> is fully replaced by <Subject 1>, who stands in the same position and "
+            "performs the same actions. Everything else in <Subject 3> stays as it is in <Video 1>.",
+            "",
+            "retention_analysis:",
+            f"<Subject 1> (appears in [Shot 1]): fully_preserved - {retained}.",
+            "<Subject 2> (position, actions and blocking): attribute_transfer - the exact position, posture, movements "
+            f"and timing of <Subject 2> are transferred onto <Subject 1>{motion_tail}.",
+            f"<Subject 3> (appears in [Shot 1]): fully_preserved - the {others} stay exactly as in <Video 1>.",
+        ]
+        if keep_audio:
+            lines.append("<Audio 1>: fully_copy - <Audio 1> is reused 1:1 as the target video's complete final audio track.")
+        lines += [
+            "",
+            "detailed_description:",
+            f"[Shot 1] In the same framing as <Video 1>, <Subject 1> ({desc}) stands exactly where {target_short} stood "
+            f"and repeats the same actions with the same timing{compact_note}{extra_clause} {target_short} is fully "
+            f"replaced by <Subject 1>. The {others} stay exactly as in <Video 1>.",
+            "",
+            "overall_soundscape:",
+            "The audio of <Audio 1> continues unchanged throughout the video." if keep_audio else "Natural ambient sound matching the scene.",
+            "",
+            "non_diegetic_music:",
+            "N/A",
+        ]
+        return "\n".join(lines)
+
+    return (
+        f"Replace {target_short} in <Video 1> with a single character ({desc}) from <Picture 1>{turnaround_note}, "
+        f"with {retained}{extra_clause} repeating the same actions and timing, keeping the {others} from <Video 1>."
+    )
+
+
+def _unwrap_nested_swap_prompt(prompt: str) -> str:
+    """Defense-in-depth for stale pages: the concise template wraps the role description as
+    'Replace the <person> in <Video 1> with a single character (<desc>) from <Picture 1>, ...'.
+    When <desc> is itself a complete pasted prompt, return the inner prompt instead of the double-wrapped text."""
+    text = (prompt or "").strip()
+    low = text.lower()
+    if not low.startswith(_SWAP_WRAP_HEAD):
+        return text
+    mid = low.find(_SWAP_WRAP_MID)
+    if mid == -1:
+        return text
+    open_idx = mid + len(_SWAP_WRAP_MID) - 1
+    depth = 0
+    close_idx = -1
+    for i in range(open_idx, len(text)):
+        if text[i] == "(":
+            depth += 1
+        elif text[i] == ")":
+            depth -= 1
+            if depth == 0:
+                close_idx = i
+                break
+    if close_idx == -1 or not text[close_idx + 1:].lstrip().lower().startswith("from <picture 1>"):
+        return text
+    inner = text[open_idx + 1:close_idx].strip()
+    return inner if _is_complete_prompt(inner) else text
+
+
 def _is_video_path(p: str) -> bool:
     return Path(p).suffix.lower() in (".mp4", ".mov", ".mkv", ".webm", ".avi")
+
+
+# Resolution the guide video is fed to the model at (`--ref guide.mp4:<mp>` -> guide_megapixels). tela's
+# default is 0.23; 0.46 kept cartoon head-to-body proportions clearly closer to the reference sheet in
+# repeated A/B runs on 2026-12-03, at roughly +40% sampling time.
+GUIDE_MP_CARTOON = "0.46"
+
+
+def _resolve_guide_mp(guide_mp: str, char_type: str) -> str:
+    """Returns the bare megapixel number for the `--ref guide.mp4:<N>mp` suffix, or '' for tela's default.
+    '' or 'auto' -> cartoon_3d uses the finer guide, everything else keeps tela's default (0.23)."""
+    val = (guide_mp or "auto").strip().lower()
+    if val in ("", "auto"):
+        val = GUIDE_MP_CARTOON if char_type == "cartoon_3d" else "0.23"
+    val = val[:-2] if val.endswith("mp") else val
+    try:
+        num = float(val)
+    except ValueError as exc:
+        raise ValueError(f"参考视频精细度必须是数字（如 0.46）：{guide_mp!r}") from exc
+    if not (0.05 <= num <= 4.0):
+        raise ValueError(f"参考视频精细度超出合理范围 (0.05~4)：{guide_mp!r}")
+    return "" if abs(num - 0.23) < 1e-6 else f"{num:g}"
 
 
 def _is_audio_path(p: str) -> bool:
@@ -1792,9 +2224,11 @@ def _worker_gen_image(req: ImageGenReq, cfg: dict[str, Any], vram_tier: float) -
                 prompt = f"Compose scene combining {pic_tags}: {prompt}"
 
     pfile = _write_utf8_prompt_file("img", prompt)
+    if "--preview" not in cmd:
+        cmd += ["--preview", "on"]
     cmd += ["--prompt", f"@{pfile}", "-o", str(out_path)]
     TASKS.log(f"执行超清生图 ({size}, 参考图数={len(refs)}) ...")
-    rc = TASKS.run_cmd(cmd)
+    rc = TASKS.run_cmd(cmd, env={"TELA_PREVIEW_PROTO": "ansi", "NO_COLOR": ""}, capture_tela_hud=True)
     if rc != 0 or not out_path.is_file():
         raise RuntimeError(f"生图失败：{TASKS.last_tela_error() or '请点击上方完整日志查看详情'}")
     return {
@@ -1921,9 +2355,11 @@ def _worker_gen_video(req: VideoGenReq, cfg: dict[str, Any], vram_tier: str) -> 
             cmd += ["--ref", f"{req.ref_image.strip()}:0.92mp"]
 
     pfile = _write_utf8_prompt_file("vid", prompt)
+    if "--preview" not in cmd:
+        cmd += ["--preview", "on"]
     cmd += ["--prompt", f"@{pfile}", "-o", str(out_path)]
     TASKS.log(f"执行有声视频渲染 (子模式={submode}, 模型={effective_ckpt}, 尺寸={req.size}, 时长={req.seconds}秒/{frames}帧) ...")
-    rc = TASKS.run_cmd(cmd)
+    rc = TASKS.run_cmd(cmd, env={"TELA_PREVIEW_PROTO": "ansi", "NO_COLOR": ""}, capture_tela_hud=True)
     if rc != 0 or not out_path.is_file():
         raise RuntimeError(f"视频生成失败：{TASKS.last_tela_error() or '请点击上方完整日志查看详情'}")
     return {
@@ -2032,24 +2468,25 @@ def _worker_gen_swap(req: SwapGenReq, cfg: dict[str, Any], vram_tier: str) -> di
 
     extra_imgs = [Path(p.strip()) for p in req.extra_ref_images if p.strip() and Path(p.strip()).is_file()][:6]
 
-    # Assemble anti-suppression prompt
-    if req.custom_prompt.strip():
-        final_prompt = req.custom_prompt.strip()
+    # Assemble prompt (uses exact frontend preview/custom prompt when provided; otherwise builds consistently)
+    custom_prompt = _unwrap_nested_swap_prompt(req.custom_prompt)
+    if custom_prompt != req.custom_prompt.strip():
+        TASKS.log("ℹ️ 检测到完整提示词被外层模板重复包裹，已自动解包为内层完整指令。")
+    if custom_prompt.strip():
+        final_prompt = custom_prompt.strip()
+    elif _is_complete_prompt(req.role_desc):
+        final_prompt = req.role_desc.strip()
     else:
-        desc = req.role_desc.strip() or "the character"
-        subj = "blurred person" if req.blur_mode != "none" else "person"
-        extra_clause = ""
-        if extra_imgs:
-            extra_tags = ", ".join(f"<Picture {i}>" for i in range(2, len(extra_imgs) + 2))
-            extra_clause = f" incorporating outfit/styling/prop details from {extra_tags},"
-        bg_txt = (
-            "matching exact choreography, graceful body movement, scene background, camera motion, and lighting."
-            if req.keep_bg
-            else "matching exact choreography, body movement, and camera motion."
-        )
-        final_prompt = (
-            f"Replace the {subj} in <Video 1> with the character ({desc}) from <Picture 1>, "
-            f"preserving exact facial structure and identity from <Picture 1>,{extra_clause} {bg_txt}"
+        final_prompt = _build_swap_prompt(
+            role_desc=req.role_desc,
+            target_desc=req.target_desc,
+            char_type=req.char_type,
+            prompt_style=req.prompt_style,
+            is_turnaround=req.is_turnaround,
+            keep_bg=req.keep_bg,
+            blur_mode=req.blur_mode,
+            keep_audio=final_audio == "forced",
+            extra_count=len(extra_imgs),
         )
 
     final_ckpt, final_lora = resolve_auto_checkpoint_and_lora(models_dir, req.checkpoint, req.lora, "ref2va")
@@ -2072,9 +2509,12 @@ def _worker_gen_swap(req: SwapGenReq, cfg: dict[str, Any], vram_tier: str) -> di
     cmd += ["--ref", f"{role_p}:{img_cap}"]
     for ep in extra_imgs:
         cmd += ["--ref", f"{ep}:0.5mp"]
+    guide_mp = _resolve_guide_mp(req.guide_mp, req.char_type)
+    if guide_mp:
+        TASKS.log(f"参考视频精细度：guide_megapixels={guide_mp}（Tela 默认 0.23；卡通/Q版角色自动提高以保住头身比）")
     cmd += [
         "--ref",
-        str(guide_input_path),
+        f"{guide_input_path}:{guide_mp}mp" if guide_mp else str(guide_input_path),
         "--size",
         target_size,
         "--audio",
@@ -2091,10 +2531,12 @@ def _worker_gen_swap(req: SwapGenReq, cfg: dict[str, Any], vram_tier: str) -> di
     cmd += parse_extra_cli_args(req.extra_args)
 
     pfile = _write_utf8_prompt_file("swap", final_prompt)
+    if "--preview" not in cmd:
+        cmd += ["--preview", "on"]
     cmd += ["--prompt", f"@{pfile}", "-o", str(out_path)]
 
     TASKS.log(f"第 2/2 步：启动 Tela 极速角色替换 ({target_size}, 模式={req.duration_mode}) ...")
-    rc = TASKS.run_cmd(cmd)
+    rc = TASKS.run_cmd(cmd, env={"TELA_PREVIEW_PROTO": "ansi", "NO_COLOR": ""}, capture_tela_hud=True)
     if rc != 0 or not out_path.is_file():
         raise RuntimeError(f"换人渲染失败：{TASKS.last_tela_error() or '请点击上方完整日志查看详情'}")
 

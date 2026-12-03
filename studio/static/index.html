@@ -324,13 +324,28 @@
   .console-pre {
     background: #0b1120; color: #e2e8f0;
     border-radius: 10px; padding: 12px 14px;
-    height: 300px; overflow-y: auto;
-    font-family: Consolas, "Cascadia Mono", monospace; font-size: 12px; line-height: 1.5;
+    height: 320px; overflow-y: auto;
+    font-family: "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace; font-size: 12px; line-height: 1.5;
     white-space: pre-wrap; word-break: break-all;
     border: 1px solid #1e293b;
     transition: height 0.18s ease;
   }
-  .console-pre.tall { height: 540px; }
+  .console-pre.tall { height: 560px; }
+  .tela-hud {
+    margin-top: 8px; padding: 8px 10px;
+    border-top: 1px dashed #1e293b;
+    background: #050811; border-radius: 8px;
+    font-family: "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
+    font-size: 13px; line-height: 1.0; letter-spacing: 0;
+    white-space: pre; word-break: normal; overflow-x: auto;
+  }
+  .tela-hud-status {
+    margin-top: 6px; padding: 5px 9px;
+    background: #111827; border: 1px solid #1e293b; border-radius: 6px;
+    font-family: "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
+    font-size: 12px; line-height: 1.35;
+    white-space: pre; word-break: normal; overflow-x: auto;
+  }
   .lg-cmd { color: #93c5fd; }
   .lg-prog { color: #a5b4fc; }
   .lg-ok { color: #34d399; }
@@ -343,10 +358,21 @@
     gap: 10px; margin-top: 10px;
   }
   .gal-card {
+    position: relative;
     border: 1px solid var(--border); border-radius: 9px; overflow: hidden;
     background: var(--subtle); cursor: pointer; transition: all 0.12s;
   }
   .gal-card:hover { border-color: var(--primary); transform: translateY(-2px); }
+  .gal-del {
+    position: absolute; top: 5px; right: 5px; z-index: 3;
+    width: 22px; height: 22px; border-radius: 50%; border: none;
+    background: rgba(15, 23, 42, 0.72); color: #fff;
+    font-size: 14px; line-height: 1; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0.72; transition: all 0.12s;
+  }
+  .gal-card:hover .gal-del { opacity: 1; }
+  .gal-del:hover { background: #dc2626; transform: scale(1.08); }
   .gal-thumb { height: 88px; background: #0f172a; display: flex; align-items: center; justify-content: center; }
   .gal-thumb img, .gal-thumb video { width: 100%; height: 100%; object-fit: cover; }
   .gal-info { padding: 5px 8px; font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; }
@@ -468,18 +494,58 @@
 
         <div class="step-block">
           <div class="step-title">
-            <span><span class="step-num">2</span>一句话描述新角色</span>
+            <span><span class="step-num">2</span>描述新角色 &amp; 实时提示词</span>
             <button class="btn btn-sm" onclick="switchView('guide')" style="font-size:11.5px;">📖 查看写法</button>
           </div>
           <div class="tip-inline">
-            💡 <b>写法诀窍：</b>只需用中文写<b>新角色的发型、五官和衣服</b>（如“白衣汉服侠女”），<b>千万不要提原视频旧人物特征</b>，动作与防残留由系统全自动锁定。
+            💡 <b>写法诀窍：</b>写新角色的<b>外貌、体型比例或材质特征</b>（参考图已提供外观，这里补充图中看不出的信息即可）；<b>多人 / 人群场景务必在下方写清被换掉的是谁</b>。下方会<b>实时同步</b>真正发给 Tela 的完整指令。
           </div>
-          <input type="text" id="swap-role-desc" placeholder="例如：古风白衣仙侠女主，黑色长发挽玉簪，飘逸丝绸汉服长裙" value="古风白衣仙侠女主，黑色长发挽白玉发簪，五官清冷精致，飘逸丝绸汉服长裙" />
+          <input type="text" id="swap-role-desc" oninput="syncSwapPromptPreview()" placeholder="例如：圆滚滚黄色3D卡通奶龙，大圆头短手短脚；或古风白衣仙侠女主" value="古风白衣仙侠女主，黑色长发挽白玉发簪，五官清冷精致，飘逸丝绸汉服长裙" />
           <div class="chips">
-            <span class="chip" onclick="setVal('swap-role-desc', '古风白衣仙侠女主，黑色长发挽白玉发簪，飘逸丝绸汉服长裙')">白衣仙侠女主</span>
-            <span class="chip" onclick="setVal('swap-role-desc', '银色短发潮酷少女，身穿红色机能街头夹克，精致淡妆')">银发红衣少女</span>
-            <span class="chip" onclick="setVal('swap-role-desc', '优雅法式微卷长发女神，身穿黑色丝绒露肩晚礼服')">黑丝绒礼服女神</span>
-            <span class="chip" onclick="setVal('swap-role-desc', '古风玄衣少侠，高马尾束发，暗金刺绣劲装')">古风玄衣少侠</span>
+            <span class="chip" onclick="applySwapPreset('cartoon_3d', 'h3_6section', true, 'cute chubby 3D cartoon yellow dinosaur mascot, oversized round head, large glossy black eyes, cheerful open smile, plump light-yellow belly, very short stubby arms, short thick legs, bare round feet, thick curved tail')">🦖 3D卡通吉祥物(奶龙)</span>
+            <span class="chip" onclick="applySwapPreset('realistic', 'concise', false, '古风白衣仙侠女主，黑色长发挽白玉发簪，五官清冷精致，飘逸丝绸汉服长裙')">白衣仙侠女主</span>
+            <span class="chip" onclick="applySwapPreset('realistic', 'concise', false, '银色短发潮酷少女，身穿红色机能街头夹克，精致淡妆')">银发红衣少女</span>
+            <span class="chip" onclick="applySwapPreset('anime', 'h3_6section', false, 'stylized anime character matching <Picture 1>, crisp anime eyes, signature hairstyle and outfit')">二次元动漫角色</span>
+          </div>
+
+          <div class="row-2 field-sm" style="margin-top:10px;">
+            <div>
+              <span class="label-sm">角色类型（防强行拉成真人比例）</span>
+              <select id="swap-char-type" onchange="syncSwapPromptPreview()">
+                <option value="realistic">真人 / 写实角色</option>
+                <option value="cartoon_3d">3D卡通 / Q版 / 吉祥物</option>
+                <option value="anime">二次元 / 动漫角色</option>
+              </select>
+            </div>
+            <div>
+              <span class="label-sm">提示词模板结构</span>
+              <select id="swap-prompt-style" onchange="syncSwapPromptPreview()">
+                <option value="concise">Tela 简洁指令 (官方示例写法，短且易改)</option>
+                <option value="h3_6section">H3 六段式结构 (MiniMax 官方格式，锁定更细)</option>
+              </select>
+            </div>
+          </div>
+          <div class="field-sm" style="margin-top:8px;">
+            <span class="label-sm">原视频里要被换掉的是谁（多人 / 人群场景必填）</span>
+            <input type="text" id="swap-target-desc" oninput="syncSwapPromptPreview()" placeholder="用显眼特征写，如：人群里唯一穿白衬衫打领带、没穿黑西装的男生。留空 = 替换画面主角" />
+          </div>
+          <div style="margin-bottom:8px;font-size:12px;color:var(--muted);">
+            <label style="cursor:pointer;"><input type="checkbox" id="swap-turnaround" onchange="syncSwapPromptPreview()" /> 参考图是三视图 / 多角度设定图（声明只渲染 1 个角色）</label>
+          </div>
+
+          <div style="border:1px solid var(--line);border-radius:10px;padding:9px 10px;background:#fafbff;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;flex-wrap:wrap;gap:6px;">
+              <span style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;">
+                <span>实际发送给 Tela 的提示词</span>
+                <span id="swap-prompt-badge" style="font-size:11px;font-weight:600;padding:1px 7px;border-radius:999px;background:var(--primary-soft);color:var(--primary);">🔄 自动同步中</span>
+              </span>
+              <div style="display:flex;gap:5px;">
+                <button type="button" class="btn btn-sm" id="swap-edit-toggle-btn" onclick="toggleSwapPromptManual()">✏️ 手动编辑</button>
+                <button type="button" class="btn btn-sm btn-soft hidden" id="aiBtn-swap" onclick="polishPrompt('swap')">✨ AI 扩写</button>
+              </div>
+            </div>
+            <textarea id="swap-final-prompt" rows="4" readonly ondblclick="if(!STATE.swapManualPrompt) setSwapPromptManual(true)" style="font-family:var(--mono);font-size:11.5px;line-height:1.45;background:#f3f5fa;color:#334155;" placeholder="上方输入描述后将自动生成最终提示词..."></textarea>
+            <div id="swap-prompt-tip" style="font-size:11px;color:var(--muted);margin-top:4px;">当前跟随上方描述与开关实时更新（双击文本框或点「✏️ 手动编辑」可自由改写）。</div>
           </div>
         </div>
 
@@ -510,22 +576,30 @@
                 </select>
               </div>
             </div>
-            <div class="row-2 field-sm">
+            <div class="row-3 field-sm">
               <div>
-                <span class="label-sm">防旧脸残留柔化</span>
-                <select id="swap-blur">
-                  <option value="full_body">全身柔化 (跳舞/全身推荐)</option>
-                  <option value="head_only">仅头部柔化 (半身口播推荐)</option>
-                  <option value="none">不柔化原片</option>
+                <span class="label-sm">原片柔化（防旧脸残留）</span>
+                <select id="swap-blur" onchange="syncSwapPromptPreview()">
+                  <option value="none">不柔化原片 (推荐，与 Tela 原项目一致)</option>
+                  <option value="head_only">仅头部柔化 (新角色被原脸压制时再开)</option>
+                  <option value="full_body">全身柔化 (会连带糊掉周围人物，慎用)</option>
                 </select>
               </div>
               <div>
                 <span class="label-sm">音频保留方式</span>
-                <select id="swap-audio">
+                <select id="swap-audio" onchange="syncSwapPromptPreview()">
                   <option value="auto">智能保留原声 (无声转AI配音)</option>
                   <option value="forced">强制锁定原视频音轨</option>
                   <option value="generate">让 AI 重新生成立体声</option>
                   <option value="none">静音输出</option>
+                </select>
+              </div>
+              <div>
+                <span class="label-sm">参考视频精细度（影响头身比还原）</span>
+                <select id="swap-guide-mp">
+                  <option value="auto">自动 (卡通/Q版用 0.46MP，其余用 Tela 默认 0.23MP)</option>
+                  <option value="0.46">0.46MP 精细 (角色比例更贴近参考图，采样约慢 40%)</option>
+                  <option value="0.23">0.23MP 标准 (Tela 默认，最快)</option>
                 </select>
               </div>
             </div>
@@ -553,21 +627,9 @@
                 <input type="text" id="swap-extra-args" placeholder="如 --shift 6/3" />
               </div>
             </div>
-            <div class="field-sm">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;flex-wrap:wrap;gap:4px;">
-                <span class="label-sm" style="margin:0;">自定义完整提示词（留空则自动跟随上方角色描述与换背景开关）</span>
-                <div style="display:flex;gap:5px;">
-                  <button type="button" class="btn btn-sm" onclick="insertStandardTemplate('swap')">📋 填入 Tela 模板</button>
-                  <button type="button" class="btn btn-sm btn-soft hidden" id="aiBtn-swap" onclick="polishPrompt('swap')">✨ AI 扩写</button>
-                  <button type="button" class="btn btn-sm" onclick="setVal('swap-custom-prompt','');syncSwapOverrideHint();">清空恢复自动</button>
-                </div>
-              </div>
-              <div id="swap-override-hint" class="hidden" style="font-size:11.5px;color:var(--amber);margin-bottom:4px;">⚠️ 当前已填写自定义完整指令，将以本框内容为准（清空本框即可恢复自动跟随上方设置）</div>
-              <textarea id="swap-custom-prompt" rows="2" oninput="syncSwapOverrideHint()" placeholder="默认留空即可自动按上方描述与开关组装防残留指令"></textarea>
-            </div>
             <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);align-items:center;">
-              <label><input type="checkbox" id="swap-keep-bg" checked /> 保留原视频背景与光影</label>
-              <label><input type="checkbox" id="swap-codecopsd" /> CodecOPSD 加速</label>
+              <label><input type="checkbox" id="swap-keep-bg" checked onchange="syncSwapPromptPreview()" /> 保留原视频背景与光影</label>
+              <label title="需要编译带 patched FFmpeg 5.1 (codec_gazer) 的 tela 版本，默认不自动勾选"><input type="checkbox" id="swap-codecopsd" /> CodecOPSD 加速 (需含 codec_gazer 编译版)</label>
             </div>
           </div>
         </details>
@@ -581,7 +643,7 @@
           <div class="step-title">
             <span><span class="step-num">1</span>描述想生成的画面</span>
             <div style="display:flex;gap:6px;">
-              <button type="button" class="btn btn-sm" onclick="insertStandardTemplate('image')">📋 Tela 生图标准模板</button>
+              <button type="button" class="btn btn-sm" title="保留你已写的描述，智能套用 Tela 生图标准结构" onclick="insertStandardTemplate('image')">📋 套用生图模板</button>
               <button type="button" class="btn btn-sm btn-soft hidden" id="aiBtn-image" onclick="polishPrompt('image')">✨ AI 扩写</button>
             </div>
           </div>
@@ -724,7 +786,7 @@
             <span><span class="step-num">2</span>写动作、关系与声音/台词</span>
             <div style="display:flex;gap:6px;">
               <button type="button" class="btn btn-sm" onclick="appendMultiShot()">➕ 切分镜 ||</button>
-              <button type="button" class="btn btn-sm" onclick="insertStandardTemplate('video')">📋 H3 官方结构模板</button>
+              <button type="button" class="btn btn-sm" title="保留你已写的正文，智能包裹进 H3 官方结构模板" onclick="insertStandardTemplate('video')">📋 套用 H3 结构模板</button>
               <button type="button" class="btn btn-sm btn-soft hidden" id="aiBtn-video" onclick="polishPrompt('video')">✨ AI 扩写</button>
             </div>
           </div>
@@ -832,7 +894,11 @@
             <button class="btn btn-sm btn-danger" onclick="dismissLogPanel()">✕ 关闭日志</button>
           </div>
         </div>
-        <div class="console-pre" id="consoleBox"></div>
+        <div class="console-pre" id="consoleBox">
+          <div id="consoleLogLines"></div>
+          <div id="telaHudStatus" class="tela-hud-status hidden"></div>
+          <div id="telaHudBox" class="tela-hud hidden"></div>
+        </div>
       </div>
 
       <!-- Main Preview Card -->
@@ -897,8 +963,8 @@
       <div class="guide-card">
         <div style="font-size:15.5px;font-weight:800;">🎭 视频换人提示词怎么写？</div>
         <div style="font-size:12.5px;color:var(--muted);">
-          <b>黄金法则：只写「新角色长啥样」，绝不提原视频里的旧人物！</b><br>
-          比如原视频是金发墨镜女，千万别写“把墨镜女换成…”，否则会把旧墨镜招魂回来。直接写新角色的<b>发型 + 五官 + 服装材质</b>即可。
+          <b>新角色一栏：只写「新角色长啥样」</b>（发型 + 体型比例 + 服装材质），不要在这里描写原视频旧人物的五官，以免把旧特征招回来。<br>
+          <b>多人 / 人群画面：</b>务必填写「原视频里要被换掉的是谁」，用 <b>位置 + 一个显眼特征</b> 指定（如“人群中间唯一没穿黑西装、穿白衬衫的男生”）。实测人群场景不指明对象时，模型只会原样复刻原片。
         </div>
         <div class="tpl-box">
           <b>古风换人范例：</b><br>
@@ -1000,7 +1066,7 @@
           </div>
           <div class="tpl-box" style="background:#fff;">
             <b>2. 官方标准结构模板 vs 真实 AI 扩写说明</b><br>
-            • <b>未填 API Key 时（默认离线）：</b>绝不搞假润色！点击各面板右上角的 <b>「📋 H3 官方结构模板 / Tela 标准模板」</b>，会直接生成符合官方规范的可编辑填空结构——视频基础/首尾帧为 H3 标准 <b>3 段式</b>，多参 Ref2VA 为自动带入参考编号的 <b>6 段式</b>，换人与生图为 Tela 官方防残留与 35mm 摄影模板。<br>
+            • <b>未填 API Key 时（默认离线）：</b>绝不搞假润色！视频基础/首尾帧面板的 <b>「📋 套用 H3 结构模板」</b> 会把你已写的描述无损包进 H3 标准 <b>3 段式</b>，多参 Ref2VA 为自动带入参考编号的 <b>6 段式</b>，生图的 <b>「📋 套用生图模板」</b> 按参考图数量套用 Tela 35mm 摄影写法；<b>换人面板无需点按钮</b>——下方「实际发送给 Tela 的提示词」会随角色描述、被替换对象与各开关实时生成（Tela 简洁指令或 H3 六段式），可随时手动改写。<br>
             • <b>开启真实 AI 扩写（可选）：</b>点击顶部右上角 <b>「⚙」</b> 填入 DeepSeek / 硅基流动 / OpenAI 兼容接口地址与 API Key 保存后，界面会自动亮起 <b>「✨ AI 扩写」</b> 按钮，把一句话中文构思真正改写为完整官方结构提示词。
           </div>
         </div>
@@ -1160,6 +1226,7 @@ const STATE = {
   status: null,
   view: 'swap',
   swapDuration: 'preview_5s',
+  swapManualPrompt: false,
   imgAspect: '9:16',
   videoSubmode: 'standard',
   uploads: { 'swap-role': '', 'swap-video': '', 'vid-ref': '', 'vid-first': '', 'vid-last': '', 'vid-audio-file': '' },
@@ -1170,6 +1237,7 @@ const STATE = {
   },
   wasRunning: false,
   lastRenderedUrl: '',
+  currentStageUrl: '',
   logDismissedByUser: false,
   lastTaskSignature: ''
 };
@@ -1206,7 +1274,11 @@ function switchView(v) {
 
 function applyGuideTemplate(targetTab, text) {
   switchView(targetTab);
-  if (targetTab === 'swap') setVal('swap-role-desc', text);
+  if (targetTab === 'swap') {
+    setVal('swap-role-desc', text);
+    setSwapPromptManual(false);
+    syncSwapPromptPreview();
+  }
   else if (targetTab === 'image') setVal('img-prompt', text);
   else if (targetTab === 'video') { setVideoSubmode('standard'); setVal('vid-prompt', text); }
 }
@@ -1263,6 +1335,7 @@ function insertTagIntoInput(inputId, tag) {
   const padR = (after && !after.startsWith(' ')) ? ' ' : '';
   el.value = before + padL + tag + padR + after;
   el.focus();
+  if (inputId === 'swap-role-desc') syncSwapPromptPreview();
 }
 
 function setSwapDuration(m) {
@@ -1324,10 +1397,142 @@ function renderTopStatus(data) {
   }
 }
 
-function syncSwapOverrideHint() {
-  const cp = document.getElementById('swap-custom-prompt');
-  const hint = document.getElementById('swap-override-hint');
-  if (cp && hint) hint.classList.toggle('hidden', !cp.value.trim());
+function buildSwapPrompt() {
+  const rawDesc = (document.getElementById('swap-role-desc')?.value || '').trim();
+  // Anti-nesting guard: if user pasted a complete prompt containing <Video 1> or H3 sections, use it directly
+  if (rawDesc && (/<Video\s+\d+>/i.test(rawDesc) || /^(subject_definitions:|integrated_multimodal_description:)/m.test(rawDesc))) {
+    return rawDesc;
+  }
+  const desc = rawDesc || 'the character';
+  const targetRaw = (document.getElementById('swap-target-desc')?.value || '').trim();
+  const charType = document.getElementById('swap-char-type')?.value || 'realistic';
+  const style = document.getElementById('swap-prompt-style')?.value || 'h3_6section';
+  const isTurnaround = Boolean(document.getElementById('swap-turnaround')?.checked);
+  const blur = document.getElementById('swap-blur')?.value || 'none';
+  const keepBg = document.getElementById('swap-keep-bg')?.checked ?? true;
+  const audioMode = document.getElementById('swap-audio')?.value || 'auto';
+  const extras = STATE.multiTrays['swap-extra'] || [];
+
+  const blurred = blur !== 'none';
+  // Who gets replaced: an explicit description is essential in multi-person shots ("the person" is ambiguous there)
+  const targetShort = targetRaw
+    ? (blurred ? `the blurred ${targetRaw}` : `the ${targetRaw}`)
+    : (blurred ? 'the blurred person' : 'the main person');
+  const targetDef = `${targetShort} in <Video 1>`;
+  const lead = charType === 'cartoon_3d' ? 'the 3D cartoon character' : (charType === 'anime' ? 'the anime character' : 'the character');
+  const turnaroundNote = isTurnaround
+    ? ' (which is a multi-view character turnaround sheet of a single character; render only ONE character)'
+    : '';
+  const extraTags = extras.map((_, i) => `<Picture ${i + 2}>`).join(', ');
+  const extraDefs = extras.map((_, i) => `<Picture ${i + 2}> provides supplementary outfit/prop/scene details for <Subject 1>.`);
+  const extraClause = extraTags ? `, incorporating details from ${extraTags},` : ',';
+
+  let retained = '';
+  let motionTail = '';
+  if (charType === 'cartoon_3d') {
+    retained = 'the 3D cartoon design, head-to-body proportions, limb length, surface texture and expression style from <Picture 1> are retained, without stretching into human proportions';
+    motionTail = ' onto its original compact cartoon body';
+  } else if (charType === 'anime') {
+    retained = 'the anime character design, facial style, hair, outfit and stylized proportions from <Picture 1> are retained';
+  } else {
+    retained = 'the face, hairstyle and outfit from <Picture 1> are retained';
+  }
+  const othersTxt = keepBg ? 'other people, scene background, camera movement and lighting' : 'other people and camera movement';
+  const keepAudio = audioMode === 'auto' || audioMode === 'forced';
+
+  if (style === 'h3_6section') {
+    const compactNote = charType === 'cartoon_3d' ? ', keeping its whole compact cartoon body in proportion' : '';
+    const shot = `[Shot 1] In the same framing as <Video 1>, <Subject 1> (${desc}) stands exactly where ${targetShort} stood and repeats the same actions with the same timing${compactNote}${extraClause} ${targetShort} is fully replaced by <Subject 1>. The ${othersTxt} stay exactly as in <Video 1>.`;
+    return [
+      'subject_definitions:',
+      `<Subject 1> is ${lead} ${desc} from <Picture 1>${turnaroundNote}.`,
+      ...extraDefs,
+      `<Subject 2> is ${targetDef}, the one being replaced.`,
+      `<Subject 3> is everything else in <Video 1>: the ${othersTxt}.`,
+      '<Video 1> is the source video for the target video edit.',
+      ...(keepAudio ? ['<Audio 1> is the synchronized audio track of <Video 1> and is reused in the target video.'] : []),
+      '',
+      'summary:',
+      `[video editing + reference generation${keepAudio ? ' + audio reuse' : ''}] The target video is an edited version of <Video 1>. <Subject 2> is fully replaced by <Subject 1>, who stands in the same position and performs the same actions. Everything else in <Subject 3> stays as it is in <Video 1>.`,
+      '',
+      'retention_analysis:',
+      `<Subject 1> (appears in [Shot 1]): fully_preserved - ${retained}.`,
+      `<Subject 2> (position, actions and blocking): attribute_transfer - the exact position, posture, movements and timing of <Subject 2> are transferred onto <Subject 1>${motionTail}.`,
+      `<Subject 3> (appears in [Shot 1]): fully_preserved - the ${othersTxt} stay exactly as in <Video 1>.`,
+      ...(keepAudio
+        ? ["<Audio 1>: fully_copy - <Audio 1> is reused 1:1 as the target video's complete final audio track."]
+        : []),
+      '',
+      'detailed_description:',
+      shot,
+      '',
+      'overall_soundscape:',
+      keepAudio ? 'The audio of <Audio 1> continues unchanged throughout the video.' : 'Natural ambient sound matching the scene.',
+      '',
+      'non_diegetic_music:',
+      'N/A'
+    ].join('\n');
+  }
+
+  return `Replace ${targetShort} in <Video 1> with a single character (${desc}) from <Picture 1>${turnaroundNote}, with ${retained}${extraClause} repeating the same actions and timing, keeping the ${othersTxt} from <Video 1>.`;
+}
+
+function syncSwapPromptPreview() {
+  const el = document.getElementById('swap-final-prompt');
+  if (!el || STATE.swapManualPrompt) return;
+  const prompt = buildSwapPrompt();
+  el.value = prompt;
+  el.rows = document.getElementById('swap-prompt-style')?.value === 'h3_6section' ? 8 : 4;
+}
+
+function setSwapPromptManual(isManual) {
+  STATE.swapManualPrompt = Boolean(isManual);
+  const el = document.getElementById('swap-final-prompt');
+  const badge = document.getElementById('swap-prompt-badge');
+  const btn = document.getElementById('swap-edit-toggle-btn');
+  const tip = document.getElementById('swap-prompt-tip');
+  if (!el) return;
+  if (STATE.swapManualPrompt) {
+    el.readOnly = false;
+    el.style.background = '#ffffff';
+    el.style.color = 'var(--ink)';
+    if (badge) {
+      badge.textContent = '✏️ 手动接管中';
+      badge.style.background = 'var(--amber-soft)';
+      badge.style.color = '#b45309';
+    }
+    if (btn) btn.textContent = '🔄 恢复自动同步';
+    if (tip) tip.textContent = '当前以本框内容为准（上方选项暂不覆盖本框；点「🔄 恢复自动同步」可立即重新联动）。';
+    renderMultiTray('swap-extra');
+    el.focus();
+  } else {
+    el.readOnly = true;
+    el.style.background = '#f3f5fa';
+    el.style.color = '#334155';
+    if (badge) {
+      badge.textContent = '🔄 自动同步中';
+      badge.style.background = 'var(--primary-soft)';
+      badge.style.color = 'var(--primary)';
+    }
+    if (btn) btn.textContent = '✏️ 手动编辑';
+    if (tip) tip.textContent = '当前跟随上方描述与开关实时更新（双击文本框或点「✏️ 手动编辑」可自由改写）。';
+    renderMultiTray('swap-extra');
+    syncSwapPromptPreview();
+  }
+}
+
+function toggleSwapPromptManual() {
+  setSwapPromptManual(!STATE.swapManualPrompt);
+}
+
+function applySwapPreset(charType, promptStyle, isTurnaround, desc) {
+  setVal('swap-char-type', charType);
+  setVal('swap-prompt-style', promptStyle);
+  const chk = document.getElementById('swap-turnaround');
+  if (chk) chk.checked = Boolean(isTurnaround);
+  setVal('swap-role-desc', desc);
+  setSwapPromptManual(false);
+  syncSwapPromptPreview();
 }
 
 function populateSelects(models) {
@@ -1372,9 +1577,8 @@ function populateSelects(models) {
   const codecChk = document.getElementById('swap-codecopsd');
   if (codecChk && !codecChk.dataset.inited) {
     codecChk.dataset.inited = '1';
-    if (loras.some(l => l.role === 'codecopsd' || l.filename.toLowerCase().includes('codecopsd'))) {
-      codecChk.checked = true;
-    }
+    // Never auto-enable CodecOPSD: prebuilt Windows tela.exe may be built without patched FFmpeg 5.1 codec_gazer
+    codecChk.checked = false;
   }
 
   updateVideoAutoModelAndHint();
@@ -1740,12 +1944,17 @@ function renderMultiTray(trayKey) {
   const list = STATE.multiTrays[trayKey];
   if (!list.length) {
     trayEl.innerHTML = '';
+    if (trayKey === 'swap-extra') syncSwapPromptPreview();
     return;
   }
   let pCount = trayKey === 'swap-extra' ? 1 : 0; // In swap-extra, <Picture 1> is the main role image!
   let vCount = 0;
   let aCount = 0;
-  const targetInput = trayKey === 'img-multi' ? 'img-prompt' : (trayKey === 'vid-multi' ? 'vid-prompt' : 'swap-role-desc');
+  const targetInput = trayKey === 'img-multi'
+    ? 'img-prompt'
+    : (trayKey === 'vid-multi'
+      ? 'vid-prompt'
+      : (STATE.swapManualPrompt ? 'swap-final-prompt' : 'swap-role-desc'));
 
   trayEl.innerHTML = list.map((it, idx) => {
     let tag = '';
@@ -1770,6 +1979,7 @@ function renderMultiTray(trayKey) {
         <button type="button" class="ref-del" title="移除" onclick="removeMultiItem('${trayKey}', ${idx})">×</button>
       </div>`;
   }).join('');
+  if (trayKey === 'swap-extra') syncSwapPromptPreview();
 }
 
 async function handleAudioFilePicked(ev) {
@@ -1786,55 +1996,69 @@ async function handleAudioFilePicked(ev) {
   }
 }
 
-// ==================== Official Standard Templates & Optional Real AI Polish ====================
+// ==================== Non-Destructive Official Templates & Optional Real AI Polish ====================
 function insertStandardTemplate(mode) {
-  if (mode === 'swap') {
-    // Official sfumato-ai/tela Anti-Suppression Swap Template
-    const desc = document.getElementById('swap-role-desc').value.trim() || '[填写新角色外貌、发型与完整服装材质]';
-    const blur = document.getElementById('swap-blur').value;
-    const keepBg = document.getElementById('swap-keep-bg').checked;
-    const subj = blur !== 'none' ? 'blurred person' : 'person';
-    const extras = STATE.multiTrays['swap-extra'];
-    const extraClause = extras.length
-      ? ` Incorporate outfit/prop details from ${extras.map((_, i) => `<Picture ${i + 2}>`).join(', ')}.`
-      : '';
-    const bgClause = keepBg
-      ? 'Keep the exact choreography, body movement, scene background, camera motion, and lighting from <Video 1>.'
-      : 'Keep the exact choreography, body movement, and camera motion from <Video 1>, set in [填写想替换的新场景环境与光线].';
-    const tpl = `Replace the ${subj} in <Video 1> with ${desc} from <Picture 1>, preserving exact facial structure, hairstyle, and complete outfit from <Picture 1>.${extraClause} ${bgClause}`;
-    setVal('swap-custom-prompt', tpl);
-    syncSwapOverrideHint();
-    document.getElementById('swap-custom-prompt').focus();
-    return;
-  }
-
   if (mode === 'image') {
-    // Official sfumato-ai/tela Photography Template (Pure T2I vs <Picture N> Reference)
+    const el = document.getElementById('img-prompt');
+    const existing = (el?.value || '').trim();
     const refs = STATE.multiTrays['img-multi'];
     let tpl = '';
-    if (refs.length === 0) {
-      tpl = 'Full-body candid 35mm photography of [填写人物年龄气质、发型与服装面料细节], standing in [填写具体场景环境与空间层次], [填写光线：如 soft golden-hour rim light / crisp direct flash], natural skin pores and fabric texture, sharp optical focus.';
-    } else if (refs.length === 1) {
-      tpl = 'Candid 35mm portrait of the person from <Picture 1> wearing [填写服装款式与材质] in [填写具体场景与环境细节], preserving exact facial structure and hairstyle from <Picture 1>, [填写光线氛围], natural skin texture, crisp focus.';
+
+    if (existing) {
+      // Preserve user's existing description and wrap/append missing reference slots cleanly!
+      if (refs.length === 0) {
+        if (/35mm|optical focus|natural skin|candid/i.test(existing)) {
+          el.focus();
+          return;
+        }
+        tpl = `Candid 35mm photography of ${existing}, natural lighting, authentic material and skin texture, sharp optical focus.`;
+      } else if (refs.length === 1) {
+        if (existing.includes('<Picture 1>')) {
+          el.focus();
+          return;
+        }
+        tpl = `Candid 35mm photography featuring the subject from <Picture 1>: ${existing}, strictly preserving identity and key visual features from <Picture 1>, coherent natural lighting, sharp focus.`;
+      } else {
+        const missing = refs
+          .map((_, i) => `<Picture ${i + 1}>`)
+          .filter(tag => !existing.includes(tag));
+        if (!missing.length) {
+          el.focus();
+          return;
+        }
+        const prefix = missing.length === refs.length
+          ? `Candid 35mm photography combining ${missing.join(', ')}: `
+          : `Using ${missing.join(', ')} together with existing references: `;
+        tpl = `${prefix}${existing}, coherent lighting and sharp optical focus.`;
+      }
     } else {
-      const picDesc = refs.map((_, i) => `<Picture ${i + 1}> ([说明图${i + 1}提供的人物/服装/场景])`).join(', ');
-      tpl = `Candid 35mm photography combining ${picDesc}: [填写人物站位互动、动作姿态与光线氛围], natural skin pores, coherent lighting, sharp focus.`;
+      if (refs.length === 0) {
+        tpl = 'Full-body candid 35mm photography of [填写主体外貌、穿搭材质或角色特征], standing in [填写具体场景与空间层次], [填写光线：如 soft golden-hour rim light / crisp direct flash], natural texture, sharp optical focus.';
+      } else if (refs.length === 1) {
+        tpl = 'Candid 35mm portrait of the subject from <Picture 1> in [填写具体场景、动作与光线氛围], strictly preserving identity and visual details from <Picture 1>, sharp optical focus.';
+      } else {
+        const picDesc = refs.map((_, i) => `<Picture ${i + 1}> ([说明图${i + 1}提供的角色/服装/场景])`).join(', ');
+        tpl = `Candid 35mm photography combining ${picDesc}: [填写主体站位互动、动作姿态与光线氛围], coherent lighting, sharp focus.`;
+      }
     }
     setVal('img-prompt', tpl);
-    document.getElementById('img-prompt').focus();
+    el.focus();
     return;
   }
 
-  // Video mode: Official MiniMax-H3 Prompt Guide (h3-prompt-writing SKILL.md)
+  // Video mode: Non-destructive Official MiniMax-H3 Prompt Structure
+  const el = document.getElementById('vid-prompt');
+  const existing = (el?.value || '').trim();
   const sub = STATE.videoSubmode;
+  const hasH3Struct = /^(subject_definitions:|integrated_multimodal_description:)/m.test(existing);
+
   if (sub === 'multiref') {
-    // Official 6-Section MiniMax-H3 Ref2VA Format
     const items = STATE.multiTrays['vid-multi'];
     let pIdx = 0, vIdx = 0, aIdx = 0;
     const defs = [];
     const rets = [];
     if (items.length) {
-      items.forEach((it, i) => {
+      items.forEach(it => {
         if (it.media_type === 'video') {
           vIdx++;
           defs.push(`<Video ${vIdx}>: motion and camera reference ([简述参考视频的动作或运镜]).`);
@@ -1845,16 +2069,34 @@ function insertStandardTemplate(mode) {
           rets.push(`<Audio ${aIdx}>: reference - retain speaker vocal tone / musical beat.`);
         } else {
           pIdx++;
-          defs.push(`<Subject ${pIdx}>: the character/outfit/scene in <Picture ${pIdx}> ([简述特征]).`);
-          rets.push(`<Picture ${pIdx}>: fully_preserved - retain exact identity, facial structure, and key details.`);
+          defs.push(`<Subject ${pIdx}>: the subject/outfit/scene in <Picture ${pIdx}> ([简述特征]).`);
+          rets.push(`<Picture ${pIdx}>: fully_preserved - retain exact identity and key visual details.`);
         }
       });
     } else {
-      defs.push('<Subject 1>: the character in <Picture 1> ([简述人物外貌与服装]).');
-      defs.push('<Subject 2>: the environment or second character in <Picture 2> ([简述特征]).');
-      rets.push('<Picture 1>: fully_preserved - retain exact facial structure and outfit.');
+      defs.push('<Subject 1>: the subject in <Picture 1> ([简述主体特征]).');
+      defs.push('<Subject 2>: the environment or second subject in <Picture 2> ([简述特征]).');
+      rets.push('<Picture 1>: fully_preserved - retain exact identity and visual details.');
       rets.push('<Picture 2>: fully_preserved - retain scene layout and lighting.');
     }
+
+    if (hasH3Struct && existing.includes('subject_definitions:')) {
+      // Already 6-section: keep user's prose intact, only append missing reference definitions if any
+      const missingDefs = defs.filter(line => {
+        const m = line.match(/<(Picture|Video|Audio)\s+\d+>/);
+        return m ? !existing.includes(m[0]) : false;
+      });
+      if (missingDefs.length) {
+        const updated = existing.replace(/subject_definitions:\s*\n/, `subject_definitions:\n${missingDefs.join('\n')}\n`);
+        setVal('vid-prompt', updated);
+      }
+      el.focus();
+      return;
+    }
+
+    const bodyLine = existing
+      ? `Realistic 35mm cinema look. [Shot 1] ${existing}`
+      : 'Realistic 35mm cinema look. [Shot 1] Medium shot; [按时间顺序写清楚 <Subject 1> 等主体的连续动作、运镜与互动，若有台词写 <d>[Chinese] 台词内容</d>].';
     const tpl = [
       'subject_definitions:',
       ...defs,
@@ -1866,45 +2108,51 @@ function insertStandardTemplate(mode) {
       ...rets,
       '',
       'detailed_description:',
-      'Realistic 35mm cinema look. [Shot 1] At 0.00 seconds, medium shot; [按时间顺序写清楚 <Subject 1> 等主体的具体连续动作、运镜与互动，若有台词写 speaking: "中文台词"].',
+      bodyLine,
       '',
       'overall_soundscape:',
       '[填写环境声与物理动作音效，如脚步声、风声、衣物摩擦声，勿重复写台词].',
       '',
       'non_diegetic_music:',
-      '[填写背景配乐乐器、情绪与切入时机；若不需要配乐填 N/A].'
+      'N/A'
     ].join('\n');
     setVal('vid-prompt', tpl);
   } else if (sub === 'fl2va') {
-    // Official 3-Section MiniMax-H3 FL2VA Format
+    if (hasH3Struct) { el.focus(); return; }
+    const bodyLine = existing
+      ? `[Shot 1] Continuous camera motion transitioning smoothly from the first frame to the last frame: ${existing}`
+      : '[Shot 1] Continuous camera motion transitioning smoothly from the first frame to the last frame: [填写首尾帧之间的连续动作演变、光影变化与镜头运动].';
     const tpl = [
       'integrated_multimodal_description:',
-      '[Shot 1] Continuous camera motion transitioning from the opening state in the first frame (0.00s) to the destination state in the last frame: [填写首尾帧之间的连续动作演变、光影变化与镜头运动如 [pan] / [zoom] / tracking].',
+      bodyLine,
       '',
       'overall_soundscape:',
       '[填写贯穿全片的环境底噪与动作物理音效].',
       '',
       'non_diegetic_music:',
-      '[填写背景配乐乐器与节奏演变；若不需要配乐填 N/A].'
+      'N/A'
     ].join('\n');
     setVal('vid-prompt', tpl);
   } else {
-    // Official 3-Section MiniMax-H3 Base T2VA / I2VA Format
+    if (hasH3Struct) { el.focus(); return; }
     const hasImg = Boolean(STATE.uploads['vid-ref']);
-    const actor = hasImg ? '<Picture 1> 中的主体' : '[填写主体外貌与穿搭]';
+    const actor = hasImg ? 'Starting from <Picture 1>, ' : '';
+    const bodyLine = existing
+      ? `[Shot 1] ${actor}${existing}`
+      : `[Shot 1] Medium tracking shot; ${hasImg ? 'the subject in <Picture 1>' : '[填写主体外貌与穿搭]'} in [填写具体场景与光线]. [填写连续动作过程与镜头推拉，若有台词写 <d>[Chinese] 台词内容</d>].`;
     const tpl = [
       'integrated_multimodal_description:',
-      `[Shot 1] Medium tracking shot; ${actor} in [填写具体场景与光线]. Over five seconds, [填写连续动作过程与镜头推拉，若有台词写 speaking: "中文台词"].`,
+      bodyLine,
       '',
       'overall_soundscape:',
       '[填写环境底噪与现场物理音效，如雨声、呼吸声、脚步声，不在此处重复台词].',
       '',
       'non_diegetic_music:',
-      '[填写背景配乐乐器、速度与情绪；若不需要配乐填 N/A].'
+      'N/A'
     ].join('\n');
     setVal('vid-prompt', tpl);
   }
-  document.getElementById('vid-prompt').focus();
+  el.focus();
 }
 
 async function polishPrompt(mode) {
@@ -1926,10 +2174,20 @@ async function polishPrompt(mode) {
       body: JSON.stringify({
         mode: apiMode, raw_text: raw, has_ref_image: hasRef,
         blur_mode: document.getElementById('swap-blur').value,
-        keep_bg: document.getElementById('swap-keep-bg').checked
+        keep_bg: document.getElementById('swap-keep-bg').checked,
+        char_type: document.getElementById('swap-char-type').value,
+        prompt_style: document.getElementById('swap-prompt-style').value,
+        is_turnaround: document.getElementById('swap-turnaround').checked,
+        target_desc: (document.getElementById('swap-target-desc')?.value || ''),
+        extra_ref_count: STATE.multiTrays['swap-extra'].length
       })
     });
-    if (mode === 'swap') setVal('swap-custom-prompt', res.prompt);
+    if (mode === 'swap') {
+      setSwapPromptManual(true);
+      setVal('swap-final-prompt', res.prompt);
+      const el = document.getElementById('swap-final-prompt');
+      if (el) el.rows = res.prompt.split('\n').length > 4 ? 8 : 4;
+    }
     else if (mode === 'image') setVal('img-prompt', res.prompt);
     else setVal('vid-prompt', res.prompt);
   } catch (e) { alert(e.message); }
@@ -1940,6 +2198,8 @@ async function submitSwap() {
   if (!ckpt) return openModal('modelsModal');
   if (!STATE.uploads['swap-role']) return alert('请先上传角色参考图');
   if (!STATE.uploads['swap-video']) return alert('请先上传原动作视频');
+  if (!STATE.swapManualPrompt) syncSwapPromptPreview();
+  const finalPrompt = (document.getElementById('swap-final-prompt')?.value || '').trim();
   try {
     await api('/api/generate/swap', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -1951,9 +2211,14 @@ async function submitSwap() {
         extra_ref_images: STATE.multiTrays['swap-extra'].map(x => x.path),
         guide_video: STATE.uploads['swap-video'],
         role_desc: document.getElementById('swap-role-desc').value,
-        custom_prompt: document.getElementById('swap-custom-prompt').value,
+        target_desc: (document.getElementById('swap-target-desc')?.value || ''),
+        custom_prompt: finalPrompt,
+        char_type: document.getElementById('swap-char-type').value,
+        prompt_style: document.getElementById('swap-prompt-style').value,
+        is_turnaround: document.getElementById('swap-turnaround').checked,
         keep_bg: document.getElementById('swap-keep-bg').checked,
         blur_mode: document.getElementById('swap-blur').value,
+        guide_mp: (document.getElementById('swap-guide-mp')?.value || 'auto'),
         duration_mode: STATE.swapDuration,
         start_sec: parseFloat(document.getElementById('swap-start-sec').value || '0'),
         size: document.getElementById('swap-size').value,
@@ -2082,6 +2347,7 @@ async function pollTaskNow() {
 
 function renderStage(item) {
   if (STATE.view === 'guide') switchView('swap');
+  STATE.currentStageUrl = item.url || '';
   const box = document.getElementById('stageBox');
   const acts = document.getElementById('stageActions');
   const playBtn = document.getElementById('syncPlayBtn');
@@ -2130,6 +2396,36 @@ function syncTogglePause() {
   if (v2.paused) { v1.play().catch(()=>{}); v2.play().catch(()=>{}); } else { v1.pause(); v2.pause(); }
 }
 
+function resetStageEmpty() {
+  STATE.currentStageUrl = '';
+  document.getElementById('stageTitle').textContent = '📺 成片预览';
+  document.getElementById('stageActions').classList.add('hidden');
+  document.getElementById('stageBox').innerHTML = `
+    <div style="text-align:center;color:var(--muted);max-width:360px;">
+      <div style="font-size:36px;margin-bottom:8px;">✨</div>
+      <div style="font-size:14px;font-weight:600;color:var(--text);">成片与双屏对比区</div>
+      <div style="font-size:12.5px;margin-top:4px;">换人完成后会自动并排展示「原动作片段」与「替换后成片」，支持一键锁帧同步播放。</div>
+    </div>`;
+}
+
+async function deleteGalleryItem(ev, kind, name, url) {
+  ev.stopPropagation();
+  if (!confirm(`确定永久删除作品「${name}」吗？`)) return;
+  try {
+    await api('/api/gallery/delete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ kind, name })
+    });
+    if (STATE.currentStageUrl && STATE.currentStageUrl === url) {
+      resetStageEmpty();
+    }
+    loadGallery();
+  } catch (e) {
+    alert(`删除失败：${e.message}`);
+  }
+}
+
 async function loadGallery() {
   const res = await api('/api/gallery').catch(() => ({ items: [] }));
   const g = document.getElementById('galleryGrid');
@@ -2142,8 +2438,13 @@ async function loadGallery() {
       ? `<img src="${esc(it.url)}" loading="lazy" />`
       : `<video src="${esc(it.url)}#t=0.5" muted preload="metadata"></video>`;
     const tag = it.kind === 'swap' ? '换人' : it.kind === 'video' ? '视频' : '大图';
+    const safeItem = JSON.stringify(it).replace(/'/g, '&#39;');
+    const safeKind = JSON.stringify(it.kind).replace(/"/g, '&quot;');
+    const safeName = JSON.stringify(it.name).replace(/"/g, '&quot;');
+    const safeUrl = JSON.stringify(it.url).replace(/"/g, '&quot;');
     return `
-      <div class="gal-card" onclick='renderStage(${JSON.stringify(it).replace(/'/g, "&#39;")})'>
+      <div class="gal-card" onclick='renderStage(${safeItem})'>
+        <button type="button" class="gal-del" title="删除作品" onclick="deleteGalleryItem(event, ${safeKind}, ${safeName}, ${safeUrl})">×</button>
         <div class="gal-thumb">${thumb}</div>
         <div class="gal-info"><b style="color:var(--primary);">${tag}</b><span>${esc(it.time_str)}</span></div>
       </div>`;
@@ -2195,7 +2496,12 @@ function toggleConsoleHeight() {
 }
 
 function clearConsole() {
-  document.getElementById('consoleBox').innerHTML = '';
+  const linesEl = document.getElementById('consoleLogLines');
+  if (linesEl) linesEl.innerHTML = '';
+  const hudEl = document.getElementById('telaHudBox');
+  if (hudEl) { hudEl.innerHTML = ''; hudEl.classList.add('hidden'); }
+  const stEl = document.getElementById('telaHudStatus');
+  if (stEl) { stEl.innerHTML = ''; stEl.classList.add('hidden'); }
 }
 
 async function copyFullLogs() {
@@ -2212,30 +2518,149 @@ async function copyFullLogs() {
   }
 }
 
-function appendLog(line) {
+const ANSI_16 = [
+  '#1e293b','#ef4444','#22c55e','#eab308','#3b82f6','#a855f7','#06b6d4','#e2e8f0',
+  '#64748b','#f87171','#4ade80','#facc15','#60a5fa','#c084fc','#22d3ee','#ffffff'
+];
+
+function ansi256ToCss(n) {
+  if (n < 16) return ANSI_16[n] || '#e2e8f0';
+  if (n >= 232) {
+    const v = 8 + (n - 232) * 10;
+    return `rgb(${v},${v},${v})`;
+  }
+  const idx = n - 16;
+  const r = Math.floor(idx / 36), g = Math.floor((idx % 36) / 6), b = idx % 6;
+  const cv = x => (x === 0 ? 0 : 55 + x * 40);
+  return `rgb(${cv(r)},${cv(g)},${cv(b)})`;
+}
+
+function ansiToHtml(raw) {
+  const s = String(raw ?? '');
+  const re = /\x1b\[([0-9;]*)m/g;
+  let out = '';
+  let last = 0;
+  let fg = '', bg = '', bold = false, dim = false;
+
+  function emitSpan(text) {
+    if (!text) return;
+    const escaped = esc(text);
+    const styles = [];
+    if (fg) styles.push(`color:${fg}`);
+    if (bg) styles.push(`background:${bg}`);
+    if (bold) styles.push('font-weight:700');
+    if (dim) styles.push('opacity:0.72');
+    out += styles.length ? `<span style="${styles.join(';')}">${escaped}</span>` : escaped;
+  }
+
+  let m;
+  while ((m = re.exec(s)) !== null) {
+    if (m.index > last) emitSpan(s.slice(last, m.index));
+    last = re.lastIndex;
+    const parts = (m[1] === '' ? ['0'] : m[1].split(';')).map(x => parseInt(x || '0', 10));
+    for (let i = 0; i < parts.length; i++) {
+      const c = parts[i];
+      if (c === 0) { fg = ''; bg = ''; bold = false; dim = false; }
+      else if (c === 1) bold = true;
+      else if (c === 2) dim = true;
+      else if (c === 22) { bold = false; dim = false; }
+      else if (c === 39) fg = '';
+      else if (c === 49) bg = '';
+      else if (c >= 30 && c <= 37) fg = ANSI_16[c - 30];
+      else if (c >= 90 && c <= 97) fg = ANSI_16[c - 90 + 8];
+      else if (c >= 40 && c <= 47) bg = ANSI_16[c - 40];
+      else if (c >= 100 && c <= 107) bg = ANSI_16[c - 100 + 8];
+      else if (c === 38 && parts[i + 1] === 2 && i + 4 < parts.length) {
+        fg = `rgb(${parts[i + 2]},${parts[i + 3]},${parts[i + 4]})`;
+        i += 4;
+      } else if (c === 48 && parts[i + 1] === 2 && i + 4 < parts.length) {
+        bg = `rgb(${parts[i + 2]},${parts[i + 3]},${parts[i + 4]})`;
+        i += 4;
+      } else if (c === 38 && parts[i + 1] === 5 && i + 2 < parts.length) {
+        fg = ansi256ToCss(parts[i + 2]);
+        i += 2;
+      } else if (c === 48 && parts[i + 1] === 5 && i + 2 < parts.length) {
+        bg = ansi256ToCss(parts[i + 2]);
+        i += 2;
+      }
+    }
+  }
+  if (last < s.length) emitSpan(s.slice(last));
+  return out;
+}
+
+function scrollConsoleIfAuto() {
   const box = document.getElementById('consoleBox');
-  const d = document.createElement('div');
-  if (line.includes('❌') || line.includes('[Traceback]') || line.includes('Error') || line.includes('失败')) d.className = 'lg-err';
-  else if (line.includes('⚠')) d.className = 'lg-warn';
-  else if (line.includes('✅') || line.includes('✓')) d.className = 'lg-ok';
-  else if (line.includes('[CMD]') || line.includes('[ENV]') || line.includes('[调试信息]') || line.includes('[ModelScope]') || line.includes('[HF-Mirror]')) d.className = 'lg-cmd';
-  else if (line.includes('[进度]') || line.includes('%')) d.className = 'lg-prog';
-  d.textContent = line;
-  box.appendChild(d);
-  while (box.childNodes.length > 1500) box.removeChild(box.firstChild);
   const autoChk = document.getElementById('autoScrollLog');
-  if (!autoChk || autoChk.checked) {
+  if (box && (!autoChk || autoChk.checked)) {
     box.scrollTop = box.scrollHeight;
   }
 }
 
+function renderTelaHud(lines) {
+  const hudEl = document.getElementById('telaHudBox');
+  if (!hudEl) return;
+  if (!lines || !lines.length) {
+    hudEl.innerHTML = '';
+    hudEl.classList.add('hidden');
+    return;
+  }
+  hudEl.innerHTML = lines.map(ln => ansiToHtml(ln)).join('\n');
+  hudEl.classList.remove('hidden');
+  scrollConsoleIfAuto();
+}
+
+function renderTelaHudStatus(rawLine) {
+  const stEl = document.getElementById('telaHudStatus');
+  if (!stEl) return;
+  if (!rawLine || !rawLine.trim()) {
+    stEl.innerHTML = '';
+    stEl.classList.add('hidden');
+    return;
+  }
+  stEl.innerHTML = ansiToHtml(rawLine);
+  stEl.classList.remove('hidden');
+  scrollConsoleIfAuto();
+}
+
+function appendLog(line, ansiRaw) {
+  const linesEl = document.getElementById('consoleLogLines');
+  if (!linesEl) return;
+  const d = document.createElement('div');
+  if (ansiRaw) {
+    d.innerHTML = ansiToHtml(ansiRaw);
+  } else {
+    if (line.includes('❌') || line.includes('[Traceback]') || line.includes('Error') || line.includes('失败')) d.className = 'lg-err';
+    else if (line.includes('⚠')) d.className = 'lg-warn';
+    else if (line.includes('✅') || line.includes('✓')) d.className = 'lg-ok';
+    else if (line.includes('[CMD]') || line.includes('[ENV]') || line.includes('[调试信息]') || line.includes('[ModelScope]') || line.includes('[HF-Mirror]')) d.className = 'lg-cmd';
+    else if (line.includes('[进度]') || line.includes('%')) d.className = 'lg-prog';
+    d.textContent = line;
+  }
+  linesEl.appendChild(d);
+  while (linesEl.childNodes.length > 1500) linesEl.removeChild(linesEl.firstChild);
+  scrollConsoleIfAuto();
+}
+
 function connectLogs() {
   const es = new EventSource('/api/logs/stream');
-  es.onmessage = ev => { try { const d = JSON.parse(ev.data); if (d.line) appendLog(d.line); } catch (_) {} };
+  es.onmessage = ev => {
+    try {
+      const d = JSON.parse(ev.data);
+      if (d.clear_hud) {
+        renderTelaHud([]);
+        renderTelaHudStatus('');
+      }
+      if (Array.isArray(d.hud_lines)) renderTelaHud(d.hud_lines);
+      if (typeof d.hud_status === 'string') renderTelaHudStatus(d.hud_status);
+      if (d.line) appendLog(d.line, d.ansi);
+    } catch (_) {}
+  };
   es.onerror = () => { es.close(); setTimeout(connectLogs, 3000); };
 }
 
 window.addEventListener('DOMContentLoaded', () => {
+  syncSwapPromptPreview();
   connectLogs();
   refreshAll(true);
   loadGallery();
