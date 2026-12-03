@@ -1074,7 +1074,7 @@
           <div class="tpl-box" style="background:#fff;">
             <b>2. 官方标准结构模板 vs 真实 AI 扩写说明</b><br>
             • <b>未填 API Key 时（默认离线）：</b>绝不搞假润色！视频基础/首尾帧面板的 <b>「📋 套用 H3 结构模板」</b> 会把你已写的描述无损包进 H3 标准 <b>3 段式</b>，多参 Ref2VA 为自动带入参考编号的 <b>6 段式</b>，生图的 <b>「📋 套用生图模板」</b> 按参考图数量套用 Tela 35mm 摄影写法；<b>换人面板无需点按钮</b>——完整指令会随「换掉谁」「换成谁」、角色类型与各开关实时生成（Tela 简洁指令或 H3 六段式），展开 <b>「✍️ 高级：查看 / 手动修改完整提示词」</b> 可查看和改写。<br>
-            • <b>开启真实 AI 扩写（可选）：</b>点击顶部右上角 <b>「⚙」</b>，选择服务商会自动填好接口地址，可 <b>「拉取模型」</b>、<b>「测试连接」</b>，保存后界面会自动亮起 <b>「✨ AI 扩写」</b> 按钮，把一句话中文构思真正改写为完整官方结构提示词。<br>
+            • <b>开启真实 AI 扩写（可选）：</b>点击顶部右上角 <b>「⚙」</b>，在最上方地址框直接填任意 OpenAI 兼容地址（<b>套餐 / 中转站的专属地址都能用</b>，可随时修改），也可用下方服务商预设快速填入（不会覆盖你已填的地址），支持 <b>「拉取模型」「测试连接」</b>；保存后界面会自动亮起 <b>「✨ AI 扩写」</b> 按钮，把一句话中文构思真正改写为完整官方结构提示词。<br>
             • <b>看图自动填表（可选）：</b>模型支持看图时（如 qwen-vl-max、glm-4.5v、gpt-4o-mini），换人面板上传素材后会自动识别角色外观与被替换对象并填入两栏；纯文本模型（如 deepseek-chat）只能用于 AI 扩写。该开关在设置里，随时可关。
           </div>
         </div>
@@ -1217,10 +1217,16 @@
     </div>
 
     <div class="field-sm">
-      <span class="label-sm">AI 大模型接口（OpenAI 兼容格式；用于 AI 扩写提示词 & 看图自动填表；留空则只用内置离线模板）</span>
-      <div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+      <span class="label-sm">AI 大模型接口（任何 OpenAI 兼容地址均可，套餐 / 中转站的专属地址直接填入即可；用于 AI 扩写 & 看图自动填表；留空则只用内置离线模板）</span>
+      <input type="text" id="set-llm-base" placeholder="接口地址 Base URL（可自由修改），如你的套餐地址 https://xxx.com/v1 或 https://open.bigmodel.cn/api/coding/paas/v4" style="margin-bottom:8px;" />
+      <input type="password" id="set-llm-key" placeholder="API Key / 令牌（本地 Ollama / LM Studio 可留空）" style="margin-bottom:8px;" />
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;">
+        <input type="text" id="set-llm-model" list="set-llm-model-list" placeholder="模型名称（可自由修改），如 qwen-vl-max（看图需选支持视觉的模型）" style="flex:1;" />
+        <span id="set-llm-status" style="font-size:12px;color:var(--muted);white-space:nowrap;"></span>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <select id="set-llm-provider" onchange="applyLlmProviderPreset()" style="flex:1;min-width:180px;">
-          <option value="">— 选服务商自动填地址（也可自定义）—</option>
+          <option value="">— 可选：选服务商快速填入预设（不会覆盖你已填的地址）—</option>
           <option value="dashscope">阿里云百炼 / 通义千问（含视觉 qwen-vl）</option>
           <option value="deepseek">DeepSeek</option>
           <option value="zhipu">智谱 GLM</option>
@@ -1229,16 +1235,10 @@
           <option value="gemini">Google Gemini（OpenAI 兼容地址）</option>
           <option value="ollama">本地 Ollama（无需 Key）</option>
           <option value="lmstudio">本地 LM Studio（无需 Key）</option>
-          <option value="custom">自定义 / 中转站</option>
+          <option value="custom">自定义 / 中转站 / 套餐地址</option>
         </select>
         <button type="button" class="btn" id="set-llm-fetch-btn" onclick="fetchLlmModels()" style="white-space:nowrap;">↻ 拉取模型</button>
         <button type="button" class="btn" id="set-llm-test-btn" onclick="testLlmConnection()" style="white-space:nowrap;">🔌 测试连接</button>
-      </div>
-      <input type="text" id="set-llm-base" placeholder="接口地址 Base URL，如 https://dashscope.aliyuncs.com/compatible-mode/v1" style="margin-bottom:8px;" />
-      <input type="password" id="set-llm-key" placeholder="API Key（本地 Ollama / LM Studio 可留空）" style="margin-bottom:8px;" />
-      <div style="display:flex;gap:8px;align-items:center;">
-        <input type="text" id="set-llm-model" list="set-llm-model-list" placeholder="模型名称，如 qwen-vl-max（支持看图）" style="flex:1;" />
-        <span id="set-llm-status" style="font-size:12px;color:var(--muted);white-space:nowrap;"></span>
       </div>
       <datalist id="set-llm-model-list"></datalist>
       <label style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:12px;color:var(--muted);cursor:pointer;">
@@ -1948,14 +1948,27 @@ function setLlmStatus(text, ok) {
 }
 
 function applyLlmProviderPreset() {
-  const key = document.getElementById('set-llm-provider').value;
-  const pre = LLM_PRESETS[key];
-  if (!pre) return;
-  setVal('set-llm-base', pre.base);
-  if (pre.model) setVal('set-llm-model', pre.model);
+  const sel = document.getElementById('set-llm-provider');
+  const key = sel.value;
   const hint = document.getElementById('set-llm-hint');
-  if (hint) hint.textContent = pre.hint || '';
   setLlmStatus('', null);
+  if (!key || key === 'custom') {
+    // Custom URL stays king: never wipe what the user typed
+    if (hint) hint.textContent = '已保留你填写的地址、Key 与模型名，可直接修改；套餐 / 中转站的 OpenAI 兼容地址都能用，改完点「🔌 测试连接」验证。';
+    return;
+  }
+  const pre = LLM_PRESETS[key];
+  const baseEl = document.getElementById('set-llm-base');
+  const cur = (baseEl.value || '').trim().replace(/\/+$/, '').toLowerCase();
+  const isPresetBase = Object.keys(LLM_PRESETS).some(k => LLM_PRESETS[k].base && cur === LLM_PRESETS[k].base.replace(/\/+$/, '').toLowerCase());
+  if (hint) hint.textContent = pre.hint || '';
+  if (!cur || isPresetBase) {
+    // Empty, or switching between known preset URLs: safe to fill the preset address + default model
+    setVal('set-llm-base', pre.base);
+    if (pre.model) setVal('set-llm-model', pre.model);
+  } else {
+    if (hint) hint.textContent = (pre.hint ? pre.hint + ' ' : '') + '已保留你手动填写的地址与模型名；如需改用本服务商默认地址（' + pre.base + '），请先清空地址框再选一次。';
+  }
 }
 
 function detectLlmProvider() {
@@ -1969,7 +1982,12 @@ function detectLlmProvider() {
   }
   sel.value = hit;
   const hint = document.getElementById('set-llm-hint');
-  if (hint) hint.textContent = (hit && LLM_PRESETS[hit].hint) || '';
+  if (!hint) return;
+  if (hit === 'custom') {
+    hint.textContent = '自定义接口：上方地址与模型名均可直接修改，任何 OpenAI 兼容地址（含套餐 / 中转站）都能用。';
+  } else {
+    hint.textContent = (hit && LLM_PRESETS[hit].hint) || '';
+  }
 }
 
 function llmFormPayload() {
