@@ -4,11 +4,13 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 from collections import deque
 import datetime
 import importlib
 import io
 import json
+import mimetypes
 import os
 from pathlib import Path
 import queue
@@ -23,6 +25,7 @@ import threading
 import time
 import traceback
 from typing import Any
+from urllib.parse import urlparse
 import webbrowser
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
@@ -65,6 +68,7 @@ def load_config() -> dict[str, Any]:
         "llm_api_base": "",
         "llm_api_key": "",
         "llm_model": "deepseek-chat",
+        "llm_auto_analyze": True,
     }
     if CONFIG_FILE.is_file():
         try:
@@ -984,6 +988,23 @@ class SettingsReq(BaseModel):
     llm_api_base: str | None = None
     llm_api_key: str | None = None
     llm_model: str | None = None
+    llm_auto_analyze: bool | None = None
+
+
+class LlmTestReq(BaseModel):
+    llm_api_base: str = ""
+    llm_api_key: str = ""
+    llm_model: str = ""
+
+
+class LlmModelsReq(BaseModel):
+    llm_api_base: str = ""
+    llm_api_key: str = ""
+
+
+class AnalyzeMediaReq(BaseModel):
+    role_image: str = ""  # exactly one of role_image / guide_video is set
+    guide_video: str = ""
 
 
 class PolishPromptReq(BaseModel):
@@ -1075,7 +1096,7 @@ def api_status() -> dict[str, Any]:
     scan = scan_models_directory(models_path)
     return {
         "config": cfg,
-        "llm_enabled": bool(cfg.get("llm_api_base", "").strip() and cfg.get("llm_api_key", "").strip()),
+        "llm_enabled": _llm_configured(cfg),
         "env": {
             "root_dir": str(ROOT_DIR),
             "ram_total_gb": doctor.get("ram_total_gb") or get_host_ram_gb(),
@@ -1314,6 +1335,8 @@ def api_save_settings(req: SettingsReq) -> dict[str, Any]:
         cfg["llm_api_key"] = req.llm_api_key.strip()
     if req.llm_model is not None:
         cfg["llm_model"] = req.llm_model.strip()
+    if req.llm_auto_analyze is not None:
+        cfg["llm_auto_analyze"] = bool(req.llm_auto_analyze)
     save_config(cfg)
     return {"ok": True, "config": cfg}
 
@@ -1825,18 +1848,336 @@ def api_open_folder() -> dict[str, Any]:
     return {"ok": True, "path": str(OUTPUT_DIR)}
 
 
+def _llm_is_local(base_url: str) -> bool:
+    try:
+        host = (urlparse(base_url.strip()).hostname or "").lower()
+    except Exception:
+        return False
+    return host in ("localhost", "127.0.0.1", "0.0.0.0", "::1") or host.endswith(".local")
+
+
+def _llm_configured(cfg: dict[str, Any]) -> bool:
+    base = (cfg.get("llm_api_base") or "").strip()
+    key = (cfg.get("llm_api_key") or "").strip()
+    return bool(base) and (bool(key) or _llm_is_local(base))
+
+
+def _llm_chat_url(base_url: str) -> str:
+    url = base_url.strip().rstrip("/")
+    if not url.endswith("/chat/completions"):
+        url = url + "/chat/completions"
+    return url
+
+
+def _llm_models_url(base_url: str) -> str:
+    url = base_url.strip().rstrip("/")
+    if url.endswith("/chat/completions"):
+        url = url[: -len("/chat/completions")]
+    if not url.endswith("/models"):
+        url = url + "/models"
+    return url
+
+
+def _llm_headers(api_key: str) -> dict[str, str]:
+    headers = {"Content-Type": "application/json"}
+    k = api_key.strip()
+    if k:
+        headers["Authorization"] = f"Bearer {k}"
+    return headers
+
+
+def _extract_llm_content(data: dict[str, Any]) -> str:
+    choices = data.get("choices") or []
+    if not choices:
+        return ""
+    msg = choices[0].get("message") or {}
+    content = msg.get("content")
+    if isinstance(content, str):
+        return content.strip()
+    if isinstance(content, list):
+        parts = [str(p.get("text", "")) for p in content if isinstance(p, dict) and p.get("type") == "text"]
+        return "\n".join(parts).strip()
+    return ""
+
+
+def _parse_llm_json(raw: str) -> dict[str, Any]:
+    txt = re.sub(r"<think>.*?</think>", "", raw or "", flags=re.S | re.I).strip()
+    m_fence = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", txt, flags=re.S | re.I)
+    if m_fence:
+        txt = m_fence.group(1).strip()
+    else:
+        s_idx = txt.find("{")
+        e_idx = txt.rfind("}")
+        if s_idx != -1 and e_idx > s_idx:
+            txt = txt[s_idx : e_idx + 1]
+    obj = json.loads(txt)
+    if not isinstance(obj, dict):
+        raise ValueError("JSON root is not an object")
+    return obj
+
+
+def _ensure_upload_path(raw_path: str) -> Path:
+    p = Path(raw_path.strip()).resolve()
+    uploads_root = (OUTPUT_DIR / "uploads").resolve()
+    try:
+        p.relative_to(uploads_root)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="仅支持分析当前工作台已上传的素材文件") from exc
+    if not p.is_file():
+        raise HTTPException(status_code=404, detail="找不到已上传的素材文件，请重新上传")
+    return p
+
+
+def _image_to_data_uri(img_path: Path, max_side: int = 1024) -> str:
+    """Base64 data URI of an uploaded image; large or exotic-format files are downscaled through ffmpeg."""
+    ffmpeg = find_tool("ffmpeg")
+    ext = img_path.suffix.lower()
+    need_resize = bool(ffmpeg) and (img_path.stat().st_size > 900_000 or ext not in (".jpg", ".jpeg", ".png", ".webp"))
+    if need_resize:
+        tmp_jpg = OUTPUT_DIR / "cache" / f"_vlm_{os.getpid()}_{int(time.time() * 1000)}.jpg"
+        try:
+            proc = subprocess.run(
+                [
+                    ffmpeg, "-y", "-v", "error", "-i", str(img_path),
+                    "-vf", f"scale='if(gt(iw,ih),min({max_side},iw),-2)':'if(gt(iw,ih),-2,min({max_side},ih))'",
+                    "-q:v", "4", "-frames:v", "1", str(tmp_jpg),
+                ],
+                capture_output=True,
+                timeout=15,
+            )
+            if proc.returncode == 0 and tmp_jpg.is_file() and tmp_jpg.stat().st_size > 0:
+                return "data:image/jpeg;base64," + base64.b64encode(tmp_jpg.read_bytes()).decode("ascii")
+        except Exception:
+            pass
+        finally:
+            tmp_jpg.unlink(missing_ok=True)
+    mime = mimetypes.guess_type(str(img_path))[0] or "image/jpeg"
+    if not mime.startswith("image/"):
+        mime = "image/jpeg"
+    return f"data:{mime};base64," + base64.b64encode(img_path.read_bytes()).decode("ascii")
+
+
+def _video_frames_to_data_uri(video_path: Path) -> str:
+    """Three frames of the clip (20% / 50% / 80%) tiled side by side, so the model sees the whole clip at once."""
+    ffmpeg = find_tool("ffmpeg")
+    if not ffmpeg:
+        raise HTTPException(status_code=400, detail="抽取视频画面需要 FFmpeg，请先在顶部『模型管家』一键配置。")
+    meta = probe_media_file(video_path)
+    width, height = int(meta.get("width") or 0), int(meta.get("height") or 0)
+    cell_w, cell_h = (288, 512) if height > width else (512, 288)
+    full_dur = float(meta.get("duration") or 0.0)
+    stamps = [max(0.0, full_dur * r) for r in (0.2, 0.5, 0.8)] if full_dur > 1.5 else [0.0]
+    inputs: list[str] = []
+    for ts in stamps:
+        inputs += ["-ss", f"{ts:.2f}", "-i", str(video_path)]
+    fit = f"scale={cell_w}:{cell_h}:force_original_aspect_ratio=decrease,pad={cell_w}:{cell_h}:(ow-iw)/2:(oh-ih)/2,setsar=1"
+    graph = "".join(f"[{i}:v]{fit}[f{i}];" for i in range(len(stamps)))
+    graph += "".join(f"[f{i}]" for i in range(len(stamps))) + f"hstack=inputs={len(stamps)}"
+    tmp_jpg = OUTPUT_DIR / "cache" / f"_vlm_{os.getpid()}_{int(time.time() * 1000)}.jpg"
+    try:
+        proc = subprocess.run(
+            [ffmpeg, "-y", "-v", "error", *inputs, "-filter_complex", graph, "-q:v", "4", "-frames:v", "1", str(tmp_jpg)],
+            capture_output=True,
+            timeout=30,
+        )
+        if proc.returncode != 0 or not tmp_jpg.is_file() or tmp_jpg.stat().st_size == 0:
+            raise HTTPException(status_code=500, detail="从原视频抽取画面失败，请确认视频文件完整。")
+        return "data:image/jpeg;base64," + base64.b64encode(tmp_jpg.read_bytes()).decode("ascii")
+    finally:
+        tmp_jpg.unlink(missing_ok=True)
+
+
+_VISION_MODEL_HINT = "请到右上角『⚙ 设置』换成支持看图的模型（如 qwen-vl-max、glm-4.5v、gpt-4o-mini）。"
+
+
+def _vision_error(resp: requests.Response, model_name: str) -> HTTPException:
+    snippet = resp.text[:200].strip()
+    if resp.status_code in (400, 404, 422):
+        # The request is otherwise trivial, so a client error here almost always means the model cannot take images
+        return HTTPException(
+            status_code=400,
+            detail=f"当前模型「{model_name}」不支持看图或名称有误。{_VISION_MODEL_HINT}（服务商返回 {resp.status_code}：{snippet}）",
+        )
+    return HTTPException(status_code=502, detail=f"视觉模型返回错误 ({resp.status_code})：{snippet}")
+
+
+@app.post("/api/llm/test")
+def api_llm_test(req: LlmTestReq) -> dict[str, Any]:
+    cfg = load_config()
+    base = (req.llm_api_base or cfg.get("llm_api_base") or "").strip()
+    key = (req.llm_api_key if req.llm_api_key != "" else (cfg.get("llm_api_key") or "")).strip()
+    model = (req.llm_model or cfg.get("llm_model") or "").strip()
+    if not base:
+        raise HTTPException(status_code=400, detail="请先填写接口地址（Base URL）")
+    if not key and not _llm_is_local(base):
+        raise HTTPException(status_code=400, detail="请填写 API Key（本地 Ollama / LM Studio 可留空）")
+    if not model:
+        raise HTTPException(status_code=400, detail="请先填写模型名称")
+
+    t0 = time.monotonic()
+    try:
+        resp = requests.post(
+            _llm_chat_url(base),
+            headers=_llm_headers(key),
+            json={"model": model, "messages": [{"role": "user", "content": "Reply with OK only."}], "max_tokens": 64, "temperature": 0},
+            timeout=30,
+        )
+    except requests.exceptions.Timeout as exc:
+        raise HTTPException(status_code=504, detail="连接超时（30秒），请检查网络、代理或接口地址。") from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"无法连接到接口：{exc}") from exc
+
+    latency_ms = int((time.monotonic() - t0) * 1000)
+    if resp.status_code == 401:
+        raise HTTPException(status_code=502, detail="鉴权失败 (401)：API Key 无效或已过期。")
+    if resp.status_code == 404:
+        raise HTTPException(status_code=502, detail="路径或模型不存在 (404)：请检查 Base URL（通常以 /v1 结尾）和模型名。")
+    if not resp.ok:
+        raise HTTPException(status_code=502, detail=f"接口返回错误 ({resp.status_code})：{resp.text[:200].strip()}")
+    try:
+        data = resp.json()
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail="接口返回的不是有效 JSON，请确认 Base URL 指向 OpenAI 兼容接口。") from exc
+    return {"ok": True, "model": data.get("model") or model, "reply": _extract_llm_content(data)[:60], "latency_ms": latency_ms}
+
+
+@app.post("/api/llm/models")
+def api_llm_models(req: LlmModelsReq) -> dict[str, Any]:
+    cfg = load_config()
+    base = (req.llm_api_base or cfg.get("llm_api_base") or "").strip()
+    key = (req.llm_api_key if req.llm_api_key != "" else (cfg.get("llm_api_key") or "")).strip()
+    if not base:
+        raise HTTPException(status_code=400, detail="请先填写接口地址（Base URL）")
+    if not key and not _llm_is_local(base):
+        raise HTTPException(status_code=400, detail="请先填写 API Key")
+    try:
+        resp = requests.get(_llm_models_url(base), headers=_llm_headers(key), timeout=15)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"拉取模型列表失败：{exc}") from exc
+    if not resp.ok:
+        raise HTTPException(status_code=502, detail=f"该服务商不支持拉取模型列表 ({resp.status_code})，请手动填写模型名称。")
+    try:
+        data = resp.json()
+        raw_items = data.get("data") if isinstance(data, dict) else (data if isinstance(data, list) else [])
+        ids = {str(m.get("id") or m.get("name") or "").strip() for m in raw_items if isinstance(m, dict)}
+        models = sorted(i for i in ids if i)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"解析模型列表失败：{exc}") from exc
+    return {"ok": True, "models": models[:300]}
+
+
+@app.post("/api/analyze-media")
+def api_analyze_media(req: AnalyzeMediaReq) -> dict[str, Any]:
+    """Looks at the uploaded role image and/or source video with the configured vision model and returns form fields."""
+    cfg = load_config()
+    if not _llm_configured(cfg):
+        raise HTTPException(status_code=400, detail="尚未配置大模型接口，请到右上角『⚙ 设置』填写支持看图的模型。")
+    model_name = (cfg.get("llm_model") or "").strip()
+    has_role = bool(req.role_image.strip())
+    has_video = bool(req.guide_video.strip())
+    if not model_name:
+        raise HTTPException(status_code=400, detail="请先在『⚙ 设置』填写模型名称。")
+    if not has_role and not has_video:
+        raise HTTPException(status_code=400, detail="请先上传角色参考图或原动作视频。")
+
+    strict = "Return STRICT JSON only — no markdown fences, no commentary. "
+    if has_role:
+        path = _ensure_upload_path(req.role_image)
+        image_uri = _image_to_data_uri(path)
+        sys_prompt = (
+            "You help fill in a character-swap form for a video generation model. The image is the reference of the NEW "
+            "character that will replace a person in a video. " + strict +
+            "Keys:\n"
+            '- "role_desc": concise English description (20-40 words) of the visible traits that distinguish this character: '
+            "gender and age impression, hair or headwear, every clothing layer with its color, notable accessories, body type. "
+            "For cartoons, mascots or anime also give proportions (e.g. oversized round head, short stubby limbs) and rendering style. "
+            "Only describe what is visible; do not describe the background; do not write tags like <Picture 1>.\n"
+            '- "char_type": "realistic", "cartoon_3d" or "anime".\n'
+            '- "is_turnaround": true only if the image is a multi-view character sheet showing the same character several times.\n'
+            '- "crop_warning": if the image looks like an uncropped phone screenshot (black bars, status or UI buttons, very large blank margins), '
+            "a short Chinese tip telling the user to crop it to the subject; otherwise \"\"."
+        )
+        user_content: Any = [
+            {"type": "text", "text": "Describe the character in this reference image."},
+            {"type": "image_url", "image_url": {"url": image_uri}},
+        ]
+    else:
+        path = _ensure_upload_path(req.guide_video)
+        image_uri = _video_frames_to_data_uri(path)
+        sys_prompt = (
+            "You help fill in a character-swap form. The image shows one frame, or several frames side by side (left to right), "
+            "taken from the SOURCE video that will be edited: ONE person in it will be replaced by a new character. Decide who. " + strict +
+            "Keys:\n"
+            '- "target_desc": an English phrase, without a leading article, that singles out the person to replace by what makes them '
+            "visually distinct from everyone else in the frames (clothing pieces and colors, position such as in the center, "
+            "gender or age when obvious). Example: young man in the white dress shirt and dark tie standing in the center. "
+            'If the frames show only one person, return "".\n'
+            '- "shot_note": one short Chinese sentence (40 chars max) naming who you picked, so the user can confirm or edit it, '
+            'e.g. "已选中画面中间穿白衬衫打领带的男生". If only one person: "单人镜头，第 1 项留空即可".\n'
+            "If the frames show different people, pick the one who appears in the most frames, or the most central one."
+        )
+        user_content = [
+            {"type": "text", "text": "Who in these source-video frames should be replaced?"},
+            {"type": "image_url", "image_url": {"url": image_uri}},
+        ]
+
+    try:
+        resp = requests.post(
+            _llm_chat_url(cfg["llm_api_base"]),
+            headers=_llm_headers(cfg.get("llm_api_key", "")),
+            json={
+                "model": model_name,
+                "messages": [
+                    {"role": "system", "content": sys_prompt},
+                    {"role": "user", "content": user_content},
+                ],
+                "temperature": 0.2,
+                "max_tokens": 1200,
+            },
+            timeout=60,
+        )
+    except requests.exceptions.Timeout as exc:
+        raise HTTPException(status_code=504, detail="看图识别超时（60秒），请重试或换一个更快的视觉模型。") from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"调用大模型接口失败：{exc}") from exc
+    if not resp.ok:
+        raise _vision_error(resp, model_name)
+
+    raw_text = _extract_llm_content(resp.json())
+    try:
+        parsed = _parse_llm_json(raw_text)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"模型返回的内容不是有效 JSON，请重试或更换视觉模型。") from exc
+
+    if has_role:
+        char_type = str(parsed.get("char_type") or "").strip().lower()
+        return {
+            "ok": True,
+            "model": model_name,
+            "role_desc": str(parsed.get("role_desc") or "").strip(),
+            "char_type": char_type if char_type in ("realistic", "cartoon_3d", "anime") else "realistic",
+            "is_turnaround": str(parsed.get("is_turnaround")).strip().lower() in ("true", "1", "yes"),
+            "crop_warning": str(parsed.get("crop_warning") or "").strip(),
+        }
+    target_desc = str(parsed.get("target_desc") or "").strip()
+    return {
+        "ok": True,
+        "model": model_name,
+        "target_desc": re.sub(r"^(the|a|an)\s+", "", target_desc, flags=re.I) if target_desc else "",
+        "shot_note": str(parsed.get("shot_note") or "").strip(),
+    }
+
+
 @app.post("/api/polish-prompt")
 def api_polish_prompt(req: PolishPromptReq) -> dict[str, str]:
     cfg = load_config()
     text = req.raw_text.strip()
     if not text:
         raise HTTPException(status_code=400, detail="请先输入简要画面或角色要点，再调用 AI 扩写")
-    if not (cfg.get("llm_api_base", "").strip() and cfg.get("llm_api_key", "").strip()):
-        raise HTTPException(status_code=400, detail="尚未在右上角『⚙ 设置』配置大模型 API Key；无 AI 接口时可直接使用面板中实时生成的提示词，或点『📋 套用模板』按钮。")
+    if not _llm_configured(cfg):
+        raise HTTPException(status_code=400, detail="尚未在右上角『⚙ 设置』配置大模型接口；无 AI 接口时可直接使用面板中自动生成的提示词，或点『📋 套用模板』按钮。")
 
-    base_url = cfg["llm_api_base"].strip().rstrip("/")
-    if not base_url.endswith("/chat/completions"):
-        base_url = base_url + "/chat/completions"
+    base_url = _llm_chat_url(cfg["llm_api_base"])
 
     if req.mode == "swap":
         target_raw = req.target_desc.strip()
@@ -1926,10 +2267,7 @@ def api_polish_prompt(req: PolishPromptReq) -> dict[str, str]:
             "Output ONLY the 3-section prompt."
         )
 
-    headers = {
-        "Content-Type": "application/json",
-        "Authorization": f"Bearer {cfg['llm_api_key'].strip()}",
-    }
+    headers = _llm_headers(cfg.get("llm_api_key", ""))
     try:
         resp = requests.post(
             base_url,
@@ -1946,7 +2284,7 @@ def api_polish_prompt(req: PolishPromptReq) -> dict[str, str]:
         )
         if not resp.ok:
             raise HTTPException(status_code=502, detail=f"大模型接口返回错误 ({resp.status_code}): {resp.text[:160]}")
-        out = resp.json()["choices"][0]["message"]["content"].strip()
+        out = _extract_llm_content(resp.json())
         return {"prompt": out, "engine": "llm"}
     except HTTPException:
         raise

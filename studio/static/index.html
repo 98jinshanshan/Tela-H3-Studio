@@ -494,59 +494,65 @@
 
         <div class="step-block">
           <div class="step-title">
-            <span><span class="step-num">2</span>描述新角色 &amp; 实时提示词</span>
+            <span><span class="step-num">2</span>告诉 AI 怎么换</span>
             <button class="btn btn-sm" onclick="switchView('guide')" style="font-size:11.5px;">📖 查看写法</button>
           </div>
-          <div class="tip-inline">
-            💡 <b>写法诀窍：</b>写新角色的<b>外貌、体型比例或材质特征</b>（参考图已提供外观，这里补充图中看不出的信息即可）；<b>多人 / 人群场景务必在下方写清被换掉的是谁</b>。下方会<b>实时同步</b>真正发给 Tela 的完整指令。
-          </div>
-          <input type="text" id="swap-role-desc" oninput="syncSwapPromptPreview()" placeholder="例如：圆滚滚黄色3D卡通奶龙，大圆头短手短脚；或古风白衣仙侠女主" value="古风白衣仙侠女主，黑色长发挽白玉发簪，五官清冷精致，飘逸丝绸汉服长裙" />
-          <div class="chips">
-            <span class="chip" onclick="applySwapPreset('cartoon_3d', 'h3_6section', true, 'cute chubby 3D cartoon yellow dinosaur mascot, oversized round head, large glossy black eyes, cheerful open smile, plump light-yellow belly, very short stubby arms, short thick legs, bare round feet, thick curved tail')">🦖 3D卡通吉祥物(奶龙)</span>
-            <span class="chip" onclick="applySwapPreset('realistic', 'concise', false, '古风白衣仙侠女主，黑色长发挽白玉发簪，五官清冷精致，飘逸丝绸汉服长裙')">白衣仙侠女主</span>
-            <span class="chip" onclick="applySwapPreset('realistic', 'concise', false, '银色短发潮酷少女，身穿红色机能街头夹克，精致淡妆')">银发红衣少女</span>
-            <span class="chip" onclick="applySwapPreset('anime', 'h3_6section', false, 'stylized anime character matching <Picture 1>, crisp anime eyes, signature hairstyle and outfit')">二次元动漫角色</span>
-          </div>
 
-          <div class="row-2 field-sm" style="margin-top:10px;">
-            <div>
-              <span class="label-sm">角色类型（防强行拉成真人比例）</span>
-              <select id="swap-char-type" onchange="syncSwapPromptPreview()">
-                <option value="realistic">真人 / 写实角色</option>
-                <option value="cartoon_3d">3D卡通 / Q版 / 吉祥物</option>
-                <option value="anime">二次元 / 动漫角色</option>
-              </select>
-            </div>
-            <div>
-              <span class="label-sm">提示词模板结构</span>
-              <select id="swap-prompt-style" onchange="syncSwapPromptPreview()">
-                <option value="concise">Tela 简洁指令 (官方示例写法，短且易改)</option>
-                <option value="h3_6section">H3 六段式结构 (MiniMax 官方格式，锁定更细)</option>
-              </select>
+          <div class="field-sm" style="margin-top:2px;">
+            <span class="label-sm">1️⃣ 原视频里要换掉谁？<span style="font-weight:500;color:var(--muted);">（单人视频可不填；多人 / 人群必填）</span></span>
+            <div style="display:flex;gap:6px;">
+              <input type="text" id="swap-target-desc" oninput="syncSwapPromptPreview()" placeholder="用显眼特征写，如：人群里唯一穿白衬衫打领带、没穿黑西装的男生" />
+              <button type="button" class="btn btn-sm btn-soft hidden" id="swap-target-ai-btn" onclick="autoFillTarget()" title="用 AI 看原视频画面，自动识别该换掉谁" style="flex-shrink:0;white-space:nowrap;">🤖 AI识别</button>
             </div>
           </div>
-          <div class="field-sm" style="margin-top:8px;">
-            <span class="label-sm">原视频里要被换掉的是谁（多人 / 人群场景必填）</span>
-            <input type="text" id="swap-target-desc" oninput="syncSwapPromptPreview()" placeholder="用显眼特征写，如：人群里唯一穿白衬衫打领带、没穿黑西装的男生。留空 = 替换画面主角" />
-          </div>
-          <div style="margin-bottom:8px;font-size:12px;color:var(--muted);">
-            <label style="cursor:pointer;"><input type="checkbox" id="swap-turnaround" onchange="syncSwapPromptPreview()" /> 参考图是三视图 / 多角度设定图（声明只渲染 1 个角色）</label>
+
+          <div class="field-sm" style="margin-top:10px;">
+            <span class="label-sm">2️⃣ 换成什么样的角色？<span style="font-weight:500;color:var(--muted);">（写图里看不出的特征即可）</span></span>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <input type="text" id="swap-role-desc" oninput="syncSwapPromptPreview()" placeholder="例如：圆滚滚黄色3D卡通奶龙，大圆头短手短脚；或古风白衣仙侠女主" />
+              <button type="button" class="btn btn-sm btn-soft hidden" id="swap-role-ai-btn" onclick="autoFillRole()" title="用 AI 看角色参考图，自动描述外观与穿搭" style="flex-shrink:0;white-space:nowrap;">🤖 AI识别</button>
+            </div>
           </div>
 
-          <div style="border:1px solid var(--line);border-radius:10px;padding:9px 10px;background:#fafbff;">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;flex-wrap:wrap;gap:6px;">
-              <span style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;">
-                <span>实际发送给 Tela 的提示词</span>
-                <span id="swap-prompt-badge" style="font-size:11px;font-weight:600;padding:1px 7px;border-radius:999px;background:var(--primary-soft);color:var(--primary);">🔄 自动同步中</span>
-              </span>
-              <div style="display:flex;gap:5px;">
-                <button type="button" class="btn btn-sm" id="swap-edit-toggle-btn" onclick="toggleSwapPromptManual()">✏️ 手动编辑</button>
-                <button type="button" class="btn btn-sm btn-soft hidden" id="aiBtn-swap" onclick="polishPrompt('swap')">✨ AI 扩写</button>
+          <div id="swap-ai-note" class="tip-inline hidden" style="margin-top:8px;padding:6px 10px;font-size:12px;"></div>
+
+          <div class="field-sm" style="margin-top:10px;">
+            <span class="label-sm">3️⃣ 角色类型</span>
+            <div class="seg-row" style="margin-top:2px;">
+              <button type="button" class="seg-item active" id="swapChar-realistic" onclick="setSwapCharType('realistic')">🧑 真人写实</button>
+              <button type="button" class="seg-item" id="swapChar-cartoon_3d" onclick="setSwapCharType('cartoon_3d')">🦖 3D卡通/Q版</button>
+              <button type="button" class="seg-item" id="swapChar-anime" onclick="setSwapCharType('anime')">🎨 二次元动漫</button>
+            </div>
+            <label style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12px;color:var(--muted);cursor:pointer;">
+              <input type="checkbox" id="swap-turnaround" onchange="syncSwapPromptPreview()" /> 参考图是多视角三视图 / 设定图（只渲染 1 个角色）
+            </label>
+            <select id="swap-char-type" class="hidden"><option value="realistic" selected>真人写实</option><option value="cartoon_3d">3D卡通 / Q版</option><option value="anime">二次元 / 动漫</option></select>
+          </div>
+
+          <details class="adv-box" id="swap-prompt-adv">
+            <summary>✍️ 高级：查看 / 手动修改完整提示词</summary>
+            <div class="adv-body">
+              <div class="field-sm">
+                <span class="label-sm">提示词模板结构</span>
+                <select id="swap-prompt-style" onchange="syncSwapPromptPreview()">
+                  <option value="concise">Tela 简洁指令 (官方示例写法，短且易改)</option>
+                  <option value="h3_6section">H3 六段式结构 (MiniMax 官方格式，锁定更细)</option>
+                </select>
               </div>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;flex-wrap:wrap;gap:6px;">
+                <span style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;">
+                  <span>实际发送给 Tela 的提示词</span>
+                  <span id="swap-prompt-badge" style="font-size:11px;font-weight:600;padding:1px 7px;border-radius:999px;background:var(--primary-soft);color:var(--primary);">🔄 自动同步中</span>
+                </span>
+                <div style="display:flex;gap:5px;">
+                  <button type="button" class="btn btn-sm" id="swap-edit-toggle-btn" onclick="toggleSwapPromptManual()">✏️ 手动编辑</button>
+                  <button type="button" class="btn btn-sm btn-soft hidden" id="aiBtn-swap" onclick="polishPrompt('swap')">✨ AI 扩写</button>
+                </div>
+              </div>
+              <textarea id="swap-final-prompt" rows="4" readonly ondblclick="if(!STATE.swapManualPrompt) setSwapPromptManual(true)" style="font-family:var(--mono);font-size:11.5px;line-height:1.45;background:#f3f5fa;color:#334155;" placeholder="上方输入描述后将自动生成最终提示词..."></textarea>
+              <div id="swap-prompt-tip" style="font-size:11px;color:var(--muted);margin-top:4px;">默认跟随上方两句话自动生成；点「✏️ 手动编辑」后可自由改写（改乱了点「🔄 恢复自动同步」即可）。</div>
             </div>
-            <textarea id="swap-final-prompt" rows="4" readonly ondblclick="if(!STATE.swapManualPrompt) setSwapPromptManual(true)" style="font-family:var(--mono);font-size:11.5px;line-height:1.45;background:#f3f5fa;color:#334155;" placeholder="上方输入描述后将自动生成最终提示词..."></textarea>
-            <div id="swap-prompt-tip" style="font-size:11px;color:var(--muted);margin-top:4px;">当前跟随上方描述与开关实时更新（双击文本框或点「✏️ 手动编辑」可自由改写）。</div>
-          </div>
+          </details>
         </div>
 
         <div class="step-block">
@@ -963,8 +969,9 @@
       <div class="guide-card">
         <div style="font-size:15.5px;font-weight:800;">🎭 视频换人提示词怎么写？</div>
         <div style="font-size:12.5px;color:var(--muted);">
-          <b>新角色一栏：只写「新角色长啥样」</b>（发型 + 体型比例 + 服装材质），不要在这里描写原视频旧人物的五官，以免把旧特征招回来。<br>
-          <b>多人 / 人群画面：</b>务必填写「原视频里要被换掉的是谁」，用 <b>位置 + 一个显眼特征</b> 指定（如“人群中间唯一没穿黑西装、穿白衬衫的男生”）。实测人群场景不指明对象时，模型只会原样复刻原片。
+          <b>第 2 栏「换成什么样的角色」：只写新角色长啥样</b>（发型 + 体型比例 + 服装材质），不要在这里描写原视频旧人物的五官，以免把旧特征招回来。<br>
+          <b>多人 / 人群画面：务必填写第 1 栏「原视频里要换掉谁」</b>，用 <b>位置 + 一个显眼特征</b> 指定（如“人群中间唯一没穿黑西装、穿白衬衫的男生”）。实测人群场景不指明对象时，模型只会原样复刻原片。<br>
+          <b>不想手写？</b>在「⚙ 设置」里配好支持看图的大模型（如 qwen-vl-max、glm-4.5v、gpt-4o-mini）后，上传角色图和原视频会自动识别并填好这两栏，也可点输入框右侧的 <b>「🤖 AI识别」</b>。识别结果只是起点，生成前核对一眼。
         </div>
         <div class="tpl-box">
           <b>古风换人范例：</b><br>
@@ -1066,8 +1073,9 @@
           </div>
           <div class="tpl-box" style="background:#fff;">
             <b>2. 官方标准结构模板 vs 真实 AI 扩写说明</b><br>
-            • <b>未填 API Key 时（默认离线）：</b>绝不搞假润色！视频基础/首尾帧面板的 <b>「📋 套用 H3 结构模板」</b> 会把你已写的描述无损包进 H3 标准 <b>3 段式</b>，多参 Ref2VA 为自动带入参考编号的 <b>6 段式</b>，生图的 <b>「📋 套用生图模板」</b> 按参考图数量套用 Tela 35mm 摄影写法；<b>换人面板无需点按钮</b>——下方「实际发送给 Tela 的提示词」会随角色描述、被替换对象与各开关实时生成（Tela 简洁指令或 H3 六段式），可随时手动改写。<br>
-            • <b>开启真实 AI 扩写（可选）：</b>点击顶部右上角 <b>「⚙」</b> 填入 DeepSeek / 硅基流动 / OpenAI 兼容接口地址与 API Key 保存后，界面会自动亮起 <b>「✨ AI 扩写」</b> 按钮，把一句话中文构思真正改写为完整官方结构提示词。
+            • <b>未填 API Key 时（默认离线）：</b>绝不搞假润色！视频基础/首尾帧面板的 <b>「📋 套用 H3 结构模板」</b> 会把你已写的描述无损包进 H3 标准 <b>3 段式</b>，多参 Ref2VA 为自动带入参考编号的 <b>6 段式</b>，生图的 <b>「📋 套用生图模板」</b> 按参考图数量套用 Tela 35mm 摄影写法；<b>换人面板无需点按钮</b>——完整指令会随「换掉谁」「换成谁」、角色类型与各开关实时生成（Tela 简洁指令或 H3 六段式），展开 <b>「✍️ 高级：查看 / 手动修改完整提示词」</b> 可查看和改写。<br>
+            • <b>开启真实 AI 扩写（可选）：</b>点击顶部右上角 <b>「⚙」</b>，选择服务商会自动填好接口地址，可 <b>「拉取模型」</b>、<b>「测试连接」</b>，保存后界面会自动亮起 <b>「✨ AI 扩写」</b> 按钮，把一句话中文构思真正改写为完整官方结构提示词。<br>
+            • <b>看图自动填表（可选）：</b>模型支持看图时（如 qwen-vl-max、glm-4.5v、gpt-4o-mini），换人面板上传素材后会自动识别角色外观与被替换对象并填入两栏；纯文本模型（如 deepseek-chat）只能用于 AI 扩写。该开关在设置里，随时可关。
           </div>
         </div>
       </div>
@@ -1194,7 +1202,7 @@
       <span class="label-sm">模型库目录 (TELA_MODELS)</span>
       <div style="display:flex;gap:8px;">
         <input type="text" id="set-models-dir" />
-        <button class="btn" onclick="pickFolderInto('set-models-dir')">浏览</button>
+        <button class="btn" onclick="pickFolderInto('set-models-dir')" style="white-space:nowrap;flex-shrink:0;">浏览</button>
       </div>
     </div>
 
@@ -1209,12 +1217,34 @@
     </div>
 
     <div class="field-sm">
-      <span class="label-sm">可选：大模型提示词扩写接口（如 https://api.deepseek.com/v1，留空使用内置离线润色）</span>
-      <input type="text" id="set-llm-base" placeholder="留空即可使用内置离线模板" style="margin-bottom:8px;" />
-      <div class="row-2">
-        <input type="password" id="set-llm-key" placeholder="API Key (可选)" />
-        <input type="text" id="set-llm-model" placeholder="deepseek-chat" />
+      <span class="label-sm">AI 大模型接口（OpenAI 兼容格式；用于 AI 扩写提示词 & 看图自动填表；留空则只用内置离线模板）</span>
+      <div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+        <select id="set-llm-provider" onchange="applyLlmProviderPreset()" style="flex:1;min-width:180px;">
+          <option value="">— 选服务商自动填地址（也可自定义）—</option>
+          <option value="dashscope">阿里云百炼 / 通义千问（含视觉 qwen-vl）</option>
+          <option value="deepseek">DeepSeek</option>
+          <option value="zhipu">智谱 GLM</option>
+          <option value="moonshot">Moonshot Kimi</option>
+          <option value="openai">OpenAI（需海外网络）</option>
+          <option value="gemini">Google Gemini（OpenAI 兼容地址）</option>
+          <option value="ollama">本地 Ollama（无需 Key）</option>
+          <option value="lmstudio">本地 LM Studio（无需 Key）</option>
+          <option value="custom">自定义 / 中转站</option>
+        </select>
+        <button type="button" class="btn" id="set-llm-fetch-btn" onclick="fetchLlmModels()" style="white-space:nowrap;">↻ 拉取模型</button>
+        <button type="button" class="btn" id="set-llm-test-btn" onclick="testLlmConnection()" style="white-space:nowrap;">🔌 测试连接</button>
       </div>
+      <input type="text" id="set-llm-base" placeholder="接口地址 Base URL，如 https://dashscope.aliyuncs.com/compatible-mode/v1" style="margin-bottom:8px;" />
+      <input type="password" id="set-llm-key" placeholder="API Key（本地 Ollama / LM Studio 可留空）" style="margin-bottom:8px;" />
+      <div style="display:flex;gap:8px;align-items:center;">
+        <input type="text" id="set-llm-model" list="set-llm-model-list" placeholder="模型名称，如 qwen-vl-max（支持看图）" style="flex:1;" />
+        <span id="set-llm-status" style="font-size:12px;color:var(--muted);white-space:nowrap;"></span>
+      </div>
+      <datalist id="set-llm-model-list"></datalist>
+      <label style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:12px;color:var(--muted);cursor:pointer;">
+        <input type="checkbox" id="set-llm-auto-analyze" /> 上传图片 / 视频后自动调用 AI 识别并填写「换掉谁」「换成谁」（会把参考图和视频截图发送给你上面配置的大模型服务商）
+      </label>
+      <div id="set-llm-hint" style="font-size:11.5px;color:var(--muted);margin-top:6px;line-height:1.5;"></div>
     </div>
 
     <button class="btn btn-primary btn-cta" onclick="saveSettings()">保存设置</button>
@@ -1227,6 +1257,10 @@ const STATE = {
   view: 'swap',
   swapDuration: 'preview_5s',
   swapManualPrompt: false,
+  swapCharType: 'realistic',
+  swapAiBusy: false,
+  swapAiRoleDone: false,
+  swapAiTargetDone: false,
   imgAspect: '9:16',
   videoSubmode: 'standard',
   uploads: { 'swap-role': '', 'swap-video': '', 'vid-ref': '', 'vid-first': '', 'vid-last': '', 'vid-audio-file': '' },
@@ -1240,6 +1274,19 @@ const STATE = {
   currentStageUrl: '',
   logDismissedByUser: false,
   lastTaskSignature: ''
+};
+
+// Provider presets for the OpenAI-compatible LLM interface (vision-capable defaults marked with ★)
+const LLM_PRESETS = {
+  dashscope: { base: 'https://dashscope.aliyuncs.com/compatible-mode/v1', model: 'qwen-vl-max', hint: '阿里云百炼：qwen-vl-max / qwen-vl-plus 支持看图；qwen-plus / qwen-max 仅文本。' },
+  deepseek: { base: 'https://api.deepseek.com/v1', model: 'deepseek-chat', hint: 'DeepSeek 仅支持文本（AI 扩写可用，看图识别不可用）。' },
+  zhipu: { base: 'https://open.bigmodel.cn/api/paas/v4', model: 'glm-4.5v', hint: '智谱：glm-4.5v / glm-4v-plus 支持看图；glm-4.6 / glm-4-flash 仅文本。' },
+  moonshot: { base: 'https://api.moonshot.cn/v1', model: 'moonshot-v1-8k-vision-preview', hint: 'Kimi：带 vision 的模型支持看图。' },
+  openai: { base: 'https://api.openai.com/v1', model: 'gpt-4o-mini', hint: 'OpenAI 需海外网络；gpt-4o-mini / gpt-4o 支持看图。' },
+  gemini: { base: 'https://generativelanguage.googleapis.com/v1beta/openai/', model: 'gemini-2.5-flash', hint: 'Google Gemini OpenAI 兼容地址，gemini-2.5-flash 支持看图。' },
+  ollama: { base: 'http://localhost:11434/v1', model: 'qwen2.5vl:7b', hint: '本地 Ollama：无需 Key。先 ollama pull qwen2.5vl:7b 拉取视觉模型。' },
+  lmstudio: { base: 'http://localhost:1234/v1', model: '', hint: '本地 LM Studio：无需 Key，在 LM Studio 里开启本地服务并加载视觉模型。' },
+  custom: { base: '', model: '', hint: '自定义：填中转站或其它 OpenAI 兼容服务的 Base URL 与模型名。' }
 };
 
 function esc(s) {
@@ -1278,8 +1325,7 @@ function applyGuideTemplate(targetTab, text) {
     setVal('swap-role-desc', text);
     setSwapPromptManual(false);
     syncSwapPromptPreview();
-  }
-  else if (targetTab === 'image') setVal('img-prompt', text);
+  }  else if (targetTab === 'image') setVal('img-prompt', text);
   else if (targetTab === 'video') { setVideoSubmode('standard'); setVal('vid-prompt', text); }
 }
 
@@ -1369,6 +1415,7 @@ async function refreshAll(firstLoad = false) {
       const b = document.getElementById(`aiBtn-${k}`);
       if (b) b.classList.toggle('hidden', !data.llm_enabled);
     });
+    updateSwapAiButtons();
     populateSettings(data.config);
     renderDrives(data.env.drives || []);
     updateTaskBanner(data.task);
@@ -1405,8 +1452,8 @@ function buildSwapPrompt() {
   }
   const desc = rawDesc || 'the character';
   const targetRaw = (document.getElementById('swap-target-desc')?.value || '').trim();
-  const charType = document.getElementById('swap-char-type')?.value || 'realistic';
-  const style = document.getElementById('swap-prompt-style')?.value || 'h3_6section';
+  const charType = STATE.swapCharType || document.getElementById('swap-char-type')?.value || 'realistic';
+  const style = document.getElementById('swap-prompt-style')?.value || 'concise';
   const isTurnaround = Boolean(document.getElementById('swap-turnaround')?.checked);
   const blur = document.getElementById('swap-blur')?.value || 'none';
   const keepBg = document.getElementById('swap-keep-bg')?.checked ?? true;
@@ -1525,14 +1572,120 @@ function toggleSwapPromptManual() {
   setSwapPromptManual(!STATE.swapManualPrompt);
 }
 
-function applySwapPreset(charType, promptStyle, isTurnaround, desc) {
-  setVal('swap-char-type', charType);
-  setVal('swap-prompt-style', promptStyle);
-  const chk = document.getElementById('swap-turnaround');
-  if (chk) chk.checked = Boolean(isTurnaround);
-  setVal('swap-role-desc', desc);
-  setSwapPromptManual(false);
-  syncSwapPromptPreview();
+function setSwapCharType(charType, opts = {}) {
+  STATE.swapCharType = charType;
+  const sel = document.getElementById('swap-char-type');
+  if (sel) sel.value = charType;
+  ['realistic', 'cartoon_3d', 'anime'].forEach(k => {
+    const b = document.getElementById(`swapChar-${k}`);
+    if (b) b.classList.toggle('active', k === charType);
+  });
+  if (!opts.silent) syncSwapPromptPreview();
+}
+
+// ==================== AI auto-fill: describe the role image / spot who to replace ====================
+function setSwapAiNote(html, kind = 'ok') {
+  const note = document.getElementById('swap-ai-note');
+  if (!note) return;
+  if (!html) {
+    note.classList.add('hidden');
+    note.innerHTML = '';
+    return;
+  }
+  note.classList.remove('hidden');
+  note.innerHTML = html;
+  note.style.background = kind === 'error' ? '#fef2f2' : (kind === 'warn' ? 'var(--amber-soft)' : '');
+  note.style.borderColor = kind === 'error' ? '#fecaca' : '';
+}
+
+function updateSwapAiButtons() {
+  const on = Boolean(STATE.status && STATE.status.llm_enabled);
+  ['swap-role-ai-btn', 'swap-target-ai-btn'].forEach(id => {
+    const b = document.getElementById(id);
+    if (b) b.classList.toggle('hidden', !on);
+  });
+}
+
+function swapAutoAnalyzeEnabled() {
+  if (!STATE.status || !STATE.status.llm_enabled) return false;
+  const chk = document.getElementById('set-llm-auto-analyze');
+  return Boolean(chk && chk.checked);
+}
+
+function setAiBtnBusy(btn, busy) {
+  if (!btn) return;
+  if (busy) {
+    btn.dataset.label = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '⏳ 识别中...';
+  } else {
+    btn.disabled = false;
+    btn.textContent = btn.dataset.label || '🤖 AI识别';
+  }
+}
+
+async function autoFillRole() {
+  if (STATE.swapAiBusy) return;
+  if (!STATE.uploads['swap-role']) { alert('请先上传角色参考图'); return; }
+  const btn = document.getElementById('swap-role-ai-btn');
+  STATE.swapAiBusy = true;
+  setAiBtnBusy(btn, true);
+  try {
+    const res = await api('/api/analyze-media', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ role_image: STATE.uploads['swap-role'] })
+    });
+    if (res.role_desc) setVal('swap-role-desc', res.role_desc);
+    if (res.char_type) setSwapCharType(res.char_type, { silent: true });
+    const chk = document.getElementById('swap-turnaround');
+    if (chk && res.is_turnaround) chk.checked = true;
+    setSwapPromptManual(false);
+    STATE.swapAiRoleDone = true;
+    const lines = ['✓ 已按参考图自动填写「换成谁」（英文描述更稳定，可改成中文）'];
+    if (res.crop_warning) lines.push(`⚠️ ${esc(res.crop_warning)}`);
+    setSwapAiNote(lines.join('<br>'), res.crop_warning ? 'warn' : 'ok');
+  } catch (e) {
+    setSwapAiNote(`✗ AI 识别角色图失败：${esc(e.message)}`, 'error');
+  } finally {
+    STATE.swapAiBusy = false;
+    setAiBtnBusy(btn, false);
+  }
+}
+
+async function autoFillTarget() {
+  if (STATE.swapAiBusy) return;
+  if (!STATE.uploads['swap-video']) { alert('请先上传原动作视频'); return; }
+  const btn = document.getElementById('swap-target-ai-btn');
+  STATE.swapAiBusy = true;
+  setAiBtnBusy(btn, true);
+  try {
+    const res = await api('/api/analyze-media', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ guide_video: STATE.uploads['swap-video'] })
+    });
+    setVal('swap-target-desc', res.target_desc || '');
+    setSwapPromptManual(false);
+    STATE.swapAiTargetDone = true;
+    if (res.target_desc) {
+      setSwapAiNote(`✓ 已自动选中「${esc(res.shot_note || res.target_desc)}」，请核对是不是你想换的人，不对就手动改`);
+    } else {
+      setSwapAiNote('✓ 检测到单人镜头，第 1 项留空即可');
+    }
+  } catch (e) {
+    setSwapAiNote(`✗ AI 识别原视频失败：${esc(e.message)}`, 'error');
+  } finally {
+    STATE.swapAiBusy = false;
+    setAiBtnBusy(btn, false);
+  }
+}
+
+// Runs after an upload finishes: analyzes whatever has been uploaded but not analyzed yet (role first, then video)
+async function maybeAutoAnalyzeSwap() {
+  if (!swapAutoAnalyzeEnabled()) return;
+  for (let i = 0; i < 60 && STATE.swapAiBusy; i++) await new Promise(r => setTimeout(r, 500));
+  if (STATE.swapAiBusy) return;
+  if (STATE.uploads['swap-role'] && !STATE.swapAiRoleDone) await autoFillRole();
+  if (STATE.uploads['swap-video'] && !STATE.swapAiTargetDone) await autoFillTarget();
 }
 
 function populateSelects(models) {
@@ -1672,6 +1825,9 @@ function populateSettings(cfg) {
   setVal('set-llm-base', cfg.llm_api_base || '');
   setVal('set-llm-key', cfg.llm_api_key || '');
   setVal('set-llm-model', cfg.llm_model || 'deepseek-chat');
+  const autoChk = document.getElementById('set-llm-auto-analyze');
+  if (autoChk) autoChk.checked = cfg.llm_auto_analyze !== false;
+  detectLlmProvider();
   if (cfg.models_dir && !document.getElementById('wiz-comfy-path').value) {
     setVal('wiz-comfy-path', cfg.models_dir);
   }
@@ -1774,12 +1930,102 @@ async function saveSettings() {
         vram_policy: document.getElementById('set-vram-policy').value,
         llm_api_base: document.getElementById('set-llm-base').value,
         llm_api_key: document.getElementById('set-llm-key').value,
-        llm_model: document.getElementById('set-llm-model').value
+        llm_model: document.getElementById('set-llm-model').value,
+        llm_auto_analyze: document.getElementById('set-llm-auto-analyze').checked
       })
     });
     await refreshAll();
     closeModal('settingsModal');
   } catch (e) { alert(e.message); }
+}
+
+// ==================== LLM Provider Presets / Connection Test / Model List ====================
+function setLlmStatus(text, ok) {
+  const el = document.getElementById('set-llm-status');
+  if (!el) return;
+  el.textContent = text || '';
+  el.style.color = ok === true ? 'var(--green)' : (ok === false ? 'var(--red)' : 'var(--muted)');
+}
+
+function applyLlmProviderPreset() {
+  const key = document.getElementById('set-llm-provider').value;
+  const pre = LLM_PRESETS[key];
+  if (!pre) return;
+  setVal('set-llm-base', pre.base);
+  if (pre.model) setVal('set-llm-model', pre.model);
+  const hint = document.getElementById('set-llm-hint');
+  if (hint) hint.textContent = pre.hint || '';
+  setLlmStatus('', null);
+}
+
+function detectLlmProvider() {
+  const sel = document.getElementById('set-llm-provider');
+  if (!sel) return;
+  const base = (document.getElementById('set-llm-base').value || '').trim().toLowerCase();
+  let hit = '';
+  if (base) {
+    hit = Object.keys(LLM_PRESETS).find(k => LLM_PRESETS[k].base && base.startsWith(LLM_PRESETS[k].base.toLowerCase()));
+    if (!hit) hit = 'custom';
+  }
+  sel.value = hit;
+  const hint = document.getElementById('set-llm-hint');
+  if (hint) hint.textContent = (hit && LLM_PRESETS[hit].hint) || '';
+}
+
+function llmFormPayload() {
+  return {
+    llm_api_base: document.getElementById('set-llm-base').value,
+    llm_api_key: document.getElementById('set-llm-key').value,
+    llm_model: document.getElementById('set-llm-model').value
+  };
+}
+
+async function testLlmConnection() {
+  const btn = document.getElementById('set-llm-test-btn');
+  const old = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '⏳ 测试中...';
+  setLlmStatus('正在连接...', null);
+  try {
+    const res = await api('/api/llm/test', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(llmFormPayload())
+    });
+    setLlmStatus(`✓ 连接成功 · ${res.model || ''} · ${res.latency_ms}ms`, true);
+  } catch (e) {
+    setLlmStatus(`✗ ${e.message}`, false);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = old;
+  }
+}
+
+async function fetchLlmModels() {
+  const btn = document.getElementById('set-llm-fetch-btn');
+  const old = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '⏳ 拉取中...';
+  setLlmStatus('正在拉取模型列表...', null);
+  try {
+    const res = await api('/api/llm/models', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(llmFormPayload())
+    });
+    const list = res.models || [];
+    const dl = document.getElementById('set-llm-model-list');
+    dl.innerHTML = list.map(m => `<option value="${esc(m)}"></option>`).join('');
+    const cur = document.getElementById('set-llm-model').value.trim();
+    if (!cur && list.length) {
+      const prefer = list.find(m => /vl|vision|4o|gemini|4\.5v/i.test(m)) || list[0];
+      setVal('set-llm-model', prefer);
+    }
+    setLlmStatus(`✓ 共 ${list.length} 个模型，点击模型名输入框可选择`, true);
+  } catch (e) {
+    setLlmStatus(`✗ ${e.message}`, false);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = old;
+  }
 }
 
 async function fixCublas() {
@@ -1851,6 +2097,8 @@ function clearUpload(ev, slot) {
   const m = document.getElementById(`dz-${slot}-meta`);
   if (m) m.classList.add('hidden');
   if (slot === 'vid-ref') updateVideoAutoModelAndHint();
+  if (slot === 'swap-role') { STATE.swapAiRoleDone = false; setSwapAiNote(''); }
+  if (slot === 'swap-video') STATE.swapAiTargetDone = false;
 }
 
 async function handleFilePicked(ev, slot) {
@@ -1874,6 +2122,14 @@ async function uploadFile(file, slot) {
       const m = document.getElementById('dz-swap-video-meta');
       m.textContent = `${res.meta.width}×${res.meta.height} · ${res.meta.duration}s`;
       m.classList.remove('hidden');
+    }
+    if (slot === 'swap-role') {
+      STATE.swapAiRoleDone = false;
+      setSwapAiNote('');
+      maybeAutoAnalyzeSwap();
+    } else if (slot === 'swap-video') {
+      STATE.swapAiTargetDone = false;
+      maybeAutoAnalyzeSwap();
     }
   } catch (e) { alert(`上传失败: ${e.message}`); }
 }
