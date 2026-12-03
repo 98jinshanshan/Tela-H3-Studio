@@ -522,9 +522,10 @@
               <div>
                 <span class="label-sm">音频保留方式</span>
                 <select id="swap-audio">
-                  <option value="auto">保留原声 (无声自动配音)</option>
-                  <option value="generate">让 AI 重新配音</option>
-                  <option value="none">静音</option>
+                  <option value="auto">智能保留原声 (无声转AI配音)</option>
+                  <option value="forced">强制锁定原视频音轨</option>
+                  <option value="generate">让 AI 重新生成立体声</option>
+                  <option value="none">静音输出</option>
                 </select>
               </div>
             </div>
@@ -538,20 +539,35 @@
                 <select id="swap-lora"></select>
               </div>
             </div>
+            <div class="row-3 field-sm">
+              <div>
+                <span class="label-sm">采样步数 (0=自动)</span>
+                <input type="number" id="swap-steps" value="0" min="0" max="50" />
+              </div>
+              <div>
+                <span class="label-sm">随机种子 (-1随机)</span>
+                <input type="number" id="swap-seed" value="1489" />
+              </div>
+              <div>
+                <span class="label-sm">附加CLI参数 (可选)</span>
+                <input type="text" id="swap-extra-args" placeholder="如 --shift 6/3" />
+              </div>
+            </div>
             <div class="field-sm">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-                <span class="label-sm" style="margin:0;">完整控制提示词（留空则自动按 Tela 标准组装）</span>
-                <div style="display:flex;gap:6px;">
-                  <button type="button" class="btn btn-sm" onclick="insertStandardTemplate('swap')">📋 填入 Tela 换人模板</button>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;flex-wrap:wrap;gap:4px;">
+                <span class="label-sm" style="margin:0;">自定义完整提示词（留空则自动跟随上方角色描述与换背景开关）</span>
+                <div style="display:flex;gap:5px;">
+                  <button type="button" class="btn btn-sm" onclick="insertStandardTemplate('swap')">📋 填入 Tela 模板</button>
                   <button type="button" class="btn btn-sm btn-soft hidden" id="aiBtn-swap" onclick="polishPrompt('swap')">✨ AI 扩写</button>
+                  <button type="button" class="btn btn-sm" onclick="setVal('swap-custom-prompt','');syncSwapOverrideHint();">清空恢复自动</button>
                 </div>
               </div>
-              <textarea id="swap-custom-prompt" rows="2" placeholder="默认留空即可自动生成防残留指令"></textarea>
+              <div id="swap-override-hint" class="hidden" style="font-size:11.5px;color:var(--amber);margin-bottom:4px;">⚠️ 当前已填写自定义完整指令，将以本框内容为准（清空本框即可恢复自动跟随上方设置）</div>
+              <textarea id="swap-custom-prompt" rows="2" oninput="syncSwapOverrideHint()" placeholder="默认留空即可自动按上方描述与开关组装防残留指令"></textarea>
             </div>
             <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);align-items:center;">
               <label><input type="checkbox" id="swap-keep-bg" checked /> 保留原视频背景与光影</label>
               <label><input type="checkbox" id="swap-codecopsd" /> CodecOPSD 加速</label>
-              <span>种子: <input type="number" id="swap-seed" value="1489" style="width:76px;padding:4px 7px;" /></span>
             </div>
           </div>
         </details>
@@ -603,25 +619,30 @@
         </div>
 
         <details class="adv-box">
-          <summary>⚙️ 高级微调（4K/5K清晰度 / 模型 / 步数）</summary>
+          <summary>⚙️ 高级微调（清晰度 / 主模型 / 加速LoRA / 步数 / 种子）</summary>
           <div class="adv-body">
-            <div class="row-2 field-sm">
+            <div class="row-3 field-sm">
               <div>
                 <span class="label-sm">清晰度档位</span>
                 <select id="img-mp">
-                  <option value="4mp">4MP · 2K超清极速 (推荐)</option>
-                  <option value="8mp">8MP · 4K精细大片</option>
-                  <option value="16mp">16MP · 5K商业海报</option>
+                  <option value="4mp">4MP · 2K超清</option>
+                  <option value="8mp">8MP · 4K精细</option>
+                  <option value="16mp">16MP · 5K海报</option>
                 </select>
               </div>
               <div>
                 <span class="label-sm">生图主模型</span>
                 <select id="img-ckpt"></select>
               </div>
+              <div>
+                <span class="label-sm">加速 LoRA</span>
+                <select id="img-lora"></select>
+              </div>
             </div>
-            <div class="row-2">
-              <div><span class="label-sm">采样步数</span><input type="number" id="img-steps" value="25" min="8" max="50" /></div>
+            <div class="row-3">
+              <div><span class="label-sm">采样步数 (0=自动)</span><input type="number" id="img-steps" value="0" min="0" max="50" /></div>
               <div><span class="label-sm">随机种子 (-1随机)</span><input type="number" id="img-seed" value="-1" /></div>
+              <div><span class="label-sm">附加CLI参数</span><input type="text" id="img-extra-args" placeholder="可选" /></div>
             </div>
           </div>
         </details>
@@ -642,6 +663,9 @@
 
         <!-- Submode Box A: Standard optional 1 image -->
         <div class="step-block" id="vid-box-standard">
+          <div id="t2v-fl2va-hint" class="tip-inline hidden" style="background:var(--amber-soft);border-color:#fde68a;color:#92400e;margin-bottom:8px;">
+            💡 <b>提示：</b>纯文字无参考图生视频（T2V）强烈建议在顶部『📦 模型管家』下载 <b>FL2VA 主模型</b>；若当前仅安装了 Ref2VA 换人模型，建议上传一张首帧角色图，否则纯文生遵循度会下降。
+          </div>
           <div class="dropzone" style="min-height:82px;padding:10px;" onclick="triggerUpload('vid-ref')">
             <div id="dz-vid-ref-empty">
               <div style="font-size:12.5px;font-weight:600;color:var(--muted);">➕ 可选：上传单张首帧图（不传则为纯文字生有声视频）</div>
@@ -758,9 +782,13 @@
                 <input type="file" id="file-vid-audio" accept="audio/*" class="hidden" onchange="handleAudioFilePicked(event)" />
               </div>
             </div>
-            <div class="row-2">
-              <div><span class="label-sm">视频主模型</span><select id="vid-ckpt"></select></div>
+            <div class="row-2 field-sm">
+              <div><span class="label-sm">视频主模型</span><select id="vid-ckpt" onchange="updateVideoAutoModelAndHint()"></select></div>
               <div><span class="label-sm">加速 LoRA</span><select id="vid-lora"></select></div>
+            </div>
+            <div class="row-2">
+              <div><span class="label-sm">采样步数 (0=按模型/LoRA自动)</span><input type="number" id="vid-steps" value="0" min="0" max="50" /></div>
+              <div><span class="label-sm">附加CLI参数 (可选)</span><input type="text" id="vid-extra-args" placeholder="如 --spark on" /></div>
             </div>
           </div>
         </details>
@@ -983,10 +1011,6 @@
 
 </main>
 
-<footer style="max-width:1360px;margin:8px auto 24px;padding:0 24px;text-align:center;font-size:12px;color:var(--muted);">
-  本项目为 <a href="https://github.com/sfumato-ai/tela" target="_blank" rel="noopener" style="color:var(--primary);text-decoration:none;">sfumato-ai/tela</a> 的非官方第三方社区可视化前端，与 Sfumato AI 官方无关。本前端采用源码可用社区许可（Source-Available Community License v1.0）；底层引擎与模型权重均由用户从官方渠道自行获取并遵循各自原许可协议。
-</footer>
-
 <!-- ========================================================================= -->
 <!-- MODAL 1: Clean Onboarding Wizard (With Pre-Flight Check & 1-Click Setup)  -->
 <!-- ========================================================================= -->
@@ -1111,10 +1135,10 @@
     <div class="field-sm">
       <span class="label-sm">显卡性能与显存策略</span>
       <select id="set-vram-policy">
-        <option value="auto">智能自动（推荐）</option>
-        <option value="quality">画质优先（INT8 / W4A8）</option>
-        <option value="speed">速度优先（INT4 极速）</option>
-        <option value="low_vram">低显存防爆保护（6GB 分块模式）</option>
+        <option value="auto">智能自动（按显存自动匹配最优精度与分块）</option>
+        <option value="quality">画质优先（20G+显卡启用无损 FP16 视频解码 + Dense 满注意力）</option>
+        <option value="speed">速度优先（开启 --spark 稀疏注意力加速；INT4 切换极速 W4A4）</option>
+        <option value="low_vram">低显存防爆保护（强制开启 --vram-budget 6gb 流式卸载）</option>
       </select>
     </div>
 
@@ -1199,24 +1223,28 @@ function applyGuideFL2VA(text) {
   setVal('vid-prompt', text);
 }
 
+function updateVideoAutoModelAndHint() {
+  const sub = STATE.videoSubmode;
+  const hasStdImg = Boolean(STATE.uploads['vid-ref']);
+  const dits = (STATE.status && STATE.status.models && STATE.status.models.available_dit) || [];
+  const hasFl = dits.some(d => d.role === 'fl2va');
+  const hasRf = dits.some(d => d.role === 'ref2va');
+  const chosenCkpt = (document.getElementById('vid-ckpt').value || 'auto').toLowerCase();
+
+  const hintBox = document.getElementById('t2v-fl2va-hint');
+  if (hintBox) {
+    const usingRefOnPureT2v = (sub === 'standard' && !hasStdImg) && (chosenCkpt.includes('ref2va') || (chosenCkpt === 'auto' && !hasFl && hasRf));
+    hintBox.classList.toggle('hidden', !usingRefOnPureT2v);
+  }
+}
+
 function setVideoSubmode(sub) {
   STATE.videoSubmode = sub;
   ['standard', 'multiref', 'fl2va'].forEach(k => {
     document.getElementById(`vsub-${k}`).classList.toggle('active', k === sub);
     document.getElementById(`vid-box-${k}`).classList.toggle('hidden', k !== sub);
   });
-  // Auto-prefer FL2VA checkpoint when switching to fl2va, or Ref2VA checkpoint when switching to multiref
-  const vidSel = document.getElementById('vid-ckpt');
-  if (vidSel && vidSel.options.length > 1) {
-    const opts = Array.from(vidSel.options);
-    if (sub === 'fl2va') {
-      const fl = opts.find(o => o.value.toLowerCase().includes('fl2va'));
-      if (fl) vidSel.value = fl.value;
-    } else if (sub === 'multiref') {
-      const rf = opts.find(o => o.value.toLowerCase().includes('ref2va') || o.value.toLowerCase().includes('singularity'));
-      if (rf) vidSel.value = rf.value;
-    }
-  }
+  updateVideoAutoModelAndHint();
 }
 
 function toggleCustomAudioBox() {
@@ -1296,24 +1324,60 @@ function renderTopStatus(data) {
   }
 }
 
+function syncSwapOverrideHint() {
+  const cp = document.getElementById('swap-custom-prompt');
+  const hint = document.getElementById('swap-override-hint');
+  if (cp && hint) hint.classList.toggle('hidden', !cp.value.trim());
+}
+
 function populateSelects(models) {
   const dits = models.available_dit || [];
   const loras = models.available_loras || [];
   const refDits = dits.filter(d => d.role === 'ref2va' || d.role === 'general');
+  const vidDits = dits.filter(d => d.role !== 'image');
 
-  fillSel('swap-ckpt', (refDits.length ? refDits : dits).map(d => ({ v: d.filename, t: `${d.filename} (${d.precision.toUpperCase()})` })), '请先点顶部『模型管家』下载模型');
-  fillSel('img-ckpt', dits.map(d => ({ v: d.filename, t: d.filename })), '请先在『模型管家』下载模型');
-  fillSel('vid-ckpt', dits.map(d => ({ v: d.filename, t: d.filename })), '请先在『模型管家』下载模型');
-
-  const loraOpts = loras.filter(l => !l.filename.toLowerCase().includes('codecopsd')).map(l => ({ v: l.filename, t: l.filename }));
-  loraOpts.push({ v: 'none', t: '不使用加速 LoRA' });
-  fillSel('swap-lora', loraOpts);
-  fillSel('vid-lora', loraOpts);
-
-  if (loras.some(l => l.filename.toLowerCase().includes('codecopsd'))) {
-    document.getElementById('swap-codecopsd').checked = true;
+  if (!dits.length) {
+    ['swap-ckpt', 'img-ckpt', 'vid-ckpt'].forEach(id => fillSel(id, [], '请先点顶部『模型管家』下载模型'));
+  } else {
+    fillSel('swap-ckpt', [
+      { v: 'auto', t: '🤖 自动匹配最佳 Ref2VA 模型 (默认)' },
+      ...(refDits.length ? refDits : vidDits).map(d => ({ v: d.filename, t: `${d.filename} (${d.precision.toUpperCase()})` }))
+    ]);
+    fillSel('img-ckpt', [
+      { v: 'auto', t: '🤖 自动匹配最佳生图模型 (默认)' },
+      ...dits.map(d => ({ v: d.filename, t: `${d.filename} (${d.precision.toUpperCase()})` }))
+    ]);
+    fillSel('vid-ckpt', [
+      { v: 'auto', t: '🤖 按当前玩法自动选最佳模型 (默认)' },
+      ...(vidDits.length ? vidDits : dits).map(d => ({ v: d.filename, t: `${d.filename} (${d.precision.toUpperCase()})` }))
+    ]);
   }
 
+  const allH3Loras = loras.filter(l => l.role !== 'codecopsd');
+  fillSel('swap-lora', [
+    { v: 'auto', t: '🤖 自动匹配 Ref2VA 加速 LoRA (默认)' },
+    { v: 'none', t: '🚫 不使用 LoRA (跑 25 步原生采样)' },
+    ...allH3Loras.map(l => ({ v: l.filename, t: `${l.filename} [${l.role}]` }))
+  ]);
+  fillSel('vid-lora', [
+    { v: 'auto', t: '🤖 按主模型自动配对加速 LoRA (默认)' },
+    { v: 'none', t: '🚫 不使用 LoRA (跑 25 步原生采样)' },
+    ...allH3Loras.map(l => ({ v: l.filename, t: `${l.filename} [${l.role}]` }))
+  ]);
+  fillSel('img-lora', [
+    { v: 'none', t: '🚫 不使用 LoRA (原生高画质默认)' },
+    ...allH3Loras.map(l => ({ v: l.filename, t: `${l.filename} (极速生图)` }))
+  ]);
+
+  const codecChk = document.getElementById('swap-codecopsd');
+  if (codecChk && !codecChk.dataset.inited) {
+    codecChk.dataset.inited = '1';
+    if (loras.some(l => l.role === 'codecopsd' || l.filename.toLowerCase().includes('codecopsd'))) {
+      codecChk.checked = true;
+    }
+  }
+
+  updateVideoAutoModelAndHint();
   fillSel('quant-src-ckpt', dits.filter(d => d.precision === 'int8').map(d => ({ v: d.filename, t: d.filename })), '需先有 INT8 主模型');
 }
 
@@ -1342,7 +1406,7 @@ function renderModelsModal(data) {
   }
   btns.push(env.tela_exe_ok
     ? `<span class="status-pill ok">✓ tela.exe 正常</span>`
-    : `<a class="status-pill warn" href="https://github.com/sfumato-ai/tela/releases" target="_blank" rel="noopener" style="text-decoration:none;">✗ 缺 bin/tela.exe（点此前往官方 Releases 下载）</a>`);
+    : `<span class="status-pill warn">✗ 缺 bin/tela.exe（请确认解压到 Tela 根目录）</span>`);
   btns.push(env.cublas_ok
     ? `<span class="status-pill ok">✓ CUDA 12 运行库齐备</span>`
     : `<button class="btn btn-sm btn-primary" onclick="fixCublas()">🔧 一键免安装补齐 CUDA 12 运行库</button>`);
@@ -1434,7 +1498,7 @@ function renderPreflightChecklist(data) {
 
   items.push(env.tela_exe_ok
     ? `<div style="background:#fff;padding:7px 10px;border-radius:8px;border:1px solid #a7f3d0;color:var(--green);">✅ <b>核心引擎：</b>bin/tela.exe 已就绪</div>`
-    : `<div style="background:#fff;padding:7px 10px;border-radius:8px;border:1px solid #fde68a;color:var(--amber);">⚠️ <b>核心引擎：</b>未找到 bin/tela.exe <a href="https://github.com/sfumato-ai/tela/releases" target="_blank" rel="noopener" style="color:var(--primary);">前往官方 Releases 下载</a></div>`);
+    : `<div style="background:#fff;padding:7px 10px;border-radius:8px;border:1px solid #fde68a;color:var(--amber);">⚠️ <b>核心引擎：</b>未找到 bin/tela.exe (请确认解压到 Tela 根目录)</div>`);
 
   const missDlls = (env.cuda_missing_dlls || []).length;
   items.push(env.cublas_ok
@@ -1582,6 +1646,7 @@ function clearUpload(ev, slot) {
   document.getElementById(`dz-${slot}-clear`).classList.add('hidden');
   const m = document.getElementById(`dz-${slot}-meta`);
   if (m) m.classList.add('hidden');
+  if (slot === 'vid-ref') updateVideoAutoModelAndHint();
 }
 
 async function handleFilePicked(ev, slot) {
@@ -1600,6 +1665,7 @@ async function uploadFile(file, slot) {
     p.src = res.url;
     p.classList.remove('hidden');
     document.getElementById(`dz-${slot}-clear`).classList.remove('hidden');
+    if (slot === 'vid-ref') updateVideoAutoModelAndHint();
     if (slot === 'swap-video' && res.meta && res.meta.width) {
       const m = document.getElementById('dz-swap-video-meta');
       m.textContent = `${res.meta.width}×${res.meta.height} · ${res.meta.duration}s`;
@@ -1737,6 +1803,7 @@ function insertStandardTemplate(mode) {
       : 'Keep the exact choreography, body movement, and camera motion from <Video 1>, set in [填写想替换的新场景环境与光线].';
     const tpl = `Replace the ${subj} in <Video 1> with ${desc} from <Picture 1>, preserving exact facial structure, hairstyle, and complete outfit from <Picture 1>.${extraClause} ${bgClause}`;
     setVal('swap-custom-prompt', tpl);
+    syncSwapOverrideHint();
     document.getElementById('swap-custom-prompt').focus();
     return;
   }
@@ -1878,7 +1945,7 @@ async function submitSwap() {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         checkpoint: ckpt,
-        lora: document.getElementById('swap-lora').value || 'none',
+        lora: document.getElementById('swap-lora').value || 'auto',
         use_codecopsd: document.getElementById('swap-codecopsd').checked,
         role_image: STATE.uploads['swap-role'],
         extra_ref_images: STATE.multiTrays['swap-extra'].map(x => x.path),
@@ -1890,8 +1957,10 @@ async function submitSwap() {
         duration_mode: STATE.swapDuration,
         start_sec: parseFloat(document.getElementById('swap-start-sec').value || '0'),
         size: document.getElementById('swap-size').value,
+        steps: parseInt(document.getElementById('swap-steps').value || '0', 10),
         audio_mode: document.getElementById('swap-audio').value,
-        seed: parseInt(document.getElementById('swap-seed').value || '1489', 10)
+        seed: parseInt(document.getElementById('swap-seed').value || '1489', 10),
+        extra_args: document.getElementById('swap-extra-args').value || ''
       })
     });
     pollTaskNow();
@@ -1909,12 +1978,14 @@ async function submitImage() {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         checkpoint: ckpt,
+        lora: document.getElementById('img-lora').value || 'none',
         prompt,
         aspect: STATE.imgAspect,
         megapixels: document.getElementById('img-mp').value,
         ref_images: refs,
-        steps: parseInt(document.getElementById('img-steps').value || '25', 10),
-        seed: parseInt(document.getElementById('img-seed').value || '-1', 10)
+        steps: parseInt(document.getElementById('img-steps').value || '0', 10),
+        seed: parseInt(document.getElementById('img-seed').value || '-1', 10),
+        extra_args: document.getElementById('img-extra-args').value || ''
       })
     });
     pollTaskNow();
@@ -1938,7 +2009,7 @@ async function submitVideo() {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         checkpoint: ckpt,
-        lora: document.getElementById('vid-lora').value || 'none',
+        lora: document.getElementById('vid-lora').value || 'auto',
         prompt,
         video_submode: sub,
         ref_image: STATE.uploads['vid-ref'] || '',
@@ -1948,8 +2019,10 @@ async function submitVideo() {
         audio_file: STATE.uploads['vid-audio-file'] || '',
         size: document.getElementById('vid-size').value,
         seconds: parseInt(document.getElementById('vid-seconds').value || '5', 10),
+        steps: parseInt(document.getElementById('vid-steps').value || '0', 10),
         audio_mode: document.getElementById('vid-audio').value,
-        seed: parseInt(document.getElementById('vid-seed').value || '-1', 10)
+        seed: parseInt(document.getElementById('vid-seed').value || '-1', 10),
+        extra_args: document.getElementById('vid-extra-args').value || ''
       })
     });
     pollTaskNow();

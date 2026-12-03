@@ -12,6 +12,7 @@ import os
 from pathlib import Path
 import queue
 import re
+import shlex
 import shutil
 import site
 import socket
@@ -474,9 +475,12 @@ class TaskManager:
                 else:
                     self.last_result = res or {"ok": True}
                     self.log(f"✅ 任务全部完成：{title}")
+            except RuntimeError as exc:
+                self.last_error = str(exc)
+                self.log(f"❌ 任务未完成：{exc}")
             except Exception as exc:
                 self.last_error = str(exc)
-                self.log(f"❌ 任务出错：{exc}")
+                self.log(f"❌ 程序内部异常：{exc}")
                 for tb_line in traceback.format_exc().splitlines():
                     if tb_line.strip():
                         self.log(f"  [Traceback] {tb_line}")
@@ -553,6 +557,12 @@ class TaskManager:
             self.proc = None
         return rc
 
+    def last_tela_error(self) -> str:
+        for line in reversed(self.history):
+            if "tela:" in line:
+                return line.split("tela:", 1)[1].strip()
+        return ""
+
     def cancel(self) -> None:
         self.cancel_flag = True
         with self.lock:
@@ -564,7 +574,7 @@ class TaskManager:
 
 
 TASKS = TaskManager()
-app = FastAPI(title="Tela Studio (Unofficial Web UI)", version="1.7.0")
+app = FastAPI(title="Tela 创作中台", version="1.0.0")
 app.mount("/outputs", StaticFiles(directory=str(OUTPUT_DIR)), name="outputs")
 app.mount("/static", StaticFiles(directory=str(STUDIO_DIR / "static")), name="static")
 
@@ -647,16 +657,72 @@ def seconds_to_h3_frames(sec: float) -> int:
     return 5 * k + 2
 
 
+def resolve_auto_checkpoint_and_lora(
+    models_dir: str,
+    requested_ckpt: str,
+    requested_lora: str,
+    prefer_role: str,  # "ref2va" | "fl2va" | "image"
+) -> tuple[str, str]:
+    """Resolves 'auto' checkpoint/LoRA while 100% respecting any explicit user selection!"""
+    scan = scan_models_directory(Path(models_dir) if models_dir else None)
+    dits = scan.get("available_dit", [])
+    loras = scan.get("available_loras", [])
+
+    # 1. Checkpoint: ONLY auto-pick when requested_ckpt is empty or 'auto'
+    if not requested_ckpt or requested_ckpt == "auto":
+        if prefer_role == "fl2va":
+            picked = next((d["filename"] for d in dits if d["role"] == "fl2va"), "")
+            if not picked:
+                picked = next((d["filename"] for d in dits if d["role"] != "image"), "")
+        elif prefer_role == "ref2va":
+            picked = next((d["filename"] for d in dits if d["role"] == "ref2va"), "")
+            if not picked:
+                picked = next((d["filename"] for d in dits if d["role"] != "image"), "")
+        else:
+            picked = next((d["filename"] for d in dits if d["role"] == "image"), "")
+            if not picked and dits:
+                picked = dits[0]["filename"]
+        if not picked and dits:
+            picked = dits[0]["filename"]
+        final_ckpt = picked
+    else:
+        final_ckpt = requested_ckpt
+
+    if not final_ckpt:
+        raise RuntimeError("未检测到可用的 MiniMax-H3 主模型，请先在顶部『模型管家』下载。")
+
+    # 2. LoRA: ONLY auto-pick when requested_lora is empty or 'auto'; NEVER override explicit 'none' or explicit filename!
+    if not requested_lora or requested_lora == "auto":
+        ckpt_low = final_ckpt.lower()
+        if "image" in ckpt_low:
+            final_lora = "none"
+        elif "fl2va" in ckpt_low:
+            matched = next((l["filename"] for l in loras if l["role"] == "fl2va"), "")
+            final_lora = matched or "none"
+        else:
+            # On Pure T2V without refs, caller passes prefer_role='fl2va'; if only Ref2VA ckpt exists, default to 'none' (25-step)
+            if prefer_role == "fl2va":
+                final_lora = "none"
+            else:
+                matched = next((l["filename"] for l in loras if l["role"] == "ref2va"), "")
+                final_lora = matched or "none"
+    else:
+        final_lora = requested_lora
+
+    return final_ckpt, final_lora
+
+
 def select_quant_and_lora_flags(
     checkpoint: str,
     lora_file: str,
     vram_total_gb: float,
     vram_policy: str,
+    steps: int = 0,
+    is_video: bool = True,
 ) -> list[str]:
     flags: list[str] = []
     is_int4 = "int4" in checkpoint.lower()
     if is_int4:
-        # On <= 8.5GB cards or explicit speed policy, W4A4 (dit=int4) is fastest & lightest; W4A8 gives highest fidelity
         if vram_policy == "speed":
             flags += ["--quant", "dit=int4"]
         else:
@@ -664,14 +730,51 @@ def select_quant_and_lora_flags(
     else:
         flags += ["--quant", "dit=int8"]
 
-    flags += ["--quant", "vae-dec=int8"]
+    # vram_policy == 'quality' on >=20GB VRAM uses lossless FP16 Video VAE instead of int8 decoder
+    if not (vram_policy == "quality" and vram_total_gb >= 20.0):
+        flags += ["--quant", "vae-dec=int8"]
+
     flags += compute_vram_budget_flags(vram_total_gb, vram_policy)
 
+    if is_video:
+        if vram_policy == "speed":
+            flags += ["--spark", "on"]
+        elif vram_policy == "quality":
+            flags += ["--spark", "off"]
+
     flags += ["--lora", "none"]
-    if lora_file and lora_file != "none":
+    lora_low = (lora_file or "none").lower()
+    if lora_file and lora_low != "none":
         suffix = ":1.0:branch" if is_int4 else ":1.0"
         flags += ["--lora", f"{lora_file}{suffix}"]
+
+    # Step & Sampler resolution: 100% honor user's explicit steps > 0; otherwise auto-match to chosen LoRA!
+    if steps and steps > 0:
+        if lora_low == "none":
+            flags += ["--sampler", "euler", "--cfg", "1.0", "--steps", str(steps)]
+        elif "8step" in lora_low:
+            flags += ["--sampler", "euler", "--cfg", "1.0", "--shift", "6/3", "--steps", str(steps)]
+        else:
+            flags += ["--steps", str(steps)]
+    else:
+        if lora_low == "none":
+            if "image" not in checkpoint.lower():
+                flags += ["--sampler", "euler", "--cfg", "1.0", "--steps", "25"]
+        elif "4step" in lora_low:
+            flags += ["--steps", "4"]
+        elif "8step" in lora_low:
+            flags += ["--sampler", "euler", "--cfg", "1.0", "--shift", "6/3", "--steps", "8"]
+
     return flags
+
+
+def parse_extra_cli_args(raw: str) -> list[str]:
+    if not raw or not raw.strip():
+        return []
+    try:
+        return shlex.split(raw.strip(), posix=False)
+    except Exception:
+        return raw.strip().split()
 
 
 # ==============================================================================
@@ -716,19 +819,21 @@ class PolishPromptReq(BaseModel):
 
 
 class ImageGenReq(BaseModel):
-    checkpoint: str
+    checkpoint: str = "auto"
+    lora: str = "none"
     prompt: str
     aspect: str = "9:16"  # 9:16 | 16:9 | 3:4 | 1:1
     megapixels: str = "4mp"  # 4mp | 8mp | 16mp
     ref_image: str = ""
     ref_images: list[str] = []  # Native H3 multi-image reference (<Picture 1> .. <Picture 9>)
-    steps: int = 25
+    steps: int = 0  # 0 = auto (6 for H3-Image / Pika LoRA, 25 for Ref2VA/FL2VA base); >0 = exact user steps!
     seed: int = -1
+    extra_args: str = ""
 
 
 class VideoGenReq(BaseModel):
-    checkpoint: str
-    lora: str
+    checkpoint: str = "auto"
+    lora: str = "auto"
     prompt: str
     video_submode: str = "standard"  # standard | multiref | fl2va
     ref_image: str = ""
@@ -738,13 +843,15 @@ class VideoGenReq(BaseModel):
     audio_file: str = ""  # Optional external soundtrack/voice file for --audio <path>
     size: str = "1280x704"
     seconds: int = 5
+    steps: int = 0  # 0 = auto; >0 = exact user steps!
     audio_mode: str = "generate"  # generate | forced | custom_file | none
     seed: int = -1
+    extra_args: str = ""
 
 
 class SwapGenReq(BaseModel):
-    checkpoint: str
-    lora: str
+    checkpoint: str = "auto"
+    lora: str = "auto"
     use_codecopsd: bool = False
     role_image: str
     extra_ref_images: list[str] = []  # Optional outfit/prop/scene refs (<Picture 2>, <Picture 3>...)
@@ -756,8 +863,10 @@ class SwapGenReq(BaseModel):
     duration_mode: str = "preview_5s"  # preview_5s | full
     start_sec: float = 4.0
     size: str = "auto"
+    steps: int = 0  # 0 = auto; >0 = exact user steps!
     audio_mode: str = "auto"  # auto | forced | generate | none
     seed: int = 1489
+    extra_args: str = ""
 
 
 # ==============================================================================
@@ -1257,9 +1366,9 @@ def _worker_download_models(model_ids: list[str], models_dir: Path) -> dict[str,
         if item.get("ms_repo") and item.get("ms_path"):
             TASKS.log(f"  → 优先连接阿里云 ModelScope 满速源：{item['ms_repo']} ...")
             ms_script = (
-                "import sys, traceback, logging; "
-                "logging.basicConfig(level=logging.INFO, format='%(levelname)s: %(message)s'); "
-                "print(f'[ModelScope] 请求仓库={sys.argv[1]} 文件={sys.argv[2]} 保存目录={sys.argv[3]}', flush=True); "
+                "import sys, traceback, logging\n"
+                "logging.basicConfig(level=logging.INFO, format='%(levelname)s: %(message)s')\n"
+                "print(f'[ModelScope] 请求仓库={sys.argv[1]} 文件={sys.argv[2]} 保存目录={sys.argv[3]}', flush=True)\n"
                 "try:\n"
                 "    from modelscope.hub.file_download import model_file_download\n"
                 "    p = model_file_download(model_id=sys.argv[1], file_path=sys.argv[2], local_dir=sys.argv[3])\n"
@@ -1293,10 +1402,10 @@ def _worker_download_models(model_ids: list[str], models_dir: Path) -> dict[str,
             tmp_dl = models_dir / "_studio_dl_tmp"
             tmp_dl.mkdir(parents=True, exist_ok=True)
             hf_script = (
-                "import os, sys, traceback; "
-                "os.environ['HF_HUB_DISABLE_XET'] = '1'; "
-                "os.environ['HF_ENDPOINT'] = 'https://hf-mirror.com'; "
-                "print('[HF-Mirror] 镜像站=' + os.environ['HF_ENDPOINT'] + ' XET禁用=' + os.environ['HF_HUB_DISABLE_XET'] + ' 仓库=' + sys.argv[1] + ' 文件=' + sys.argv[2], flush=True); "
+                "import os, sys, traceback\n"
+                "os.environ['HF_HUB_DISABLE_XET'] = '1'\n"
+                "os.environ['HF_ENDPOINT'] = 'https://hf-mirror.com'\n"
+                "print('[HF-Mirror] 镜像站=' + os.environ['HF_ENDPOINT'] + ' XET禁用=' + os.environ['HF_HUB_DISABLE_XET'] + ' 仓库=' + sys.argv[1] + ' 文件=' + sys.argv[2], flush=True)\n"
                 "try:\n"
                 "    from huggingface_hub import hf_hub_download\n"
                 "    p = hf_hub_download(repo_id=sys.argv[1], filename=sys.argv[2], local_dir=sys.argv[3])\n"
@@ -1616,6 +1725,17 @@ def _get_tela_render_help() -> str:
         return ""
 
 
+def _write_utf8_prompt_file(prefix: str, prompt_text: str) -> Path:
+    """Writes prompt as pure UTF-8 (no BOM) file for `tela render --prompt @file.txt`.
+    Bypasses Windows C++ char** argv CP936/GBK transcoding corruption on Chinese prompts & multiline text!
+    """
+    ts = datetime.datetime.now().strftime("%m%d_%H%M%S_%f")
+    pfile = OUTPUT_DIR / "cache" / f"{prefix}_{ts}_prompt.txt"
+    pfile.write_text(prompt_text.strip(), encoding="utf-8")
+    TASKS.log(f"[PROMPT UTF-8] {prompt_text.strip()}")
+    return pfile
+
+
 def _is_video_path(p: str) -> bool:
     return Path(p).suffix.lower() in (".mp4", ".mov", ".mkv", ".webm", ".avi")
 
@@ -1624,46 +1744,35 @@ def _is_audio_path(p: str) -> bool:
     return Path(p).suffix.lower() in (".wav", ".mp3", ".m4a", ".flac", ".aac", ".ogg")
 
 
-def _worker_gen_image(req: ImageGenReq, cfg: dict[str, Any], vram_tier: str) -> dict[str, Any]:
+def _worker_gen_image(req: ImageGenReq, cfg: dict[str, Any], vram_tier: float) -> dict[str, Any]:
     models_dir = cfg["models_dir"]
     size = IMAGE_SIZE_MAP.get((req.aspect, req.megapixels), "1728x2368")
     ts = datetime.datetime.now().strftime("%m%d_%H%M%S")
     out_name = f"img_{ts}_{size}.png"
     out_path = OUTPUT_DIR / "images" / out_name
 
-    is_int4 = "int4" in req.checkpoint.lower()
-    is_h3_image_ckpt = "image" in req.checkpoint.lower()
-    quant_dit = "dit=w4a8" if is_int4 else "dit=int8"
+    final_ckpt, final_lora = resolve_auto_checkpoint_and_lora(models_dir, req.checkpoint, req.lora, "image")
+    vram_gb = float(vram_tier) if isinstance(vram_tier, (int, float)) else 0.0
+    policy = cfg.get("vram_policy", "auto")
+
     cmd = [
         str(TELA_EXE),
         "render",
         "--models",
         models_dir,
         "--checkpoint",
-        req.checkpoint,
-        "--quant",
-        quant_dit,
+        final_ckpt,
         "--image-vae",
         "auto",
-        "--lora",
-        "none",
-        "--sampler",
-        "euler",
-        "--cfg",
-        "1.0",
-    ]
-    # Native H3-Image checkpoint auto-detects 6-step PDD when steps is left to default
-    if not (is_h3_image_ckpt and req.steps == 25):
-        cmd += ["--steps", str(req.steps)]
-    cmd += [
+        *select_quant_and_lora_flags(final_ckpt, final_lora, vram_gb, policy, steps=req.steps, is_video=False),
         "--size",
         size,
         "--frames",
         "1",
         "--seed",
         str(req.seed),
+        *parse_extra_cli_args(req.extra_args),
     ]
-    cmd += compute_vram_budget_flags(float(vram_tier) if isinstance(vram_tier, (int, float)) else 0.0, cfg.get("vram_policy", "auto"))
 
     refs = [r.strip() for r in req.ref_images if r.strip()]
     if not refs and req.ref_image.strip():
@@ -1682,11 +1791,12 @@ def _worker_gen_image(req: ImageGenReq, cfg: dict[str, Any], vram_tier: str) -> 
                 pic_tags = " and ".join(f"<Picture {i}>" for i in range(1, len(refs) + 1))
                 prompt = f"Compose scene combining {pic_tags}: {prompt}"
 
-    cmd += ["--prompt", prompt, "-o", str(out_path)]
+    pfile = _write_utf8_prompt_file("img", prompt)
+    cmd += ["--prompt", f"@{pfile}", "-o", str(out_path)]
     TASKS.log(f"执行超清生图 ({size}, 参考图数={len(refs)}) ...")
     rc = TASKS.run_cmd(cmd)
     if rc != 0 or not out_path.is_file():
-        raise RuntimeError("生图执行失败，请打开调试日志查看具体原因。")
+        raise RuntimeError(f"生图失败：{TASKS.last_tela_error() or '请点击上方完整日志查看详情'}")
     return {
         "kind": "image",
         "url": f"/outputs/images/{out_name}",
@@ -1718,14 +1828,27 @@ def _worker_gen_video(req: VideoGenReq, cfg: dict[str, Any], vram_tier: str) -> 
             TASKS.log("提示：参考素材中未检测到原视频音轨，已自动切换为 AI 同步立体声生成 (generate)。")
             audio_arg = "generate"
 
+    submode = req.video_submode or "standard"
+    is_pure_t2v = (
+        submode == "standard"
+        and not req.ref_image.strip()
+        and not any(x.strip() for x in req.ref_items)
+    )
+    prefer_role = "fl2va" if (submode == "fl2va" or is_pure_t2v) else "ref2va"
+    effective_ckpt, effective_lora = resolve_auto_checkpoint_and_lora(
+        models_dir, req.checkpoint, req.lora, prefer_role
+    )
+    vram_gb = float(vram_tier) if isinstance(vram_tier, (int, float)) else 0.0
+    policy = cfg.get("vram_policy", "auto")
+
     cmd = [
         str(TELA_EXE),
         "render",
         "--models",
         models_dir,
         "--checkpoint",
-        req.checkpoint,
-        *select_quant_and_lora_flags(req.checkpoint, req.lora, vram_tier, cfg.get("vram_policy", "auto")),
+        effective_ckpt,
+        *select_quant_and_lora_flags(effective_ckpt, effective_lora, vram_gb, policy, steps=req.steps, is_video=True),
         "--size",
         req.size,
         "--frames",
@@ -1735,14 +1858,14 @@ def _worker_gen_video(req: VideoGenReq, cfg: dict[str, Any], vram_tier: str) -> 
         "--seed",
         str(req.seed),
     ]
-    if "8step_hd" in req.lora.lower():
-        cmd += ["--sampler", "euler", "--cfg", "1.0", "--shift", "6/3", "--steps", "8"]
 
     if req.seconds > 10:
-        cmd += ["--window-frames", "141", "--window-overlap", "39", "--window-rope", "local", "--spark", "on"]
+        cmd += ["--window-frames", "141", "--window-overlap", "39", "--window-rope", "local"]
+        if policy != "quality":
+            cmd += ["--spark", "on"]
 
+    cmd += parse_extra_cli_args(req.extra_args)
     prompt = req.prompt.strip()
-    submode = req.video_submode or "standard"
 
     if submode == "fl2va":
         help_txt = _get_tela_render_help()
@@ -1762,7 +1885,7 @@ def _worker_gen_video(req: VideoGenReq, cfg: dict[str, Any], vram_tier: str) -> 
                 cmd += ["--ref", f"{ff}:0.92mp"]
             if lf:
                 cmd += ["--ref", f"{lf}:0.92mp"]
-            if ff and lf and "fl2va" not in req.checkpoint.lower() and "<Picture" not in prompt:
+            if ff and lf and "fl2va" not in effective_ckpt.lower() and "<Picture" not in prompt:
                 prompt = (
                     f"<Picture 1> is the exact opening frame at 0.00 seconds, transitioning smoothly until the final frame matches <Picture 2>: {prompt}"
                 )
@@ -1797,11 +1920,12 @@ def _worker_gen_video(req: VideoGenReq, cfg: dict[str, Any], vram_tier: str) -> 
                 prompt = f"Animate <Picture 1>: {prompt}"
             cmd += ["--ref", f"{req.ref_image.strip()}:0.92mp"]
 
-    cmd += ["--prompt", prompt, "-o", str(out_path)]
-    TASKS.log(f"执行有声视频渲染 (子模式={submode}, 尺寸={req.size}, 时长={req.seconds}秒/{frames}帧) ...")
+    pfile = _write_utf8_prompt_file("vid", prompt)
+    cmd += ["--prompt", f"@{pfile}", "-o", str(out_path)]
+    TASKS.log(f"执行有声视频渲染 (子模式={submode}, 模型={effective_ckpt}, 尺寸={req.size}, 时长={req.seconds}秒/{frames}帧) ...")
     rc = TASKS.run_cmd(cmd)
     if rc != 0 or not out_path.is_file():
-        raise RuntimeError("视频生成未成功，请打开调试日志查看详情。")
+        raise RuntimeError(f"视频生成失败：{TASKS.last_tela_error() or '请点击上方完整日志查看详情'}")
     return {
         "kind": "video",
         "url": f"/outputs/videos/{out_name}",
@@ -1928,14 +2052,18 @@ def _worker_gen_swap(req: SwapGenReq, cfg: dict[str, Any], vram_tier: str) -> di
             f"preserving exact facial structure and identity from <Picture 1>,{extra_clause} {bg_txt}"
         )
 
+    final_ckpt, final_lora = resolve_auto_checkpoint_and_lora(models_dir, req.checkpoint, req.lora, "ref2va")
+    vram_gb = float(vram_tier) if isinstance(vram_tier, (int, float)) else 0.0
+    policy = cfg.get("vram_policy", "auto")
+
     cmd = [
         str(TELA_EXE),
         "render",
         "--models",
         models_dir,
         "--checkpoint",
-        req.checkpoint,
-        *select_quant_and_lora_flags(req.checkpoint, req.lora, vram_tier, cfg.get("vram_policy", "auto")),
+        final_ckpt,
+        *select_quant_and_lora_flags(final_ckpt, final_lora, vram_gb, policy, steps=req.steps, is_video=True),
     ]
     if req.use_codecopsd and (Path(models_dir) / "loras" / "codecopsd_minimax_h3_ref2va.safetensors").is_file():
         cmd += ["--lora", "codecopsd_minimax_h3_ref2va.safetensors:1.0:ref", "--ref-tokens", "codec"]
@@ -1954,18 +2082,21 @@ def _worker_gen_swap(req: SwapGenReq, cfg: dict[str, Any], vram_tier: str) -> di
         "--seed",
         str(req.seed),
     ]
-    if "8step_hd" in req.lora.lower():
-        cmd += ["--steps", "8"]
 
     if req.duration_mode == "full" or in_meta["duration"] > 8.0:
-        cmd += ["--window-frames", "141", "--window-overlap", "39", "--window-rope", "local", "--spark", "on"]
+        cmd += ["--window-frames", "141", "--window-overlap", "39", "--window-rope", "local"]
+        if policy != "quality":
+            cmd += ["--spark", "on"]
 
-    cmd += ["--prompt", final_prompt, "-o", str(out_path)]
+    cmd += parse_extra_cli_args(req.extra_args)
+
+    pfile = _write_utf8_prompt_file("swap", final_prompt)
+    cmd += ["--prompt", f"@{pfile}", "-o", str(out_path)]
 
     TASKS.log(f"第 2/2 步：启动 Tela 极速角色替换 ({target_size}, 模式={req.duration_mode}) ...")
     rc = TASKS.run_cmd(cmd)
     if rc != 0 or not out_path.is_file():
-        raise RuntimeError("换人渲染未成功，请检查右侧终端日志。")
+        raise RuntimeError(f"换人渲染失败：{TASKS.last_tela_error() or '请点击上方完整日志查看详情'}")
 
     return {
         "kind": "swap",

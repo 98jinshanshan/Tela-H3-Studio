@@ -225,6 +225,97 @@ MODEL_CATALOG: list[dict[str, Any]] = [
 ]
 
 
+NON_H3_MODEL_KEYWORDS = (
+    "flux",
+    "klein",
+    "wan2",
+    "wan_",
+    "ltx",
+    "hunyuan",
+    "qwen_image",
+    "qwen-image",
+    "qwen2",
+    "qwen3.5",
+    "z_image",
+    "z-image",
+    "sdxl",
+    "sd3",
+    "sd15",
+    "cosmos",
+    "mochi",
+    "cogvideo",
+    "ace_step",
+    "music3",
+    "controlnet",
+    "pony",
+    "illustrious",
+)
+
+LEGAL_TELA_LORA_SUFFIXES = (
+    ".lora_A.weight",
+    ".lora_B.weight",
+    ".lora_down.weight",
+    ".lora_up.weight",
+    ".alpha",
+)
+
+
+def is_non_h3_safetensors(file_name_low: str, keys: list[str]) -> bool:
+    if any(kw in file_name_low for kw in NON_H3_MODEL_KEYWORDS):
+        return True
+    sample_keys = keys[:80]
+    if any(
+        ("double_blocks." in k or "single_blocks." in k or "down_blocks." in k or "up_blocks." in k or "input_blocks." in k or "transformer_blocks." in k or "lora_te" in k)
+        for k in sample_keys
+    ):
+        return True
+    has_h3_name = any(w in file_name_low for w in ("minimax", "h3", "singularity", "pika", "ref2v", "fl2v", "codecopsd"))
+    has_h3_keys = any(("adaln_t_table" in k or "audio_proj" in k or "blocks.40." in k) for k in keys)
+    return not (has_h3_name or has_h3_keys)
+
+
+def inspect_h3_lora_header(file_path: Path) -> dict[str, Any]:
+    """Strictly validates that a .safetensors file in loras/ is a genuine Tela-compatible MiniMax-H3 LoRA (<1ms)."""
+    res = {"valid_tela_lora": False, "is_h3_family": False, "role": "any", "reason": ""}
+    name_low = file_path.name.lower()
+    if "dwd_adapter" in name_low:
+        res["is_h3_family"] = True
+        res["reason"] = "pi-H3 DWD 适配器（非标准 LoRA，不能通过 --lora 加载）"
+        return res
+    try:
+        with open(file_path, "rb") as f:
+            raw_len = f.read(8)
+            if len(raw_len) < 8:
+                return res
+            header_len = struct.unpack("<Q", raw_len)[0]
+            if header_len <= 0 or header_len > 100 * 1024 * 1024:
+                return res
+            header = json.loads(f.read(header_len).decode("utf-8", errors="replace"))
+        keys = [k for k in header.keys() if k != "__metadata__"]
+        if not keys:
+            return res
+        if is_non_h3_safetensors(name_low, keys):
+            return res
+        res["is_h3_family"] = True
+        # Tela lora/stack.cpp strictly requires EVERY tensor key to end with one of LEGAL_TELA_LORA_SUFFIXES!
+        bad_keys = [k for k in keys if not k.endswith(LEGAL_TELA_LORA_SUFFIXES)]
+        if bad_keys:
+            res["reason"] = f"含非标准 LoRA 权重层 ({bad_keys[0]})，属于 ComfyUI 专属 Patch，Tela 不支持"
+            return res
+        if "codecopsd" in name_low:
+            res["role"] = "codecopsd"
+        elif "fl2v" in name_low:
+            res["role"] = "fl2va"
+        elif "ref2v" in name_low:
+            res["role"] = "ref2va"
+        else:
+            res["role"] = "any"
+        res["valid_tela_lora"] = True
+        return res
+    except Exception:
+        return res
+
+
 def inspect_safetensors_header(file_path: Path) -> dict[str, Any]:
     """Reads only the JSON header of a .safetensors file (<2ms) to check Tela compatibility."""
     info = {
@@ -248,6 +339,7 @@ def inspect_safetensors_header(file_path: Path) -> dict[str, Any]:
         header = json.loads(header_bytes.decode("utf-8", errors="replace"))
         info["valid"] = True
         keys = [k for k in header.keys() if k != "__metadata__"]
+        info["is_h3_family"] = not is_non_h3_safetensors(file_path.name.lower(), keys)
 
         has_adaln_table = any("adaln_t_table" in k for k in keys)
         has_time_embedder = any("time_embedder." in k for k in keys)
@@ -335,13 +427,15 @@ def scan_models_directory(models_dir: Path | None) -> dict[str, Any]:
         entry["matched_file"] = matched
         result["catalog"].append(entry)
 
-    # Scan all local diffusion_models and classify compatible vs incompatible
+    # Scan local diffusion_models: ONLY include MiniMax-H3 family models (ignore Flux/Wan/SDXL in shared ComfyUI!)
     dit_dir = models_dir / "diffusion_models"
     if dit_dir.is_dir():
         for p in sorted(dit_dir.glob("*.safetensors")):
             if p.stat().st_size < 10 * 1024 * 1024:
                 continue
             h = inspect_safetensors_header(p)
+            if not h.get("is_h3_family", False):
+                continue
             name_low = p.name.lower()
             if "ref2va" in name_low or "singularity" in name_low:
                 role = "ref2va"
@@ -358,21 +452,40 @@ def scan_models_directory(models_dir: Path | None) -> dict[str, Any]:
                 "role": role,
                 "precision": precision,
                 "compatible": h["is_tela_compatible"] and precision in ("int4", "int8"),
-                "reason": h["reason"] or ("" if precision in ("int4", "int8") else "非 INT4/INT8 量化格式（如 BF16 原版）"),
+                "reason": h["reason"] or ("" if precision in ("int4", "int8") else "非 INT4/INT8 量化格式（如 BF16/FP8 原版）"),
             }
             if rec["compatible"]:
                 result["available_dit"].append(rec)
             else:
                 result["incompatible_dit"].append(rec)
 
+        # Prioritize ref2va & fl2va video checkpoints ahead of image-only checkpoints
+        role_order = {"ref2va": 0, "fl2va": 1, "general": 2, "image": 3}
+        result["available_dit"].sort(key=lambda d: (role_order.get(d["role"], 9), 0 if "pika" in d["filename"].lower() or "minimax" in d["filename"].lower() else 1, d["filename"].lower()))
+
     lora_dir = models_dir / "loras"
     if lora_dir.is_dir():
         for p in sorted(lora_dir.glob("*.safetensors")):
-            if p.stat().st_size > 1024 * 1024:
+            if p.stat().st_size <= 1024 * 1024:
+                continue
+            lh = inspect_h3_lora_header(p)
+            if lh["valid_tela_lora"]:
                 result["available_loras"].append({
                     "filename": p.name,
                     "size_gb": round(p.stat().st_size / (1024**3), 2),
+                    "role": lh["role"],
                 })
+            elif lh["is_h3_family"] and lh["reason"]:
+                result["incompatible_dit"].append({
+                    "filename": f"loras/{p.name}",
+                    "size_gb": round(p.stat().st_size / (1024**3), 2),
+                    "role": "lora",
+                    "precision": "other",
+                    "compatible": False,
+                    "reason": lh["reason"],
+                })
+        # Prioritize official Pika Flex 6-step LoRAs first!
+        result["available_loras"].sort(key=lambda x: (0 if "pika_h3_flex" in x["filename"].lower() else 1, x["filename"].lower()))
 
     cat_map = {c["id"]: c["installed"] for c in result["catalog"]}
     qwen_ok = cat_map.get("qwen3vl_int8", False)
