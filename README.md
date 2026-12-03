@@ -1,4 +1,4 @@
-# Tela Studio v1.7（非官方可视化启动与创作中台）
+# Tela Studio v2.0（非官方可视化启动与创作中台）
 
 为 [sfumato-ai/tela](https://github.com/sfumato-ai/tela) 打造的第三方可视化 Web 工作台，提供一键环境自检、模型下载/ComfyUI 复用，以及角色换人、超清多参生图、多参 Ref2VA / 首尾帧 FL2VA 有声视频、官方标准提示词模板等完整界面。
 
