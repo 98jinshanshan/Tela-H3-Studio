@@ -1,26 +1,24 @@
-# Tela Studio v2.3
+# Tela Studio v0.3.1
 
 [中文](./README.md)
 
-Tela Studio is an unofficial web interface for [sfumato-ai/tela](https://github.com/sfumato-ai/tela). tela is a command-line tool that runs the MiniMax-H3 model on your own machine to generate videos and images. Tela Studio wraps it in a window, so you upload files and click buttons instead of typing commands.
+Tela Studio is an unofficial web workbench for [sfumato-ai/tela](https://github.com/sfumato-ai/tela). tela is a native C++/CUDA CLI engine for running MiniMax-H3 models (Ref2VA, FL2VA, and H3-Image) locally. Tela Studio wraps it in a clean local desktop UI with dedicated **Beginner Mode** and **Pro Mode** workspaces.
 
-This repository contains only the interface: the `studio/` folder and `启动Tela创作中台.bat`. The tela engine, the CUDA runtime and the models are not included. The steps below set them up. The project is not affiliated with Sfumato AI.
-
-The interface is in Chinese. The labels quoted below are the ones you will see on screen.
+This repository contains only the interface: the `studio/` folder and `启动Tela创作中台.bat`. The tela engine, CUDA runtime, and model weights are not included. This project is not affiliated with Sfumato AI.
 
 ## Requirements
 
-- Windows 10 or 11, and an NVIDIA GPU with at least 6 GB of VRAM. tela's prebuilt binaries target the sm_86, sm_89 and sm_120 architectures (most RTX 30, 40 and 50 series cards). Whether your GPU works is decided by the [tela documentation](https://github.com/sfumato-ai/tela).
-- An NVIDIA driver with CUDA 12.8 or newer support.
-- At least 45 GB of free disk space for the models. If ComfyUI models are already on the machine, they can be reused.
-- On a computer with 32 GB of RAM or less, first set the Windows page file to 45 to 65 GB on an SSD. Without it, loading the model can crash.
-- Python 3.9 or newer. If Python is missing, the first launch downloads a portable Python 3.12.
-- The Windows package `tela-windows-x86_64.zip` from [tela Releases](https://github.com/sfumato-ai/tela/releases), extracted. This project was built against tela v0.3.2.
+- Windows 10 or 11 with an NVIDIA GPU (6 GB VRAM minimum). Prebuilt tela binaries target `sm_86`, `sm_89`, and `sm_120` (RTX 30, 40, and 50 series).
+- NVIDIA driver supporting CUDA 12.8+ (572+ recommended on Windows).
+- At least 50 GB of free disk space for models (existing ComfyUI models can be safely reused via zero-space H3-only hardlinks).
+- For machines with 32 GB RAM or less, configure a 45–65 GB Windows page file on SSD. Tela Studio reads your real available commit memory and VRAM to provide live OOM guidance.
+- Python 3.9+ (automatically downloads portable Python 3.12 on first launch if missing).
+- Extract `tela-windows-x86_64.zip` from [tela Releases](https://github.com/sfumato-ai/tela/releases). Built for **tela v0.4.7+**.
 
 ## Install
 
-1. Download this repository: on GitHub, click Code, then Download ZIP, and extract it.
-2. Copy the `studio/` folder and `启动Tela创作中台.bat` into the folder where you extracted tela, next to `bin`:
+1. Download this repository and extract it.
+2. Copy `studio/` and `启动Tela创作中台.bat` into your extracted tela folder alongside `bin`:
 
    ```text
    D:\Tela\
@@ -31,29 +29,16 @@ The interface is in Chinese. The labels quoted below are the ones you will see o
    └── 启动Tela创作中台.bat    from this repository
    ```
 
-3. Double-click `启动Tela创作中台.bat` (the launcher). It finds a working Python on the machine (or downloads one), installs the interface dependencies and opens the app window. Leave the black console window open while you work.
-4. The setup wizard opens on the first launch. Pick one of the two options:
-   - ComfyUI is installed: enter its folder and click 一键关联模型并检测环境 ("link models and check environment"). Your existing models are reused.
-   - Nothing is installed yet: choose a folder with enough free space, keep the bundle on its default (it is picked from your VRAM) and click 🚀 一键全自动配齐（CUDA + FFmpeg + 模型） ("set everything up"). The CUDA runtime, FFmpeg and the models are downloaded for you.
+3. Double-click `启动Tela创作中台.bat`. Keep the background console window open while using the app.
+4. Open **模型管家 (Model Manager)** to either link an existing ComfyUI models directory or download a hardware-matched bundle (NVFP4 on RTX 50 series, INT4 on RTX 30/40 series, or full 21 GB INT8 with Tela's 50-layer block streaming).
 
-   To run the wizard again later, click 🧭 向导 at the top.
+## Key Features
 
-## How to use
-
-Switch between the three panels at the top, upload your files, describe what you want and click generate.
-
-- **视频换人 (character swap)**: upload a reference image of the character and the source video. Fill in 原视频里要换掉谁 (who to replace; leave it empty for a single-person video) and 换成什么样的角色 (the new character), pick the character type (真人写实 realistic, 3D卡通/Q版 3D cartoon, 二次元动漫 anime) and click 🎭 开始人物替换. The prompt is written for you. To edit it, open ✍️ 高级.
-- **超清生图 (image)**: describe the picture, optionally add up to 9 reference images and click 🎨 生成超清大图. Output is 4 MP, 8 MP or 16 MP.
-- **视频与多参 (video)**: three modes. 文生 / 单图 generates a video from text or one image. 多参组合 (Ref2VA) takes up to 12 images, videos and audio files as references. 首尾帧 (FL2VA) takes a start frame and an end frame, and the AI generates the motion in between. The videos have sound.
-
-If you do not know how to write a prompt, there are two ways around it:
-
-- Open 📖 用法与提示词宝典 at the top. It has ready-made templates and examples, and one click fills them in.
-- Click ⚙ in the top right corner and enter an OpenAI-compatible endpoint, an API key and a model name (Zhipu, DeepSeek, Qwen, OpenAI and Ollama all work). After you save, 🤖 AI 写提示词 appears in the image and video panels and 🤖 AI识别 in the swap panel, and the model writes the prompt from your images. Every generation feature also works without this.
-
-When the AI assist is on, your reference images and video screenshots are sent to the provider you configured. Recognizing images requires a vision model.
-
-Results are saved to `outputs\` inside the tela folder. 📂 作品夹 at the top opens it.
+- **Dual Workspaces**: Switch between **Beginner Mode** (3-step flow with LoRA selection, AI prompt helpers, and live hardware guard) and **Pro Mode** (ordered `01 Model -> 02 Inputs/Prompt -> 03 Official Canvas/Windowing -> 04 Sampling Recipes` pipeline).
+- **Character Swap**: Frame-locked side-by-side & draggable curtain comparison, aspect-preserving center crop, 5-second preview or unlimited full-length swap, anti-bleed controls.
+- **Video Generation**: Standard T2V/I2V, Multi-Ref (`≤9 images + 1 video + 1 audio`), and First/Last Frame (FL2VA). Official `0.4 / 0.5 / 0.7 / 0.98 / 1.5 / 2.0 MP` resolution ladder, decimal durations (e.g. `2.5s`) auto-snapping to the nearest `17k+5` frame grid, unlimited long-video Context Window durations, and `v0.4.7` `--crf` / `--pix-fmt` / `--cuda-graph` / `vae-video-enc` controls in Pro Mode.
+- **Sampling Recipes & ComfyUI Importer**: Built-in CZX 15-step progressive, LightX2V 8-step, Pika 6-step, and Native 25-step + TeaCache presets, interactive SVG `--knots` Sigmas editor, and a ComfyUI JSON extractor that pulls high-value quality parameters and saves them persistently.
+- **16MP Still Image**: Defaults to native **H3-Image** (6-step PDD with `--audio none` and Ostris 2D Image VAE), automatically falling back to a video checkpoint single-frame only if H3-Image is not installed; includes corrected aspect grids (`4MP / 8MP / 16MP`) and one-click handoff to Swap or Video.
 
 ## License
 
