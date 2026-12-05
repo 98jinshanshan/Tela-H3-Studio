@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Model registry, safetensors compatibility inspector, and bundle resolver for Tela Studio v0.3.1."""
+"""Model registry, safetensors compatibility inspector, and bundle resolver for Tela Studio v0.3.3."""
 
 from __future__ import annotations
 
@@ -523,8 +523,8 @@ def inspect_safetensors_header(file_path: Path, gpu_cc: int = 0) -> dict[str, An
     if not info["is_h3_family"]:
         return info
 
-    has_adaln_table = any("adaln_t_table" in k for k in keys)
-    has_time_embedder = any("time_embedder." in k for k in keys)
+    has_adaln_table = any(("adaln_t_table" in k or "time_embedder.table" in k) for k in keys)
+    has_time_embedder = any(("time_embedder." in k and "time_embedder.table" not in k) for k in keys)
     has_nvfp4_scales = any("weight_scale_2" in k for k in keys[:150])
     has_int4_qweight = any(("q_weight" in k or "qweight" in k) for k in keys[:150])
     has_audio_proj = any("audio_proj" in k or "audio_out" in k for k in keys)

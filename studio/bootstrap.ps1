@@ -1,4 +1,4 @@
-﻿# Tela Studio v0.3.1 全环境自适应启动引导引擎 (UTF-8 with BOM)
+﻿# Tela Studio v0.3.3 全环境自适应启动引导引擎 (UTF-8 with BOM)
 $ErrorActionPreference = "Continue"
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $OutputEncoding = [System.Text.Encoding]::UTF8
@@ -6,10 +6,10 @@ $OutputEncoding = [System.Text.Encoding]::UTF8
 
 $RootDir = Split-Path -Parent $PSScriptRoot
 Set-Location -Path $RootDir
-$Host.UI.RawUI.WindowTitle = "Tela Studio · MiniMax-H3 创作中台 v0.3.1"
+$Host.UI.RawUI.WindowTitle = "Tela Studio · MiniMax-H3 创作中台 v0.3.3"
 
 Write-Host "============================================================" -ForegroundColor Cyan
-Write-Host "  Tela Studio · MiniMax-H3 创作中台 v0.3.1" -ForegroundColor Cyan
+Write-Host "  Tela Studio · MiniMax-H3 创作中台 v0.3.3" -ForegroundColor Cyan
 Write-Host "============================================================" -ForegroundColor Cyan
 
 function Test-WorkingPython([string]$ExePath) {

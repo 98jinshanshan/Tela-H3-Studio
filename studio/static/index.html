@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Tela Studio v0.3.1</title>
+<title>Tela Studio v0.3.3</title>
 <style>
   :root {
     --bg: #F6F7F9;
@@ -220,6 +220,112 @@
   .oom-bar.warn { border-color: var(--amber-l); background: var(--amber-s); color: #92400E; }
   .oom-bar.err { border-color: var(--red-l); background: var(--red-s); color: var(--red); }
 
+  .conflict-box { display: flex; flex-direction: column; gap: 6px; }
+  .conflict-item {
+    padding: 8px 11px; border-radius: 10px; font-size: 12px; line-height: 1.45;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    border: 1px solid var(--line); background: var(--surface);
+  }
+  .conflict-item.err { border-color: var(--red-l); background: var(--red-s); color: var(--red); }
+  .conflict-item.warn { border-color: var(--amber-l); background: var(--amber-s); color: #92400E; }
+  .conflict-item.info { border-color: var(--blue-l); background: var(--blue-s); color: var(--blue); }
+  .conflict-msg { display: flex; align-items: flex-start; gap: 6px; min-width: 0; flex: 1; }
+  .layer-tag {
+    font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 5px;
+    background: rgba(17,24,39,0.08); flex-shrink: 0; margin-top: 1px;
+  }
+  .conflict-item.err .layer-tag { background: rgba(220,38,38,0.14); color: var(--red); }
+  .conflict-item.warn .layer-tag { background: rgba(217,119,6,0.14); color: #92400E; }
+  .sync-note {
+    padding: 7px 11px; border-radius: 9px; font-size: 12px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    background: var(--blue-s); border: 1px solid var(--blue-l); color: var(--blue);
+  }
+  .expert-pill {
+    display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600;
+    padding: 3px 9px; border-radius: 99px; border: 1px solid var(--line);
+    background: var(--soft); color: var(--ink-2); cursor: pointer; user-select: none;
+  }
+  .expert-pill.on { background: var(--amber-s); border-color: var(--amber-l); color: #92400E; }
+  .recipe-strip {
+    background: linear-gradient(135deg, #EEF4FF 0%, #F5F3FF 100%);
+    border: 1.5px solid #93C5FD; border-radius: 12px;
+    padding: 11px 12px; display: flex; flex-direction: column; gap: 8px;
+    box-shadow: 0 2px 10px rgba(37, 99, 235, 0.08);
+  }
+  .recipe-hd { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .recipe-badge-hd {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 12px; font-weight: 700; color: #1E40AF;
+  }
+  .recipe-grid {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px;
+  }
+  .rcard {
+    position: relative; height: 54px; padding: 7px 9px; border-radius: 10px;
+    border: 1.5px solid #C7D9FE; background: #FFFFFF; color: var(--ink);
+    display: flex; flex-direction: column; justify-content: center; gap: 2px;
+    text-align: left; cursor: pointer; transition: 0.14s; min-width: 0;
+  }
+  .rcard:hover {
+    border-color: var(--blue); background: #F8FBFF;
+    transform: translateY(-1px); box-shadow: 0 3px 9px rgba(37, 99, 235, 0.14);
+  }
+  .rcard.active {
+    background: linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%);
+    border-color: #1D4ED8; color: #FFFFFF;
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.30);
+  }
+  .rcard-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; width: 100%; }
+  .rcard-t { font-size: 12.2px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rcard-tag {
+    font-size: 9.5px; font-weight: 700; padding: 1px 5px; border-radius: 99px;
+    background: #DBEAFE; color: #1D4ED8; flex-shrink: 0;
+  }
+  .rcard.active .rcard-tag { background: rgba(255,255,255,0.22); color: #FFFFFF; }
+  .rcard-s { font-size: 10.5px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rcard.active .rcard-s { color: rgba(255,255,255,0.86); }
+  .recipe-hover-tip {
+    font-size: 11.5px; line-height: 1.45; color: #1E3A8A;
+    background: rgba(255, 255, 255, 0.78); border: 1px solid #BFDBFE;
+    border-radius: 8px; padding: 6px 9px; min-height: 30px;
+  }
+  .custom-recipe-row {
+    display: flex; align-items: center; gap: 6px; padding-top: 2px;
+  }
+  .field-err { border-color: var(--red) !important; box-shadow: 0 0 0 2.5px rgba(220,38,38,0.14) !important; background: #FFF8F8 !important; }
+  .field-warn { border-color: var(--amber) !important; box-shadow: 0 0 0 2.5px rgba(217,119,6,0.14) !important; background: #FFFDF5 !important; }
+  .field-hint { font-size: 11px; line-height: 1.35; margin-top: 4px; color: var(--ink-3); }
+  .field-hint.err { color: var(--red); font-weight: 600; }
+  .field-hint.warn { color: #B45309; font-weight: 600; }
+  .pf-snap {
+    display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 12px; border-radius: 10px;
+    background: var(--soft); border: 1px solid var(--line); font-size: 12px; color: var(--ink-2);
+  }
+  .pf-chip {
+    background: #fff; border: 1px solid var(--line); border-radius: 7px; padding: 2px 8px; font-size: 11.5px;
+  }
+  .vram-tier-box {
+    background: #F8FAFC; border: 1px solid var(--line); border-radius: 10px;
+    padding: 10px 11px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .vram-tier-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .vtcard {
+    border: 1.5px solid #CBD5E1; background: #FFFFFF; border-radius: 9px;
+    padding: 7px 6px; text-align: center; cursor: pointer; transition: 0.14s;
+    display: flex; flex-direction: column; gap: 2px; align-items: center;
+  }
+  .vtcard:hover { border-color: #60A5FA; background: #EFF6FF; }
+  .vtcard.active {
+    background: linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%);
+    border-color: #1D4ED8; color: #FFFFFF; box-shadow: 0 3px 10px rgba(37, 99, 235, 0.26);
+  }
+  .vtcard-t { font-size: 12px; font-weight: 700; }
+  .vtcard-v { font-size: 11.5px; font-weight: 700; color: var(--blue); }
+  .vtcard.active .vtcard-v { color: #DBEAFE; }
+  .vtcard-s { font-size: 10px; color: var(--ink-3); }
+  .vtcard.active .vtcard-s { color: rgba(255,255,255,0.85); }
+
   /* ================= LAYOUTS ================= */
   .b-layout {
     max-width: 1360px; margin: 0 auto; padding: 20px 24px 36px;
@@ -389,7 +495,7 @@
 <header class="topbar">
   <div class="top-l">
     <div class="logo">T</div>
-    <span class="brand">Tela Studio <span class="ver-tag mono" id="verTag">v0.3.1</span></span>
+    <span class="brand">Tela Studio <span class="ver-tag mono" id="verTag">v0.3.3</span></span>
     <button class="gpu-chip" onclick="openModal('modelsModal')">
       <span class="dot" id="topDot"></span>
       <span id="topGpuTxt">正在检测显卡与内存...</span>
@@ -573,7 +679,7 @@
         <div class="step-hd">
           <div class="step-t"><span class="step-n">2</span>描述画面与声音</div>
           <div style="display:flex;gap:5px;">
-            <button class="btn btn-sm" onclick="insertCutSymbol()" title="多镜分切符">+ ||</button>
+            <button class="btn btn-sm" onclick="insertCutSymbol()" title="插入 || 分窗符：仅在需要分段接力生成时使用；不加 || 默认整段一次直出">+ ||</button>
             <button class="btn btn-sm btn-blue" onclick="aiVideoPrompt(this)">AI 帮我写</button>
           </div>
         </div>
@@ -638,6 +744,12 @@
               <option value="none">静音输出</option>
             </select>
           </div>
+        </div>
+        <div>
+          <div class="lbl"><span>推理流派 / 画质配方</span><span class="sub">与专业模式实时互通</span></div>
+          <select id="bVidRecipe" onchange="onBeginnerRecipeChange(this.value)">
+            <option value="">自动推荐（省心防爆）</option>
+          </select>
         </div>
         <div>
           <div class="lbl">切换 LoRA（加速 / 自定义风格）</div>
@@ -709,6 +821,13 @@
       </div>
     </div>
 
+    <!-- Pro-to-Beginner Sync Notice + Real-Time Conflict Guard (Beginner) -->
+    <div class="sync-note hidden" id="bProSyncNote">
+      <span id="bProSyncTxt">当前沿用专业模式流派参数（已开启显存安全保护）</span>
+      <button class="btn btn-sm" onclick="resetBeginnerAuto()">恢复新手自动</button>
+    </div>
+    <div class="conflict-box hidden" id="bConflictBox"></div>
+
     <!-- Real-Hardware OOM Guard Bar (Beginner) -->
     <div class="oom-bar" id="bOomBar">
       <span id="bOomTxt">正在检测显卡与内存状态...</span>
@@ -732,19 +851,36 @@
     <div id="p-video" class="stack hidden">
       <section class="card" id="pv-1">
         <div class="pipe-hd">
-          <div class="step-t"><span class="pipe-tag mono">01</span>模型与底座</div>
-          <button class="btn btn-sm" onclick="openModal('modelsModal')">模型管家</button>
+          <div class="step-t"><span class="pipe-tag mono">01</span>流派、模型与底座</div>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;">
+            <button class="btn btn-sm" onclick="saveCurrentAsRecipe()">存为配方</button>
+            <button class="btn btn-sm btn-blue" onclick="openModal('comfyModal')">导入 ComfyUI</button>
+            <button class="btn btn-sm" onclick="openModal('modelsModal')">模型管家</button>
+          </div>
         </div>
         <div class="stack" style="gap:10px;">
+          <div class="recipe-strip">
+            <div class="recipe-hd">
+              <span class="recipe-badge-hd">⚡ 推理流派（等宽快捷切换 · 悬停看详细说明）</span>
+              <span class="sub" style="color:#3B82F6;">与新手模式实时同步</span>
+            </div>
+            <div class="recipe-grid" id="recipePillRow"></div>
+            <div class="recipe-hover-tip" id="recipeHoverTip">💡 鼠标移到上方流派按钮可查看完整参数说明与适用场景；不选流派时可直接在下方手动调参，防呆引擎将自动拦截冲突组合。</div>
+            <div class="custom-recipe-row hidden" id="customRecipeWrap">
+              <span class="sub" style="white-space:nowrap;color:#1E40AF;font-weight:600;">自定义/导入配方：</span>
+              <select id="customRecipeSel" style="flex:1;padding:5px 8px;font-size:12px;" onchange="if(this.value)applyRecipe(this.value)"></select>
+              <button class="btn btn-sm btn-red" onclick="deleteSelectedCustomRecipe()">删除</button>
+            </div>
+          </div>
           <div class="g2">
             <div>
               <div class="lbl">主模型 DiT</div>
-              <select id="pvCkpt" onchange="refreshOom();updateCli()"></select>
+              <select id="pvCkpt" onchange="onVideoCkptChange()"></select>
             </div>
             <div>
               <div class="lbl">DiT 精度 &amp; 注意力精度</div>
               <div style="display:flex;gap:6px;">
-                <select id="pvDitQuant" onchange="refreshOom();updateCli()" style="flex:1;">
+                <select id="pvDitQuant" onchange="markProCustom();schedulePreview()" style="flex:1;">
                   <option value="auto">DiT 自动</option>
                   <option value="nvfp4">nvfp4 (50系)</option>
                   <option value="nvfp4a8">nvfp4a8</option>
@@ -752,7 +888,7 @@
                   <option value="int8">int8</option>
                   <option value="bf16">bf16</option>
                 </select>
-                <select id="pvAttnQuant" onchange="updateCli()" style="width:94px;">
+                <select id="pvAttnQuant" onchange="markProCustom();schedulePreview()" style="width:94px;">
                   <option value="auto">Attn 自动</option>
                   <option value="fp8">attn=fp8</option>
                   <option value="int8">attn=int8</option>
@@ -763,7 +899,7 @@
           <div class="g2">
             <div>
               <div class="lbl">文本编码器 (Text Encoder)</div>
-              <select id="pvTextEnc" onchange="updateCli()"></select>
+              <select id="pvTextEnc" onchange="schedulePreview()"></select>
             </div>
             <div>
               <div class="lbl">主 LoRA + 强度</div>
@@ -779,19 +915,19 @@
               <div>
                 <div class="lbl">副 LoRA + 强度</div>
                 <div style="display:flex;gap:6px;">
-                  <select id="pvLora2" onchange="updateCli()" style="flex:1;"></select>
-                  <input type="number" id="pvLora2Str" class="mono" value="0.8" step="0.1" min="0" max="2.0" style="width:58px;" oninput="updateCli()" />
+                  <select id="pvLora2" onchange="markProCustom();schedulePreview()" style="flex:1;"></select>
+                  <input type="number" id="pvLora2Str" class="mono" value="0.8" step="0.1" min="0" max="2.0" style="width:58px;" oninput="markProCustom();schedulePreview()" />
                 </div>
               </div>
               <div>
                 <div class="lbl">pi-H3 DWD 适配器</div>
-                <select id="pvDwd" onchange="updateCli()"></select>
+                <select id="pvDwd" onchange="onVideoDwdChange()"></select>
               </div>
             </div>
             <div class="g3" style="margin-top:9px;">
               <div>
                 <div class="lbl">LoRA 挂载模式</div>
-                <select id="pvLoraMode" onchange="updateCli()">
+                <select id="pvLoraMode" onchange="markProCustom();schedulePreview()">
                   <option value="auto">auto (自动)</option>
                   <option value="branch">branch (低比特)</option>
                   <option value="fold">fold (INT8融合)</option>
@@ -799,7 +935,7 @@
               </div>
               <div>
                 <div class="lbl">VAE 编码 (enc)</div>
-                <select id="pvVaeEnc" onchange="updateCli()">
+                <select id="pvVaeEnc" onchange="schedulePreview()">
                   <option value="auto">auto (默认 int8)</option>
                   <option value="int8">vae-video-enc=int8</option>
                   <option value="fp16">vae-video-enc=fp16</option>
@@ -807,7 +943,7 @@
               </div>
               <div>
                 <div class="lbl">VAE 解码 (dec)</div>
-                <select id="pvVaeDec" onchange="updateCli()">
+                <select id="pvVaeDec" onchange="schedulePreview()">
                   <option value="int8">int8 (默认推荐)</option>
                   <option value="int4">int4 (仅30系省显存)</option>
                 </select>
@@ -821,7 +957,7 @@
         <div class="pipe-hd">
           <div class="step-t"><span class="pipe-tag mono">02</span>素材、剧本与音轨</div>
           <div style="display:flex;gap:5px;">
-            <button class="btn btn-sm" onclick="insertCutSymbol()">+ ||</button>
+            <button class="btn btn-sm" onclick="insertCutSymbol()" title="插入 || 分窗符：仅在需要分段接力生成时使用；不加 || 默认整段一次直出">+ ||</button>
             <button class="btn btn-sm" onclick="fillVidTemplate()">官方模板</button>
             <button class="btn btn-sm btn-blue" onclick="aiVideoPrompt(this)">AI 写词 / 扩写</button>
           </div>
@@ -932,9 +1068,9 @@
             <div>
               <div class="lbl">长视频分窗模式 (MultiDiffusion)</div>
               <select id="pvWinMode" onchange="onWinModeChange('pv')">
-                <option value="auto" selected>自动按真实显存决定（推荐）</option>
-                <option value="off">强制单次直出（无切窗）</option>
-                <option value="manual">手动指定滑窗参数</option>
+                <option value="auto" selected>智能（默认整段直出·含||分窗）</option>
+                <option value="off">强制整段直出（不分窗）</option>
+                <option value="manual">手动滑窗（需配合||分段）</option>
               </select>
             </div>
             <div>
@@ -953,8 +1089,8 @@
             </div>
           </div>
           <div class="g2 hidden" id="pvWinManualRow">
-            <div><div class="lbl">窗口帧数 (--window-frames)</div><input type="number" class="mono" id="pvWinF" value="141" min="73" step="17" oninput="updateCli()" /></div>
-            <div><div class="lbl">重叠帧数 (--window-overlap)</div><input type="number" class="mono" id="pvWinO" value="39" min="17" step="17" oninput="updateCli()" /></div>
+            <div><div class="lbl">窗口帧数 (17k+5 网格)</div><input type="number" class="mono" id="pvWinF" value="141" min="73" step="17" onchange="snapWindowInputs('pv')" oninput="schedulePreview()" /></div>
+            <div><div class="lbl">重叠帧数 (17j+5 网格)</div><input type="number" class="mono" id="pvWinO" value="39" min="22" step="17" onchange="snapWindowInputs('pv')" oninput="schedulePreview()" /></div>
           </div>
           <details class="fold">
             <summary>v0.4.7 封装画质与内核加速（CRF / 色彩格式 / CUDA Graph）</summary>
@@ -993,45 +1129,46 @@
 
       <section class="card" id="pv-4">
         <div class="pipe-hd">
-          <div class="step-t"><span class="pipe-tag mono">04</span>采样配方与画质</div>
-          <div style="display:flex;gap:6px;">
-            <button class="btn btn-sm" onclick="saveCurrentAsRecipe()">存为配方</button>
-            <button class="btn btn-sm btn-blue" onclick="openModal('comfyModal')">导入 ComfyUI 配方</button>
-          </div>
+          <div class="step-t"><span class="pipe-tag mono">04</span>采样微调与防冲突</div>
+          <label class="expert-pill" id="pvExpertPill" title="关闭时自动联动清空冲突参数；开启后允许自由混搭实验（仍拦截必崩硬冲突）">
+            <input type="checkbox" id="pvExpertOverride" onchange="toggleExpertOverride(this.checked)" style="width:auto;margin:0;" />
+            <span id="pvExpertLbl">防呆联动中</span>
+          </label>
         </div>
         <div class="stack" style="gap:10px;">
-          <div class="pill-row" id="recipePillRow"></div>
           <div class="g3">
             <div>
               <div class="lbl">采样器</div>
-              <select id="pvSampler" onchange="updateCli()">
+              <select id="pvSampler" onchange="onSamplerChange()">
                 <option value="auto">自动</option>
                 <option value="euler">euler</option>
                 <option value="lcm">lcm</option>
                 <option value="piflow">piflow</option>
               </select>
+              <div class="field-hint hidden" id="pvSamplerHint"></div>
             </div>
             <div>
               <div class="lbl">步数 (0=自动)</div>
-              <input type="number" class="mono" id="pvSteps" value="0" min="0" max="60" oninput="updateCli()" />
+              <input type="number" class="mono" id="pvSteps" value="0" min="0" max="60" oninput="onStepsInput()" />
             </div>
             <div>
               <div class="lbl">Shift (视/音)</div>
-              <input type="text" class="mono" id="pvShift" placeholder="如 6/3" oninput="updateCli()" />
+              <input type="text" class="mono" id="pvShift" placeholder="如 6/3" oninput="markProCustom();schedulePreview()" />
             </div>
           </div>
           <div class="g3">
             <div>
               <div class="lbl">CFG (1.0=关)</div>
-              <input type="number" class="mono" id="pvCfg" value="1.0" step="0.5" min="1.0" max="7.0" oninput="document.getElementById('pvNegWrap').classList.toggle('hidden',Number(this.value)<=1);updateCli()" />
+              <input type="number" class="mono" id="pvCfg" value="1.0" step="0.5" min="1.0" max="7.0" oninput="onCfgInput()" />
+              <div class="field-hint hidden" id="pvCfgHint"></div>
             </div>
             <div>
               <div class="lbl">随机种子 (-1随机)</div>
-              <input type="number" class="mono" id="pvSeed" value="-1" oninput="updateCli()" />
+              <input type="number" class="mono" id="pvSeed" value="-1" oninput="schedulePreview()" />
             </div>
             <div>
               <div class="lbl">TeaCache 步间缓存</div>
-              <select id="pvStepCache" onchange="updateCli()">
+              <select id="pvStepCache" onchange="onStepCacheChange()">
                 <option value="off">关闭</option>
                 <option value="tea">tea (≥15步推荐)</option>
                 <option value="taylor">taylor</option>
@@ -1047,13 +1184,14 @@
               <span class="mono" id="pvSigSt" style="color:var(--ink-3);">自动</span>
             </div>
             <svg id="pvSigSvg" width="100%" height="58" viewBox="0 0 400 58" preserveAspectRatio="none"></svg>
-            <input type="text" class="mono" id="pvKnots" style="font-size:11.5px;" placeholder="例如：1,0.99,0.975,0.95,0.915,0.87,0.81,0.735,0.645,0.545,0.435,0.325,0.22,0.13,0.055,0" oninput="drawSig();updateCli()" />
+            <input type="text" class="mono" id="pvKnots" style="font-size:11.5px;" placeholder="例如：1,0.99,0.975,0.95,0.915,0.87,0.81,0.735,0.645,0.545,0.435,0.325,0.22,0.13,0.055,0" oninput="onKnotsInput()" />
+            <div class="field-hint hidden" id="pvKnotsHint"></div>
           </div>
 
           <div class="g3">
             <div>
               <div class="lbl">Spark 稀疏注意力</div>
-              <select id="pvSpark" onchange="updateCli()">
+              <select id="pvSpark" onchange="markProCustom();enforceManualFoolproofing();schedulePreview()">
                 <option value="auto">自动 (推荐开)</option>
                 <option value="on">强制开启</option>
                 <option value="off">关闭 (Dense)</option>
@@ -1062,18 +1200,19 @@
             <div>
               <div class="lbl">Tau / Warmup</div>
               <div style="display:flex;gap:5px;">
-                <input type="number" class="mono" id="pvTau" placeholder="1.3" step="0.1" oninput="updateCli()" />
-                <input type="number" class="mono" id="pvWarm" placeholder="0.2" step="0.05" oninput="updateCli()" />
+                <input type="number" class="mono" id="pvTau" placeholder="1.3" step="0.1" oninput="markProCustom();schedulePreview()" />
+                <input type="number" class="mono" id="pvWarm" placeholder="0.2" step="0.05" oninput="markProCustom();enforceManualFoolproofing();schedulePreview()" />
               </div>
             </div>
             <div>
               <div class="lbl">Min Rows</div>
-              <input type="number" class="mono" id="pvMinRows" placeholder="12288" step="1024" oninput="updateCli()" />
+              <input type="number" class="mono" id="pvMinRows" placeholder="12288" step="1024" oninput="markProCustom();schedulePreview()" />
             </div>
           </div>
+          <div class="field-hint hidden" id="pvSparkHint" style="margin-top:-4px;"></div>
           <div>
-            <div class="lbl">附加 CLI 参数（可选）</div>
-            <input type="text" class="mono" id="pvExtra" placeholder="如 --cuda-graph on" oninput="updateCli()" />
+            <div class="lbl">附加 CLI 参数（可选，重复受保护项将提示）</div>
+            <input type="text" class="mono" id="pvExtra" placeholder="如 --cuda-graph on" oninput="schedulePreview()" />
           </div>
         </div>
       </section>
@@ -1090,7 +1229,7 @@
           <div class="g2">
             <div>
               <div class="lbl">Ref2VA 主模型</div>
-              <select id="psCkpt" onchange="refreshOom();updateCli()"></select>
+              <select id="psCkpt" onchange="onSwapCkptChange()"></select>
             </div>
             <div>
               <div class="lbl">加速 / 风格 LoRA + 强度</div>
@@ -1100,18 +1239,29 @@
               </div>
             </div>
           </div>
-          <div class="g2">
+          <div class="g3">
             <div>
-              <div class="lbl">文本编码器</div>
-              <select id="psTextEnc" onchange="updateCli()"></select>
+              <div class="lbl">DiT 精度</div>
+              <select id="psDitQuant" onchange="schedulePreview()">
+                <option value="auto">DiT 自动</option>
+                <option value="nvfp4">nvfp4 (50系)</option>
+                <option value="nvfp4a8">nvfp4a8</option>
+                <option value="w4a8">w4a8 (INT4)</option>
+                <option value="int8">int8</option>
+              </select>
             </div>
             <div>
-              <div class="lbl">参考 Token 裁剪 (--ref-tokens)</div>
-              <select id="psRefTokens" onchange="updateCli()">
-                <option value="full">full (完整参考，最高保真)</option>
-                <option value="codec">codec (CodecOPSD 提速 1.8×)</option>
-                <option value="pcrg">pcrg (动态阈值裁剪)</option>
+              <div class="lbl">文本编码器</div>
+              <select id="psTextEnc" onchange="schedulePreview()"></select>
+            </div>
+            <div>
+              <div class="lbl">参考 Token 裁剪</div>
+              <select id="psRefTokens" onchange="enforceManualFoolproofing();schedulePreview()">
+                <option value="full">full (完整参考)</option>
+                <option value="codec">codec (提速 1.8×)</option>
+                <option value="pcrg">pcrg (动态裁剪)</option>
               </select>
+              <div class="field-hint hidden" id="psRefTokHint"></div>
             </div>
           </div>
         </div>
@@ -1231,14 +1381,36 @@
           <div class="g3">
             <div>
               <div class="lbl">音轨策略</div>
-              <select id="psAudio" onchange="updateCli()">
+              <select id="psAudio" onchange="schedulePreview()">
                 <option value="auto">自动继承原声</option>
                 <option value="generate">AI 重新配音</option>
                 <option value="none">静音</option>
               </select>
             </div>
-            <div><div class="lbl">步数 (0=自动)</div><input type="number" class="mono" id="psSteps" value="0" min="0" max="50" oninput="updateCli()" /></div>
-            <div><div class="lbl">随机种子</div><input type="number" class="mono" id="psSeed" value="1489" oninput="updateCli()" /></div>
+            <div>
+              <div class="lbl">长视频分窗模式</div>
+              <select id="psWinMode" onchange="onWinModeChange('ps')">
+                <option value="auto" selected>自动滑窗 (推荐)</option>
+                <option value="off">强制单次直出</option>
+                <option value="manual">手动指定滑窗</option>
+              </select>
+            </div>
+            <div>
+              <div class="lbl">Spark 稀疏注意力</div>
+              <select id="psSpark" onchange="schedulePreview()">
+                <option value="auto">自动 (推荐开)</option>
+                <option value="on">强制开启</option>
+                <option value="off">关闭 (Dense)</option>
+              </select>
+            </div>
+          </div>
+          <div class="g2 hidden" id="psWinManualRow">
+            <div><div class="lbl">窗口帧数 (17k+5)</div><input type="number" class="mono" id="psWinF" value="141" min="73" step="17" onchange="snapWindowInputs('ps')" oninput="schedulePreview()" /></div>
+            <div><div class="lbl">重叠帧数 (17j+5)</div><input type="number" class="mono" id="psWinO" value="39" min="22" step="17" onchange="snapWindowInputs('ps')" oninput="schedulePreview()" /></div>
+          </div>
+          <div class="g2">
+            <div><div class="lbl">步数 (0=自动匹配 LoRA)</div><input type="number" class="mono" id="psSteps" value="0" min="0" max="50" oninput="schedulePreview()" /></div>
+            <div><div class="lbl">随机种子</div><input type="number" class="mono" id="psSeed" value="1489" oninput="schedulePreview()" /></div>
           </div>
           <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--ink-2);">
             <label style="display:flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="psKeepBg" checked onchange="updateSwapCustomPreview()" /> 保留原背景与光影</label>
@@ -1294,7 +1466,7 @@
           <div class="g2">
             <div>
               <div class="lbl">生图主模型</div>
-              <select id="piCkpt" onchange="updateImgEngineBadge();refreshOom();updateCli()"></select>
+              <select id="piCkpt" onchange="updateImgEngineBadge();refreshCompatibilitySelects();schedulePreview()"></select>
             </div>
             <div>
               <div class="lbl">2D 生图 VAE (--image-vae)</div>
@@ -1375,6 +1547,9 @@
       </section>
     </div>
 
+    <!-- Real-Time Conflict & Priority Diagnostics (Pro) -->
+    <div class="conflict-box hidden" id="pConflictBox"></div>
+
     <!-- Real-Hardware OOM Guard Bar (Pro) -->
     <div class="oom-bar" id="pOomBar">
       <span id="pOomTxt">正在检测显卡与内存状态...</span>
@@ -1384,7 +1559,7 @@
     <!-- Execute Bar -->
     <div class="card" style="padding:12px 15px;display:flex;flex-direction:column;gap:9px;">
       <details class="fold" style="padding:6px 10px;">
-        <summary>查看最终 Tela CLI 命令</summary>
+        <summary>查看最终 Tela CLI 命令（后端实时编译，所见即所得）</summary>
         <div class="mono" id="pCliOut" style="font-size:11px;color:var(--ink-2);margin-top:7px;word-break:break-all;line-height:1.5;"></div>
       </details>
       <button class="btn-primary" id="pCta" onclick="submitGeneration()">开始人物替换</button>
@@ -1625,7 +1800,34 @@
 </div>
 
 <!-- ========================================================================= -->
-<!-- MODAL 3: GLOBAL SETTINGS                                                  -->
+<!-- MODAL 3: PRE-FLIGHT FINAL PARAMETER CHECK (BEFORE EVERY LAUNCH)           -->
+<!-- ========================================================================= -->
+<div class="mask" id="preflightModal" onclick="if(event.target===this)closeModal('preflightModal')">
+  <div class="modal" style="max-width:660px;">
+    <div class="modal-h">
+      <div>
+        <div style="font-size:15.5px;font-weight:700;" id="pfTitle">运行前最终参数检查</div>
+        <div class="sub" id="pfSub">已基于实时显存与引擎 L0–L6 优先级规则完成最终体检</div>
+      </div>
+      <button class="btn btn-sm" onclick="closeModal('preflightModal')">关闭</button>
+    </div>
+    <div class="modal-b">
+      <div class="pf-snap mono" id="pfSnap"></div>
+      <div class="conflict-box" id="pfList"></div>
+      <div class="oom-bar" id="pfVramBar"><span id="pfVramTxt"></span></div>
+    </div>
+    <div class="modal-f">
+      <button class="btn" onclick="closeModal('preflightModal')">返回修改</button>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button class="btn btn-blue hidden" id="pfBtnFixAll" onclick="preflightFixAll()">✨ 一键修复全部并复检</button>
+        <button class="btn hidden" id="pfBtnProceed" style="background:var(--blue);color:#fff;border:none;padding:8px 18px;" onclick="confirmPreflightRun()">知晓提示，继续运行</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ========================================================================= -->
+<!-- MODAL 4: GLOBAL SETTINGS                                                  -->
 <!-- ========================================================================= -->
 <div class="mask" id="settingsModal" onclick="if(event.target===this)closeModal('settingsModal')">
   <div class="modal" style="max-width:560px;">
@@ -1647,8 +1849,42 @@
           <option value="auto">自动按显卡容积调度（推荐）</option>
           <option value="speed">极速优先（开启 Spark + TileShare）</option>
           <option value="quality">画质优先（24G+ 启用 FP16 VAE 与 Dense）</option>
-          <option value="low_vram">低显存极限保护（6GB 预算）</option>
+          <option value="low_vram">低显存极限保护（强制压缩预算）</option>
         </select>
+      </div>
+      <div class="vram-tier-box">
+        <div class="lbl" style="margin:0;">
+          <span>显存流式安全线 (<code class="mono">--vram-budget</code>)</span>
+          <span class="sub mono" id="cfgVramCardInfo">读取显卡中...</span>
+        </div>
+        <div class="vram-tier-grid" id="cfgVramTierGrid">
+          <button type="button" class="vtcard" data-mode="low" onclick="selectVramBudgetMode('low')">
+            <span class="vtcard-t">最低保守</span>
+            <span class="vtcard-v mono" id="vtLowVal">-- GB</span>
+            <span class="vtcard-s">后台多开最稳</span>
+          </button>
+          <button type="button" class="vtcard active" data-mode="recommended" onclick="selectVramBudgetMode('recommended')">
+            <span class="vtcard-t">推荐安全</span>
+            <span class="vtcard-v mono" id="vtRecVal">-- GB</span>
+            <span class="vtcard-s">默认防撞共享</span>
+          </button>
+          <button type="button" class="vtcard" data-mode="high" onclick="selectVramBudgetMode('high')">
+            <span class="vtcard-t">最高激进</span>
+            <span class="vtcard-v mono" id="vtHighVal">-- GB</span>
+            <span class="vtcard-s">清后台冲极速</span>
+          </button>
+          <button type="button" class="vtcard" data-mode="custom" onclick="selectVramBudgetMode('custom')">
+            <span class="vtcard-t">手动自定义</span>
+            <span class="vtcard-v mono" id="vtCusVal">自填 GB</span>
+            <span class="vtcard-s">精准微调上限</span>
+          </button>
+        </div>
+        <div class="hidden" id="cfgVramCustomRow" style="display:flex;align-items:center;gap:8px;padding-top:2px;">
+          <span style="font-size:12px;color:var(--ink-2);white-space:nowrap;">手动预算 (GB)：</span>
+          <input type="number" class="mono" id="cfgVramCustomGb" min="4.0" max="96.0" step="0.5" placeholder="例如 22" style="width:110px;background:#fff;" oninput="updateCustomVramBadge()" />
+          <span class="sub mono" id="cfgVramCustomRange">范围：4.0 ~ 30.5 GB</span>
+        </div>
+        <div class="sub" style="line-height:1.45;">安全线不是简单按固定百分比，而是按「物理总显存 − Windows 桌面占用 − 安全缓冲」算出；可随时切换档位或自填数值，视频 / 换人 / 生图全局生效。</div>
       </div>
       <div class="sw-row">
         <span>低内存保护：Qwen3-VL 文本编码器启用 <code class="mono">text=int4</code>（约省 12GB 内存）</span>
@@ -1687,7 +1923,7 @@
 
 <script>
 /* ============================================================================
- * Tela Studio v0.3.0 Frontend State & API Orchestration
+ * Tela Studio v0.3.3 Frontend State & API Orchestration
  * ========================================================================== */
 const VIDEO_SIZES = {
   '0.4':  { '16:9':'832x480',  '9:16':'480x832',  '4:3':'736x544',  '3:4':'544x736',  '1:1':'640x640' },
@@ -1704,6 +1940,7 @@ const IMAGE_SIZES = {
   '1:1|4mp':'2048x2048',  '1:1|8mp':'2816x2816',  '1:1|16mp':'4096x4096',
 };
 
+const PIKA_6STEP_KNOTS = '1.0,0.972973,0.923077,0.8,0.571429,0.333333,0.0';
 let appStatus = null;
 let recipes = [];
 let galleryItems = [];
@@ -1711,6 +1948,10 @@ let activeStageItem = null;
 let mode = 'beginner';
 let task = 'swap';
 let activeRecipeId = '';
+let expertOverride = false;
+let lastPreviewPlan = null;
+let previewTimer = null;
+let previewSeq = 0;
 let mgrPrec = 'int4';
 let mgrPkgs = new Set(['swap']);
 let parsedComfyCache = null;
@@ -1735,7 +1976,8 @@ const state = {
     lastPath: '', lastUrl: '', lastName: '',
     audioPath: '', audioName: '',
     prompt: '', aspect: '16:9', mp: '0.98', seconds: 5,
-    audioMode: 'generate', lora: 'auto', loraStr: 1.0
+    audioMode: 'generate', lora: 'auto', loraStr: 1.0,
+    proCustomized: false
   },
   image: {
     refs: [], // {path, url, name}
@@ -1783,7 +2025,7 @@ async function apiJson(url, opts = {}) {
 async function loadStatus() {
   try {
     appStatus = await apiJson('/api/status');
-    document.getElementById('verTag').textContent = 'v' + (appStatus.version || '0.3.1');
+    document.getElementById('verTag').textContent = 'v' + (appStatus.version || '0.3.3');
     const savedUiMode = appStatus.config?.user_ui_mode;
     if (savedUiMode && !window._booted) mode = savedUiMode === 'pro' ? 'pro' : 'beginner';
     if (!window._booted) {
@@ -1866,9 +2108,70 @@ function renderTopHardware() {
     : '点击右侧「选 / 下模型」关联 ComfyUI 目录或一键下载组合';
 }
 
+function inferLoraFamilyJs(name) {
+  const low = String(name || '').trim().toLowerCase();
+  if (!low || low === 'none' || low === 'auto') return low || 'none';
+  if (low.includes('codecopsd')) return 'codecopsd';
+  if (low.includes('dwd') || low.includes('pi_h3')) return 'dwd';
+  if (low.includes('fl2v_turbo_8step') || low.includes('lightx2v')) return 'lightx2v';
+  if (low.includes('pika')) return low.includes('8step') ? 'pika_8step' : 'pika';
+  return 'style';
+}
+
+function inferCkptPrecisionJs(name) {
+  const low = String(name || '').toLowerCase();
+  if (low.includes('nvfp4')) return 'nvfp4';
+  if (low.includes('int4') || low.includes('w4a4') || low.includes('w4a8')) return 'int4';
+  if (low.includes('bf16')) return 'bf16';
+  return 'int8';
+}
+
+function inferVideoTargetRoleJs() {
+  const ckpt = document.getElementById('pvCkpt')?.value || 'auto';
+  if (ckpt && ckpt !== 'auto') {
+    const low = ckpt.toLowerCase();
+    if (low.includes('ref2v') || low.includes('singularity')) return 'ref2va';
+    return 'fl2va';
+  }
+  const sub = state.video.submode || 'standard';
+  const isPureT2v = sub === 'standard' && !state.video.singlePath && state.video.multiItems.length === 0;
+  return (sub === 'fl2va' || isPureT2v) ? 'fl2va' : 'ref2va';
+}
+
+function buildGroupedLoraHtml(loras, wantRole, allowAuto, isNativeImage = false) {
+  const clean = (loras || []).filter(l => l.role !== 'codecopsd' && l.role !== 'dwd_adapter' && !String(l.filename || '').toLowerCase().includes('codecopsd') && !String(l.filename || '').toLowerCase().includes('dwd'));
+  let html = (allowAuto ? `<option value="auto">自动匹配推荐 LoRA</option>` : '') +
+             `<option value="none">不使用 LoRA（原生去噪）</option>`;
+  const good = [], bad = [];
+  for (const l of clean) {
+    const fam = inferLoraFamilyJs(l.filename);
+    if (isNativeImage) {
+      if (fam === 'style') good.push(l);
+      else bad.push(l);
+    } else if (!wantRole || l.role === wantRole || l.role === 'any' || fam === 'style') {
+      good.push(l);
+    } else {
+      bad.push(l);
+    }
+  }
+  if (good.length) {
+    html += `<optgroup label="✓ 匹配当前底座">` +
+      good.map(l => `<option value="${esc(l.filename)}">${esc(l.filename)} (${l.size_gb}G)</option>`).join('') +
+      `</optgroup>`;
+  }
+  if (bad.length) {
+    const grpLbl = isNativeImage ? '⚠ 视频加速 LoRA（原生生图不适用）' : `⚠ 跨线 LoRA（非 ${String(wantRole).toUpperCase()}）`;
+    html += `<optgroup label="${esc(grpLbl)}">` +
+      bad.map(l => `<option value="${esc(l.filename)}"${expertOverride ? '' : ' disabled'}>${esc(l.filename)} (${l.size_gb}G)</option>`).join('') +
+      `</optgroup>`;
+  }
+  return html;
+}
+
 function populateModelSelectors() {
   const m = appStatus?.models || {};
   const dits = m.available_dit || [];
+  const videoDits = dits.filter(d => d.role !== 'image');
   const loras = m.available_loras || [];
   const tes = m.available_text_encoders || [];
   const vaes = m.available_image_vaes || [];
@@ -1878,33 +2181,19 @@ function populateModelSelectors() {
     `<option value="auto">${esc(autoLabel)}</option>` +
     list.map(d => `<option value="${esc(d.filename)}">${esc(d.filename)} (${d.precision.toUpperCase()} · ${d.size_gb}G)</option>`).join('');
 
-  const optLora = (list, defaultAuto) =>
-    (defaultAuto ? `<option value="auto">自动匹配推荐 LoRA</option>` : '') +
-    `<option value="none">不使用 LoRA（原生去噪）</option>` +
-    list.map(l => `<option value="${esc(l.filename)}">${esc(l.filename)} (${l.size_gb}G)</option>`).join('');
-
   const fillKeep = (id, html, fallback) => {
     const el = document.getElementById(id);
     if (!el) return;
     const prev = el.value;
     el.innerHTML = html;
     if (prev && [...el.options].some(o => o.value === prev)) el.value = prev;
-    else if (fallback && [...el.options].some(o => o.value === fallback)) el.value = fallback;
+    else if (fallback != null && [...el.options].some(o => o.value === fallback)) el.value = fallback;
   };
 
-  fillKeep('pvCkpt', optDit(dits, '自动选择最佳视频底座'), 'auto');
-  fillKeep('psCkpt', optDit(dits.filter(d => d.role !== 'image'), '自动选择 Ref2VA 换人底座'), 'auto');
+  // L1 hard rule: Video & Swap NEVER expose pure image-only checkpoints
+  fillKeep('pvCkpt', optDit(videoDits, '自动选择最佳视频底座'), 'auto');
+  fillKeep('psCkpt', optDit(videoDits, '自动选择 Ref2VA 换人底座'), 'auto');
   fillKeep('piCkpt', optDit(dits, '自动（默认优先 H3-Image，未装时自动降级视频底座）'), 'auto');
-
-  const loraHtmlAuto = optLora(loras, true);
-  const loraHtmlNone = optLora(loras, false);
-  fillKeep('bSwapLora', loraHtmlAuto, state.swap.lora);
-  fillKeep('psLora', loraHtmlAuto, state.swap.lora);
-  fillKeep('bVidLora', loraHtmlAuto, state.video.lora);
-  fillKeep('pvLora', loraHtmlAuto, state.video.lora);
-  fillKeep('pvLora2', `<option value="">无副 LoRA</option>` + loras.map(l => `<option value="${esc(l.filename)}">${esc(l.filename)}</option>`).join(''), '');
-  fillKeep('bImgLora', loraHtmlNone, state.image.lora);
-  fillKeep('piLora', loraHtmlNone, state.image.lora);
 
   const teHtml = `<option value="">默认 Qwen3-VL 32B INT8</option>` +
     tes.map(t => `<option value="${esc(t.filename)}">${esc(t.label)} (${t.size_gb}G)</option>`).join('');
@@ -1921,8 +2210,92 @@ function populateModelSelectors() {
     dwds.map(d => `<option value="${esc(d.filename)}">${esc(d.filename)}</option>`).join('');
   fillKeep('pvDwd', dwdHtml, '');
 
+  const cleanLoras = loras.filter(l => l.role !== 'codecopsd' && l.role !== 'dwd_adapter');
+  fillKeep('pvLora2', `<option value="">无副 LoRA</option>` + cleanLoras.map(l => `<option value="${esc(l.filename)}">${esc(l.filename)}</option>`).join(''), '');
+
+  refreshCompatibilitySelects();
   updateImgEngineBadge();
-  updateCli();
+  syncBeginnerRecipeSelect();
+  schedulePreview();
+}
+
+function refreshCompatibilitySelects() {
+  const m = appStatus?.models || {};
+  const dits = m.available_dit || [];
+  const loras = m.available_loras || [];
+  const cc = appStatus?.env?.doctor?.gpu_cc || 0;
+
+  const fillKeep = (id, html, fallback) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const prev = el.value;
+    el.innerHTML = html;
+    const prevOpt = [...el.options].find(o => o.value === prev && !o.disabled);
+    if (prevOpt) el.value = prev;
+    else if (fallback != null && [...el.options].some(o => o.value === fallback && !o.disabled)) el.value = fallback;
+    else el.value = el.options[0]?.value || '';
+  };
+
+  // Group LoRAs by matching role in BOTH Beginner & Pro!
+  const vidRole = inferVideoTargetRoleJs();
+  const vidLoraHtml = buildGroupedLoraHtml(loras, vidRole, true, false);
+  fillKeep('bVidLora', vidLoraHtml, state.video.lora);
+  fillKeep('pvLora', vidLoraHtml, state.video.lora);
+  state.video.lora = document.getElementById('pvLora')?.value || 'auto';
+
+  const swapLoraHtml = buildGroupedLoraHtml(loras, 'ref2va', true, false);
+  fillKeep('bSwapLora', swapLoraHtml, state.swap.lora);
+  fillKeep('psLora', swapLoraHtml, state.swap.lora);
+  state.swap.lora = document.getElementById('psLora')?.value || 'auto';
+
+  const imgCkpt = document.getElementById('piCkpt')?.value || 'auto';
+  const isNativeImg = imgCkpt === 'auto' ? !!m.has_h3_image_dit : imgCkpt.toLowerCase().includes('image');
+  const imgLoraHtml = buildGroupedLoraHtml(loras, 'image', false, isNativeImg);
+  fillKeep('bImgLora', imgLoraHtml, state.image.lora);
+  fillKeep('piLora', imgLoraHtml, state.image.lora);
+  state.image.lora = document.getElementById('piLora')?.value || 'none';
+
+  // Enforce L0 + L2 quant & LoRA mode legal options for pvDitQuant / psDitQuant / pvLoraMode / pvVaeDec
+  const applyQuantGates = (ckptSelId, quantSelId, loraModeSelId) => {
+    const ckptVal = document.getElementById(ckptSelId)?.value || 'auto';
+    const qSel = document.getElementById(quantSelId);
+    const lmSel = loraModeSelId ? document.getElementById(loraModeSelId) : null;
+    const explicit = ckptVal && ckptVal !== 'auto';
+    const prec = explicit ? inferCkptPrecisionJs(ckptVal) : '';
+    if (qSel) {
+      for (const opt of qSel.options) {
+        const v = opt.value;
+        let dis = false;
+        if ((v === 'nvfp4' || v === 'nvfp4a8') && cc > 0 && cc < 120) dis = true;
+        if (explicit && v !== 'auto') {
+          if (prec === 'nvfp4' && v !== 'nvfp4' && v !== 'nvfp4a8') dis = true;
+          if (prec === 'int4' && v !== 'w4a8') dis = true;
+          if (prec === 'int8' && v !== 'int8') dis = true;
+          if (prec === 'bf16' && v !== 'bf16') dis = true;
+        }
+        opt.disabled = dis;
+      }
+      if (qSel.selectedOptions[0]?.disabled) qSel.value = 'auto';
+    }
+    if (lmSel) {
+      const isLowbit = explicit && (prec === 'nvfp4' || prec === 'int4');
+      for (const opt of lmSel.options) {
+        opt.disabled = isLowbit && opt.value === 'fold';
+      }
+      if (lmSel.selectedOptions[0]?.disabled) lmSel.value = 'auto';
+    }
+  };
+  applyQuantGates('pvCkpt', 'pvDitQuant', 'pvLoraMode');
+  applyQuantGates('psCkpt', 'psDitQuant', null);
+
+  const vdSel = document.getElementById('pvVaeDec');
+  if (vdSel) {
+    for (const opt of vdSel.options) {
+      opt.disabled = cc >= 90 && opt.value === 'int4';
+    }
+    if (vdSel.selectedOptions[0]?.disabled) vdSel.value = 'int8';
+  }
+  enforceManualFoolproofing();
 }
 
 function updateImgEngineBadge() {
@@ -1977,15 +2350,15 @@ function mountStage() {
 function renderProRail() {
   const rails = {
     video: [
-      ['01', '模型与底座', 'DiT · 编码器 · LoRA', 'pv-1'],
+      ['01', '流派与底座', '配方 · DiT · LoRA', 'pv-1'],
       ['02', '素材与剧本', '参考 · AI写词 · 音轨', 'pv-2'],
       ['03', '画布与滑窗', '官方像素 · 长视频', 'pv-3'],
-      ['04', '采样与配方', 'Sigmas · Spark · Comfy', 'pv-4']
+      ['04', '采样与防冲突', 'Sigmas · Spark · 实验', 'pv-4']
     ],
     swap: [
-      ['01', '换人底座', 'Ref2VA · LoRA · 裁剪', 'ps-1'],
+      ['01', '换人底座', 'Ref2VA · 精度 · LoRA', 'ps-1'],
       ['02', '素材与指令', '角色 · 原片 · AI识别', 'ps-2'],
-      ['03', '防残留与精度', '画幅 · 试片 · 柔化', 'ps-3']
+      ['03', '画幅与防爆', '滑窗 · 试片 · 柔化', 'ps-3']
     ],
     image: [
       ['01', '生图底座', 'H3-Image · 2D VAE', 'pi-1'],
@@ -2013,8 +2386,10 @@ function setMode(m, persist = false) {
   document.getElementById('beginnerView').classList.toggle('hidden', m !== 'beginner');
   document.getElementById('proView').classList.toggle('hidden', m !== 'pro');
   mountStage();
-  if (m === 'pro') { renderProRail(); renderRecipePills(); drawSig(); updateCli(); }
-  refreshOom();
+  if (m === 'pro') { renderProRail(); renderRecipePills(); drawSig(); }
+  syncBeginnerRecipeSelect();
+  updateBeginnerSyncBanner();
+  schedulePreview(true);
   if (persist) apiJson('/api/settings', { method: 'POST', body: JSON.stringify({ user_ui_mode: m }) }).catch(() => {});
 }
 
@@ -2029,8 +2404,9 @@ function setTask(t) {
   document.getElementById('bCta').textContent = ctas[t];
   document.getElementById('pCta').textContent = ctas[t];
   mountStage();
-  if (mode === 'pro') { renderProRail(); updateCli(); }
-  refreshOom();
+  if (mode === 'pro') { renderProRail(); }
+  updateBeginnerSyncBanner();
+  schedulePreview(true);
 }
 
 /* ================= SHARED FIELD SYNC (BEGINNER <-> PRO) ================= */
@@ -2093,7 +2469,443 @@ function setVidSubmode(sub) {
     document.getElementById('bv-' + k + '-box').classList.toggle('hidden', map[k] !== sub);
     document.getElementById('pv-' + k + '-box').classList.toggle('hidden', map[k] !== sub);
   });
-  updateCli();
+  if (!expertOverride) {
+    const ckptEl = document.getElementById('pvCkpt');
+    const ckptVal = ckptEl?.value || 'auto';
+    if (ckptVal !== 'auto') {
+      const ckptLow = ckptVal.toLowerCase();
+      const isRef = ckptLow.includes('ref2v') || ckptLow.includes('singularity');
+      if ((sub === 'fl2va' && isRef) || (sub === 'multiref' && !isRef)) {
+        ckptEl.value = 'auto';
+        toast(sub === 'fl2va' ? '首尾帧模式已自动切回匹配 FL2VA 底座' : '多参模式已自动切回匹配 Ref2VA 底座');
+      }
+    }
+    refreshCompatibilitySelects();
+    const curLora = state.video.lora;
+    if (curLora && curLora !== 'auto' && curLora !== 'none') {
+      const role = inferVideoTargetRoleJs();
+      const lLow = curLora.toLowerCase();
+      if ((role === 'fl2va' && lLow.includes('ref2v')) || (role === 'ref2va' && lLow.includes('fl2v'))) {
+        syncVidField('lora', 'auto');
+        return;
+      }
+    }
+  } else {
+    refreshCompatibilitySelects();
+  }
+  schedulePreview();
+}
+
+function alignSamplingForLora(val, silent = false) {
+  if (expertOverride) return;
+  const fam = inferLoraFamilyJs(val);
+  const dwdEl = document.getElementById('pvDwd');
+  if (dwdEl && fam !== 'none') dwdEl.value = '';
+  const clearSparkOverrides = () => {
+    document.getElementById('pvTau').value = '';
+    document.getElementById('pvWarm').value = '';
+    document.getElementById('pvMinRows').value = '';
+  };
+  if (fam === 'pika') {
+    document.getElementById('pvSampler').value = 'lcm';
+    document.getElementById('pvSteps').value = 0;
+    document.getElementById('pvKnots').value = PIKA_6STEP_KNOTS;
+    document.getElementById('pvShift').value = '';
+    document.getElementById('pvCfg').value = 1.0;
+    document.getElementById('pvStepCache').value = 'off';
+    document.getElementById('pvSpark').value = 'on';
+    clearSparkOverrides();
+    activeRecipeId = 'builtin_pika6';
+    state.video.proCustomized = false;
+    if (!silent) toast('已联动对齐 Pika 6步 (LCM + 6步曲线 + 清空旧 warmup)');
+  } else if (fam === 'pika_8step') {
+    document.getElementById('pvSampler').value = 'euler';
+    document.getElementById('pvSteps').value = 8;
+    document.getElementById('pvKnots').value = '';
+    document.getElementById('pvShift').value = '';
+    document.getElementById('pvCfg').value = 1.0;
+    document.getElementById('pvStepCache').value = 'off';
+    document.getElementById('pvSpark').value = 'on';
+    clearSparkOverrides();
+    activeRecipeId = '';
+    state.video.proCustomized = false;
+  } else if (fam === 'lightx2v') {
+    document.getElementById('pvSampler').value = 'euler';
+    document.getElementById('pvSteps').value = 8;
+    document.getElementById('pvKnots').value = '';
+    document.getElementById('pvShift').value = '6/3';
+    document.getElementById('pvCfg').value = 1.0;
+    document.getElementById('pvStepCache').value = 'off';
+    document.getElementById('pvSpark').value = 'on';
+    clearSparkOverrides();
+    activeRecipeId = 'builtin_lightx2v8';
+    state.video.proCustomized = false;
+    if (!silent) toast('已联动对齐 LightX2V 8步 (Euler + Shift 6/3 + 清空旧 Sigmas)');
+  } else if (fam === 'auto') {
+    document.getElementById('pvSampler').value = 'auto';
+    document.getElementById('pvSteps').value = 0;
+    document.getElementById('pvKnots').value = '';
+    document.getElementById('pvShift').value = '';
+    document.getElementById('pvCfg').value = 1.0;
+    document.getElementById('pvStepCache').value = 'off';
+    document.getElementById('pvSpark').value = 'auto';
+    clearSparkOverrides();
+    activeRecipeId = '';
+    state.video.proCustomized = false;
+  } else if (fam === 'none') {
+    const curSamp = document.getElementById('pvSampler').value;
+    const curKnots = document.getElementById('pvKnots').value.trim();
+    const knotCnt = curKnots ? curKnots.split(/[\s,，]+/).filter(Boolean).length - 1 : 0;
+    const hasDwd = !!(dwdEl && dwdEl.value);
+    if (!hasDwd && (curSamp === 'lcm' || curSamp === 'piflow' || (knotCnt > 0 && knotCnt <= 8))) {
+      document.getElementById('pvSampler').value = 'euler';
+      document.getElementById('pvKnots').value = '';
+      document.getElementById('pvSteps').value = 25;
+      document.getElementById('pvShift').value = '';
+      document.getElementById('pvStepCache').value = 'tea';
+      clearSparkOverrides();
+      activeRecipeId = 'builtin_native25_tea';
+      state.video.proCustomized = false;
+      if (!silent) toast('已关闭 LoRA，自动切回原生 25步 Euler + TeaCache');
+    }
+  }
+  document.getElementById('pvNegWrap').classList.toggle('hidden', Number(document.getElementById('pvCfg').value || 1) <= 1);
+  drawSig();
+  renderRecipePills();
+  syncBeginnerRecipeSelect();
+  updateBeginnerSyncBanner();
+}
+
+function onVideoCkptChange() {
+  refreshCompatibilitySelects();
+  const ckpt = document.getElementById('pvCkpt')?.value || 'auto';
+  const low = ckpt.toLowerCase();
+  if (!expertOverride) {
+    const dwdEl = document.getElementById('pvDwd');
+    if (dwdEl && dwdEl.value && ckpt !== 'auto' && (low.includes('nvfp4') || low.includes('int4') || low.includes('ref2v') || low.includes('singularity'))) {
+      dwdEl.value = '';
+      toast('所选底座不支持 pi-H3 DWD，已自动关闭 DWD');
+    }
+    const role = inferVideoTargetRoleJs();
+    const lLow = String(state.video.lora || '').toLowerCase();
+    if ((role === 'fl2va' && lLow.includes('ref2v')) || (role === 'ref2va' && lLow.includes('fl2v'))) {
+      syncVidField('lora', 'auto');
+      return;
+    }
+  }
+  state.video.proCustomized = true;
+  updateBeginnerSyncBanner();
+  schedulePreview();
+}
+
+function onSwapCkptChange() {
+  refreshCompatibilitySelects();
+  schedulePreview();
+}
+
+function onVideoDwdChange() {
+  const dwdVal = document.getElementById('pvDwd')?.value || '';
+  if (dwdVal && !expertOverride) {
+    const dits = appStatus?.models?.available_dit || [];
+    const fl2vaInt8 = dits.find(d => d.role === 'fl2va' && d.precision === 'int8');
+    if (fl2vaInt8) document.getElementById('pvCkpt').value = fl2vaInt8.filename;
+    syncVidField('lora', 'none', { skipAlign: true });
+    document.getElementById('pvLora2').value = '';
+    document.getElementById('pvDitQuant').value = 'auto';
+    document.getElementById('pvSampler').value = 'piflow';
+    document.getElementById('pvSteps').value = 4;
+    document.getElementById('pvKnots').value = '';
+    document.getElementById('pvShift').value = '';
+    document.getElementById('pvCfg').value = 1.0;
+    document.getElementById('pvNegWrap').classList.add('hidden');
+    document.getElementById('pvStepCache').value = 'off';
+    document.getElementById('pvSpark').value = 'on';
+    document.getElementById('pvTau').value = '';
+    document.getElementById('pvWarm').value = '';
+    document.getElementById('pvMinRows').value = '';
+    document.getElementById('pvWinMode').value = 'off';
+    document.getElementById('pvWinManualRow').classList.add('hidden');
+    activeRecipeId = 'builtin_pih3_dwd';
+    state.video.proCustomized = false;
+    refreshCompatibilitySelects();
+    renderRecipePills();
+    syncBeginnerRecipeSelect();
+    updateBeginnerSyncBanner();
+    drawSig();
+    toast('已联动切换至 pi-H3 4步 DWD (FL2VA INT8 + piflow 4步 + 单次直出)');
+  } else if (!dwdVal && activeRecipeId === 'builtin_pih3_dwd') {
+    activeRecipeId = '';
+    if (!expertOverride) {
+      document.getElementById('pvSampler').value = 'auto';
+      document.getElementById('pvSteps').value = 0;
+      document.getElementById('pvWinMode').value = 'auto';
+    }
+    renderRecipePills();
+    syncBeginnerRecipeSelect();
+    updateBeginnerSyncBanner();
+  }
+  schedulePreview();
+}
+
+function markProCustom() {
+  if (task === 'video') {
+    activeRecipeId = '';
+    state.video.proCustomized = true;
+    renderRecipePills();
+    syncBeginnerRecipeSelect();
+    updateBeginnerSyncBanner();
+  }
+}
+
+function onStepsInput() {
+  const s = Number(document.getElementById('pvSteps')?.value || 0);
+  if (s > 0 && !expertOverride && document.getElementById('pvKnots')?.value.trim()) {
+    document.getElementById('pvKnots').value = '';
+    drawSig();
+  }
+  markProCustom();
+  schedulePreview();
+}
+
+function onKnotsInput() {
+  const raw = document.getElementById('pvKnots')?.value.trim() || '';
+  if (raw) {
+    document.getElementById('pvSteps').value = 0;
+    if (!expertOverride) {
+      const fam = inferLoraFamilyJs(state.video.lora);
+      const hasDwd = !!(document.getElementById('pvDwd')?.value);
+      if (hasDwd) {
+        toast('⚠ pi-H3 4步 DWD 模式不能填手动 Sigmas，请留空走 4 步 piflow');
+      } else if (fam === 'lightx2v') {
+        toast('⚠ LightX2V 8步 LoRA 填手动 Sigmas 会覆盖 Shift 6/3，建议留空');
+      }
+    }
+  }
+  drawSig();
+  markProCustom();
+  enforceManualFoolproofing();
+  schedulePreview();
+}
+
+function onCfgInput() {
+  const el = document.getElementById('pvCfg');
+  if (!el) return;
+  let val = Number(el.value || 1.0);
+  if (val > 1.0 && !expertOverride) {
+    const fam = inferLoraFamilyJs(state.video.lora);
+    const hasDwd = !!(document.getElementById('pvDwd')?.value);
+    const wm = document.getElementById('pvWinMode')?.value || 'auto';
+    if (hasDwd || fam === 'pika' || fam === 'pika_8step' || fam === 'lightx2v') {
+      el.value = '1.0';
+      val = 1.0;
+      toast('⛔ 防呆拦截：蒸馏 LoRA / pi-H3 DWD 仅支持 CFG=1.0（拉高会过曝崩坏，开启「自由实验模式」可强制解锁）');
+    } else if (wm === 'manual') {
+      el.value = '1.0';
+      val = 1.0;
+      toast('⛔ 防呆拦截：手动分窗与 CFG > 1.0 引擎级互斥，请先关闭分窗再调高 CFG');
+    }
+  }
+  document.getElementById('pvNegWrap').classList.toggle('hidden', val <= 1);
+  markProCustom();
+  enforceManualFoolproofing();
+  schedulePreview();
+}
+
+function onSamplerChange() {
+  markProCustom();
+  enforceManualFoolproofing();
+  schedulePreview();
+}
+
+function onStepCacheChange() {
+  const sc = document.getElementById('pvStepCache')?.value || 'off';
+  if (sc !== 'off' && !expertOverride) {
+    const fam = inferLoraFamilyJs(state.video.lora);
+    const hasDwd = !!(document.getElementById('pvDwd')?.value);
+    if (hasDwd || fam === 'pika' || fam === 'pika_8step' || fam === 'lightx2v') {
+      document.getElementById('pvStepCache').value = 'off';
+      toast('⛔ 防呆拦截：4~8 步蒸馏加速流禁用 TeaCache 跳步，避免残影掉细节');
+    }
+  }
+  markProCustom();
+  enforceManualFoolproofing();
+  schedulePreview();
+}
+
+function setFieldHint(id, msg, level = '') {
+  const el = document.getElementById(id);
+  if (!el) return;
+  if (!msg) {
+    el.textContent = '';
+    el.className = 'field-hint hidden';
+  } else {
+    el.textContent = msg;
+    el.className = 'field-hint' + (level ? ' ' + level : '');
+  }
+}
+
+function enforceManualFoolproofing() {
+  const fam = inferLoraFamilyJs(state.video.lora);
+  const hasDwd = !!(document.getElementById('pvDwd')?.value);
+  const cfgVal = Number(document.getElementById('pvCfg')?.value || 1.0);
+  const winMode = document.getElementById('pvWinMode')?.value || 'auto';
+  const knotsRaw = (document.getElementById('pvKnots')?.value || '').trim();
+
+  // 1. pvSampler: disable illegal samplers when !expertOverride
+  const sampSel = document.getElementById('pvSampler');
+  if (sampSel) {
+    let sampHint = '';
+    for (const opt of sampSel.options) {
+      const v = opt.value;
+      let dis = false;
+      if (!expertOverride && v !== 'auto') {
+        if (hasDwd && v !== 'piflow') dis = true;
+        else if (!hasDwd && fam === 'pika' && v !== 'lcm') dis = true;
+        else if (!hasDwd && (fam === 'lightx2v' || fam === 'pika_8step' || fam === 'none') && v !== 'euler') dis = true;
+      }
+      opt.disabled = dis;
+    }
+    if (hasDwd) sampHint = 'DWD 锁定 piflow';
+    else if (fam === 'pika') sampHint = 'Pika 6步仅配 lcm';
+    else if (fam === 'lightx2v') sampHint = 'LightX2V 仅配 euler';
+    else if (fam === 'none') sampHint = '无加速 LoRA 走 euler';
+    setFieldHint('pvSamplerHint', !expertOverride ? sampHint : '');
+  }
+
+  // 2. pvStepCache: disable TeaCache on <=8-step distilled pipelines when !expertOverride
+  const scSel = document.getElementById('pvStepCache');
+  const isShortDistill = hasDwd || fam === 'pika' || fam === 'pika_8step' || fam === 'lightx2v';
+  if (scSel) {
+    for (const opt of scSel.options) {
+      opt.disabled = !expertOverride && isShortDistill && opt.value !== 'off';
+    }
+    if (!expertOverride && scSel.selectedOptions[0]?.disabled) scSel.value = 'off';
+  }
+
+  // 3. pvWinMode: disable manual windowing when DWD or CFG > 1.0
+  const wmSel = document.getElementById('pvWinMode');
+  if (wmSel) {
+    for (const opt of wmSel.options) {
+      opt.disabled = !expertOverride && opt.value === 'manual' && (hasDwd || cfgVal > 1.0);
+    }
+  }
+
+  // 4. pvCfg inline hint
+  if (hasDwd) setFieldHint('pvCfgHint', 'DWD 仅支持 CFG=1.0', 'warn');
+  else if (fam === 'pika' || fam === 'lightx2v' || fam === 'pika_8step') setFieldHint('pvCfgHint', '蒸馏 LoRA 锁定 1.0', '');
+  else if (winMode === 'manual') setFieldHint('pvCfgHint', '分窗与 CFG>1 互斥', 'warn');
+  else setFieldHint('pvCfgHint', '');
+
+  // 5. pvKnots inline hint
+  if (hasDwd && knotsRaw) setFieldHint('pvKnotsHint', '⚠ pi-H3 DWD 应留空 Sigmas 走 4 步 piflow', 'err');
+  else if (fam === 'lightx2v' && knotsRaw) setFieldHint('pvKnotsHint', '⚠ LightX2V 8步填手动 Sigmas 会吞掉 Shift 6/3', 'err');
+  else if (knotsRaw) setFieldHint('pvKnotsHint', '优先级：已填 Sigmas 优先于「步数」框', '');
+  else setFieldHint('pvKnotsHint', '');
+
+  // 6. Spark / Warmup high-load hint
+  const mpNum = parseFloat(state.video.mp) || 0.98;
+  const mpSec = mpNum * (state.video.seconds || 5);
+  const spVal = document.getElementById('pvSpark')?.value || 'auto';
+  const warmVal = Number(document.getElementById('pvWarm')?.value || 0);
+  if (mpSec >= 6.0 && (spVal === 'off' || warmVal >= 0.1)) {
+    setFieldHint('pvSparkHint', `⚠ 当前 ${state.video.mp}MP × ${state.video.seconds}s 属于高负载，关闭 Spark 或 warmup=${warmVal} 会让前几步走 Dense 注意力大幅抬高显存与耗时。`, 'warn');
+  } else {
+    setFieldHint('pvSparkHint', '');
+  }
+
+  // 7. Swap psRefTokens vs psWinMode foolproofing
+  const psWm = document.getElementById('psWinMode')?.value || 'auto';
+  const psRt = document.getElementById('psRefTokens');
+  if (psRt) {
+    for (const opt of psRt.options) {
+      opt.disabled = !expertOverride && psWm === 'manual' && opt.value !== 'full';
+    }
+    if (!expertOverride && psRt.selectedOptions[0]?.disabled) psRt.value = 'full';
+    if (psWm === 'manual') {
+      setFieldHint('psRefTokHint', '手动分窗下仅支持 full（引擎互斥）', 'warn');
+    } else if (lastPreviewPlan?.effective?.use_window && task === 'swap' && psRt.value !== 'full') {
+      setFieldHint('psRefTokHint', '当前长片已自动滑窗，执行时自动回退 full', 'warn');
+    } else {
+      setFieldHint('psRefTokHint', '');
+    }
+  }
+}
+
+function applyFieldHighlights(conflicts) {
+  const allIds = [
+    'pvCkpt','pvDitQuant','pvLora','pvLoraMode','pvDwd','pvVaeDec',
+    'pvSampler','pvSteps','pvKnots','pvShift','pvCfg','pvStepCache','pvSpark','pvWarm','pvWinMode','pvExtra','pVidPrompt','pVidMp',
+    'psCkpt','psDitQuant','psLora','psRefTokens','psWinMode','psExtra','pSwapMp',
+    'piCkpt','piLora','piExtra'
+  ];
+  allIds.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) { el.classList.remove('field-err', 'field-warn'); }
+  });
+  const mapIds = (c) => {
+    const id = c.id || '';
+    const t = [];
+    if (id.includes('nvfp4') || id.includes('w4a4') || id.includes('quant_mismatch')) t.push('pvCkpt','pvDitQuant','psCkpt','psDitQuant');
+    if (id.includes('vae_dec')) t.push('pvVaeDec');
+    if (id.includes('image_ckpt') || id.includes('submode') || id.includes('swap_fl2va')) t.push('pvCkpt','psCkpt');
+    if (id.includes('lowbit_lora_fold')) t.push('pvLoraMode');
+    if (id.includes('dwd_requires')) t.push('pvDwd','pvCkpt');
+    if (id.includes('dwd_with_lora')) t.push('pvDwd','pvLora');
+    if (id.includes('dwd_sampling')) t.push('pvDwd','pvSampler','pvSteps','pvKnots');
+    if (id.includes('lora_ckpt_role') || id.includes('special_adapter')) t.push('pvLora','psLora');
+    if (id.includes('video_lora_on_image')) t.push('piLora');
+    if (id.includes('pika_sampling') || id.includes('lightx2v_sampling') || id.includes('native_too_few')) t.push('pvSampler','pvKnots','pvSteps');
+    if (id.includes('native_wrong_sampler')) t.push('pvSampler');
+    if (id.includes('invalid_knots')) t.push('pvKnots');
+    if (id.includes('cfg')) t.push('pvCfg','pvWinMode');
+    if (id.includes('teacache')) t.push('pvStepCache');
+    if (id.includes('window_dwd') || id.includes('dwd_ignores_prompt')) t.push('pvWinMode','pvDwd');
+    if (id.includes('window_without_prompt') || id.includes('window_beat_count') || id.includes('single_pass_with_prompt')) t.push('pvWinMode','pVidPrompt');
+    if (id.includes('window_reftokens') || id.includes('codecopsd')) t.push('psRefTokens','psWinMode');
+    if (id.includes('small_vram')) t.push('pVidMp','pSwapMp');
+    if (id.includes('dense_attn')) t.push('pvSpark','pvWarm');
+    if (id.includes('forced_single_pass')) t.push('pvWinMode','psWinMode');
+    if (id.includes('extra_')) t.push('pvExtra','psExtra','piExtra');
+    return t;
+  };
+  for (const c of (conflicts || [])) {
+    const cls = c.severity === 'error' ? 'field-err' : (c.severity === 'warn' ? 'field-warn' : '');
+    if (!cls) continue;
+    for (const fid of mapIds(c)) {
+      const el = document.getElementById(fid);
+      if (!el) continue;
+      if (cls === 'field-err') { el.classList.remove('field-warn'); el.classList.add('field-err'); }
+      else if (!el.classList.contains('field-err')) el.classList.add('field-warn');
+    }
+  }
+}
+
+function snapWindowInputs(prefix) {
+  const fEl = document.getElementById(prefix + 'WinF');
+  const oEl = document.getElementById(prefix + 'WinO');
+  if (!fEl || !oEl) return;
+  const wf = Math.max(4, Math.round(((Number(fEl.value) || 141) - 5) / 17)) * 17 + 5;
+  const maxJ = Math.max(1, Math.floor((wf - 5) / 17) - 1);
+  const wo = Math.max(1, Math.min(maxJ, Math.round(((Number(oEl.value) || 39) - 5) / 17))) * 17 + 5;
+  if (Number(fEl.value) !== wf || Number(oEl.value) !== wo) {
+    fEl.value = wf;
+    oEl.value = wo;
+    toast(`滑窗已对齐 MiniMax-H3 17k+5 相位网格：${wf} 帧 / 重叠 ${wo} 帧`);
+  }
+  schedulePreview();
+}
+
+function toggleExpertOverride(on) {
+  expertOverride = !!on;
+  const pill = document.getElementById('pvExpertPill');
+  const lbl = document.getElementById('pvExpertLbl');
+  const chk = document.getElementById('pvExpertOverride');
+  if (chk) chk.checked = expertOverride;
+  if (pill) pill.classList.toggle('on', expertOverride);
+  if (lbl) lbl.textContent = expertOverride ? '🔓 自由实验模式' : '防呆联动中';
+  refreshCompatibilitySelects();
+  enforceManualFoolproofing();
+  schedulePreview(true);
 }
 
 function onVidDurPreset(prefix, val) {
@@ -2110,7 +2922,7 @@ function onVidDurPreset(prefix, val) {
   }
 }
 
-function syncVidField(field, val) {
+function syncVidField(field, val, opts = {}) {
   if (field === 'prompt') { state.video.prompt = val; document.getElementById('bVidPrompt').value = val; document.getElementById('pVidPrompt').value = val; }
   if (field === 'aspect') { state.video.aspect = val; document.getElementById('bVidAspect').value = val; document.getElementById('pVidAspect').value = val; }
   if (field === 'mp') { state.video.mp = val; document.getElementById('bVidMp').value = val; document.getElementById('pVidMp').value = val; }
@@ -2132,9 +2944,12 @@ function syncVidField(field, val) {
   }
   if (field === 'lora') {
     state.video.lora = val;
-    document.getElementById('bVidLora').value = val;
-    document.getElementById('pvLora').value = val;
+    const bEl = document.getElementById('bVidLora');
+    const pEl = document.getElementById('pvLora');
+    if (bEl) bEl.value = val;
+    if (pEl) pEl.value = val;
     document.getElementById('bVidLoraStr').classList.toggle('hidden', val === 'none');
+    if (!opts.skipAlign) alignSamplingForLora(val, !!opts.silent);
   }
   if (field === 'loraStr') { state.video.loraStr = Number(val) || 1.0; document.getElementById('bVidLoraStr').value = val; document.getElementById('pvLoraStr').value = val; }
 
@@ -2146,8 +2961,7 @@ function syncVidField(field, val) {
   if (bSnap) bSnap.textContent = `→ ${f}f (${realSec}s)`;
   document.getElementById('pvGeoInfo').textContent = `${sz} · ${state.video.mp}MP · ${f} 帧 (${realSec}s)`;
   document.getElementById('pVidCustomFramesLbl').textContent = `目标 ${state.video.seconds}s → 贴合最近 17k+5 网格：${f} 帧 (实际 ${realSec}s)`;
-  refreshOom();
-  updateCli();
+  schedulePreview();
 }
 
 function syncImgField(field, val) {
@@ -2165,112 +2979,127 @@ function syncImgField(field, val) {
   const sz = getImageSize(state.image.aspect, state.image.mp);
   document.getElementById('bImgSizePill').textContent = sz;
   document.getElementById('pImgSizePill').textContent = `${state.image.aspect} · ${state.image.mp.toUpperCase()} (${sz})`;
-  refreshOom();
-  updateCli();
+  schedulePreview();
 }
 
 function onWinModeChange(prefix) {
   const m = document.getElementById(prefix + 'WinMode').value;
   document.getElementById(prefix + 'WinManualRow').classList.toggle('hidden', m !== 'manual');
-  refreshOom();
-  updateCli();
+  if (prefix === 'pv' && m !== 'auto') state.video.proCustomized = true;
+  enforceManualFoolproofing();
+  updateBeginnerSyncBanner();
+  schedulePreview();
 }
 
-/* ================= REAL-HARDWARE OOM & BLOCK-STREAMING GUARD ================= */
-function refreshOom() {
-  const doc = appStatus?.env?.doctor || {};
-  const env = appStatus?.env || {};
-  const bar = document.getElementById(mode === 'beginner' ? 'bOomBar' : 'pOomBar');
-  const txt = document.getElementById(mode === 'beginner' ? 'bOomTxt' : 'pOomTxt');
-  const fix = document.getElementById(mode === 'beginner' ? 'bOomFix' : 'pOomFix');
-  if (!bar) return;
+function syncBeginnerRecipeSelect() {
+  const sel = document.getElementById('bVidRecipe');
+  if (!sel) return;
+  const html = `<option value="">自动推荐（省心防爆）</option>` +
+    recipes.map(r => `<option value="${esc(r.id)}">${esc(r.name)}${r.builtin ? '' : ' [自定义]'}</option>`).join('');
+  sel.innerHTML = html;
+  sel.value = activeRecipeId && recipes.some(r => r.id === activeRecipeId) ? activeRecipeId : '';
+}
 
-  if (doc.gpu_cc > 0 && !doc.cc_supported) {
-    bar.className = 'oom-bar err'; fix.classList.add('hidden');
-    txt.textContent = `当前显卡 (sm_${doc.gpu_cc}) 不受官方 Tela 支持，请勿启动渲染。`;
+function updateBeginnerSyncBanner() {
+  const box = document.getElementById('bProSyncNote');
+  const txt = document.getElementById('bProSyncTxt');
+  if (!box || !txt) return;
+  if (task !== 'video' || mode !== 'beginner') {
+    box.classList.add('hidden');
     return;
   }
-
-  const vram = doc.vram_total_gb || 0;
-  const vramFree = doc.vram_free_gb || vram;
-  const ramTotal = env.ram_total_gb || 0;
-  const commitAvail = env.commit_avail_gb || ramTotal;
-  const textInt4 = !!appStatus?.config?.text_int4;
-
-  let ckpt = 'auto', mpNum = 0.98, sec = 5, winMode = 'auto';
-  if (task === 'video') {
-    ckpt = document.getElementById('pvCkpt')?.value || 'auto';
-    mpNum = parseFloat(state.video.mp) || 0.98;
-    sec = state.video.seconds || 5;
-    winMode = mode === 'pro' ? (document.getElementById('pvWinMode')?.value || 'auto') : 'auto';
-  } else if (task === 'swap') {
-    ckpt = document.getElementById('psCkpt')?.value || 'auto';
-    mpNum = parseFloat(state.swap.mp) || 0.98;
-    sec = state.swap.durMode === 'preview_5s' ? 5 : (state.swap.vidMeta?.duration || 15);
+  const activeR = recipes.find(r => r.id === activeRecipeId);
+  if (state.video.proCustomized) {
+    txt.textContent = '已继承专业模式的自定义采样参数（新手模式自动保护显存与滑窗安全）';
+    box.classList.remove('hidden');
+  } else if (activeR) {
+    txt.textContent = `当前流派：${activeR.name}（与专业模式同步，已开启防爆保护）`;
+    box.classList.remove('hidden');
   } else {
-    ckpt = document.getElementById('piCkpt')?.value || 'auto';
-    mpNum = parseFloat(state.image.mp) || 4;
-    sec = 1;
+    box.classList.add('hidden');
   }
+}
 
-  const isInt8 = ckpt.toLowerCase().includes('int8') || (ckpt === 'auto' && !(appStatus?.models?.available_dit || []).some(d => d.precision === 'nvfp4' || d.precision === 'int4'));
-  const needCommit = (textInt4 ? 16 : 28) + (isInt8 ? 22 : 13); // realistic Qwen3-VL + DiT commit ceiling
-
-  // Check real VRAM single-pass limit
-  const mpSec = task === 'image' ? 0 : mpNum * sec;
-  const singlePassExceeded = (task !== 'image') && (
-    (vram >= 28 && (sec > 20 || mpSec > 14.5)) ||
-    (vram >= 20 && vram < 28 && (sec > 15 || mpSec > 10.0)) ||
-    (vram >= 14 && vram < 20 && (sec > 10 || mpSec > 6.5)) ||
-    (vram > 0 && vram < 14 && (sec > 6 || mpSec > 3.8))
-  );
-
-  if (commitAvail > 0 && commitAvail < needCommit) {
-    bar.className = 'oom-bar err'; fix.classList.remove('hidden');
-    txt.textContent = `提交内存偏紧：当前可用提交 ${commitAvail} GB（预计需 ~${needCommit} GB），建议在设置开启 text=int4 或增大虚拟内存。`;
+function onBeginnerRecipeChange(rid) {
+  if (!rid) {
+    resetVideoToAuto();
     return;
   }
+  applyRecipe(rid, { preserveCanvas: true });
+}
 
-  if (task !== 'image' && winMode === 'off' && singlePassExceeded) {
-    bar.className = 'oom-bar err'; fix.classList.remove('hidden');
-    txt.textContent = `OOM 高危：${vram}G 显存强制单次直出 ${mpNum}MP × ${sec}s 激活显存易溢出，请切回「自动滑窗」或降至 0.5MP。`;
-    return;
-  }
+function resetVideoToAuto() {
+  activeRecipeId = '';
+  state.video.proCustomized = false;
+  document.getElementById('pvCkpt').value = 'auto';
+  document.getElementById('pvDitQuant').value = 'auto';
+  document.getElementById('pvAttnQuant').value = 'auto';
+  document.getElementById('pvLoraMode').value = 'auto';
+  document.getElementById('pvLora2').value = '';
+  document.getElementById('pvDwd').value = '';
+  document.getElementById('pvSampler').value = 'auto';
+  document.getElementById('pvSteps').value = 0;
+  document.getElementById('pvShift').value = '';
+  document.getElementById('pvCfg').value = 1.0;
+  document.getElementById('pvNegWrap').classList.add('hidden');
+  document.getElementById('pvKnots').value = '';
+  document.getElementById('pvSpark').value = 'auto';
+  document.getElementById('pvTau').value = '';
+  document.getElementById('pvWarm').value = '';
+  document.getElementById('pvMinRows').value = '';
+  document.getElementById('pvStepCache').value = 'off';
+  document.getElementById('pvWinMode').value = 'auto';
+  document.getElementById('pvWinManualRow').classList.add('hidden');
+  document.getElementById('pvExtra').value = '';
+  refreshCompatibilitySelects();
+  syncVidField('lora', 'auto', { skipAlign: true });
+  renderRecipePills();
+  syncBeginnerRecipeSelect();
+  updateBeginnerSyncBanner();
+  drawSig();
+  schedulePreview(true);
+  toast('已恢复自动推荐配置');
+}
 
-  if (task !== 'image' && singlePassExceeded && winMode === 'auto') {
-    bar.className = 'oom-bar warn'; fix.classList.add('hidden');
-    txt.textContent = `长视频自动滑窗保护：${mpNum}MP × ${sec}s 已超单次显存上限，将自动启用 Context Window 分窗渲染（不限时长）。`;
-    return;
-  }
+function resetBeginnerAuto() {
+  resetVideoToAuto();
+}
 
-  if (vram > 0 && (vram <= 16 || (isInt8 && vram < 24))) {
-    const blks = doc.max_resident_blocks || {};
-    const key = vram >= 16 ? '16gb' : (vram >= 12 ? '12gb' : (vram >= 8 ? '8gb' : '6gb'));
-    const resident = blks[key] ?? (vram >= 12 ? 36 : 17);
-    bar.className = 'oom-bar warn'; fix.classList.add('hidden');
-    txt.textContent = `分块流式运行：${vram}G 显存（约 ${resident}/50 块常驻）· 剩余提交内存 ${commitAvail} GB 充裕。`;
-    return;
-  }
-
-  bar.className = 'oom-bar'; fix.classList.add('hidden');
-  const modeStr = task === 'image' ? `${state.image.mp.toUpperCase()} 单帧渲染` : (winMode === 'manual' ? '手动滑窗模式' : '单次前向直出');
-  txt.textContent = `硬件状态充裕 · ${vram}G 显存 (${vramFree}G 可用) · 剩余提交 ${commitAvail}G · ${modeStr}`;
+/* ================= REAL-HARDWARE OOM & LIVE L0-L6 CONFLICT GUARD ================= */
+function refreshOom() {
+  schedulePreview();
 }
 
 function autoFixOom() {
+  const vp = lastPreviewPlan?.vram_plan;
+  if (vp?.commit_tight) {
+    openModal('settingsModal');
+    toast('可在设置中开启 text=int4 减压');
+    return;
+  }
   if (task === 'video') {
-    if (mode === 'pro' && document.getElementById('pvWinMode').value === 'off') {
+    if (document.getElementById('pvWinMode')?.value === 'off' && !document.getElementById('pvDwd')?.value) {
       document.getElementById('pvWinMode').value = 'auto';
-      toast('已切回「自动滑窗」，防止长视频激活爆显存');
+      document.getElementById('pvWinManualRow').classList.add('hidden');
+      toast('已切回「自动滑窗」，防止长视频爆显存');
     } else {
       syncVidField('mp', '0.5');
+      toast('已调整为 0.5 MP 安全档位');
+    }
+  } else if (task === 'swap') {
+    if (document.getElementById('psWinMode')?.value === 'off') {
+      document.getElementById('psWinMode').value = 'auto';
+      document.getElementById('psWinManualRow').classList.add('hidden');
+      toast('换人已切回「自动滑窗」');
+    } else {
+      syncSwapField('mp', '0.5');
       toast('已调整为 0.5 MP 安全档位');
     }
   } else {
     openModal('settingsModal');
     toast('可在设置中开启 text=int4 减压');
   }
-  refreshOom();
+  schedulePreview(true);
 }
 
 /* ================= FILE UPLOADS ================= */
@@ -2400,6 +3229,7 @@ function renderVidDrops() {
     : `<div style="font-weight:600;">结束尾帧图</div><div class="sub">画面终点</div>`;
   ['bVidFirstDrop', 'pVidFirstDrop'].forEach(id => { const el = document.getElementById(id); el.innerHTML = fHtml; el.classList.toggle('filled', !!state.video.firstUrl); });
   ['bVidLastDrop', 'pVidLastDrop'].forEach(id => { const el = document.getElementById(id); el.innerHTML = lHtml; el.classList.toggle('filled', !!state.video.lastUrl); });
+  refreshCompatibilitySelects();
 }
 
 function renderVidMultiList() {
@@ -2501,13 +3331,27 @@ async function aiVideoPrompt(btn) {
       imgs = [state.video.singlePath];
     }
 
+    const rawPrompt = state.video.prompt || '';
+    let windowBeats = 1;
+    if (rawPrompt.includes('||')) {
+      windowBeats = Math.max(1, rawPrompt.split('||').map(s => s.trim()).filter(Boolean).length);
+    } else if (mode === 'pro' && document.getElementById('pvWinMode')?.value === 'manual') {
+      const totalF = secToFrames(state.video.seconds || 5);
+      const wf = Number(document.getElementById('pvWinF')?.value || 141);
+      const wo = Number(document.getElementById('pvWinO')?.value || 39);
+      if (totalF > wf) {
+        windowBeats = 1 + Math.ceil((totalF - wf) / Math.max(17, wf - wo));
+      }
+    }
+
     let res;
     if (imgs.length > 0) {
       res = await apiJson('/api/ai-write-prompt', {
         method: 'POST',
         body: JSON.stringify({
           mode: state.video.submode === 'multiref' ? 'video_multiref' : (state.video.submode === 'fl2va' ? 'video_fl2va' : 'video_standard'),
-          images: imgs, frame_role: frameRole, other_refs: otherRefs, user_text: state.video.prompt
+          images: imgs, frame_role: frameRole, other_refs: otherRefs, user_text: rawPrompt,
+          seconds: state.video.seconds || 5, window_beats: windowBeats
         })
       });
     } else {
@@ -2515,12 +3359,15 @@ async function aiVideoPrompt(btn) {
         method: 'POST',
         body: JSON.stringify({
           mode: state.video.submode === 'multiref' ? 'video_multiref' : 'video_base',
-          raw_text: state.video.prompt
+          raw_text: rawPrompt, seconds: state.video.seconds || 5, window_beats: windowBeats
         })
       });
     }
     syncVidField('prompt', res.prompt);
-    toast('AI 提示词已写入');
+    const outBeats = Number(res.window_beats || 1);
+    toast(outBeats >= 2
+      ? `AI 已按 ${outBeats} 段 || 分窗写入提示词`
+      : `AI 提示词已写入（${state.video.seconds || 5}s 单次整段节奏）`);
   } catch (err) { toast(err.message); }
   finally { btn.disabled = false; btn.textContent = orig; }
 }
@@ -2548,7 +3395,7 @@ async function aiImagePrompt(btn) {
 }
 
 function insertCutSymbol() {
-  syncVidField('prompt', (state.video.prompt ? state.video.prompt.trimEnd() + '\n|| ' : '[Shot 1] ...\n|| [Shot 2] '));
+  syncVidField('prompt', (state.video.prompt ? state.video.prompt.trimEnd() + '\n|| ' : '第一段画面描述...\n|| 第二段画面描述...'));
 }
 function fillVidTemplate() {
   syncVidField('prompt', 'integrated_multimodal_description:\n[Shot 1] Medium cinematic tracking shot, ...\n\noverall_soundscape:\nNatural ambient environment sounds and crisp physical foley.\n\nnon_diegetic_music:\nN/A');
@@ -2558,39 +3405,135 @@ function fillImgTemplate() {
 }
 
 /* ================= RECIPES & COMFYUI EXTRACTOR ================= */
-function renderRecipePills() {
-  const row = document.getElementById('recipePillRow');
-  if (!row) return;
-  row.innerHTML = recipes.map(r => `
-    <button class="pill ${activeRecipeId === r.id ? 'active' : ''}" title="${esc(r.desc || '')}" onclick="applyRecipe('${esc(r.id)}')">
-      <span>${esc(r.name)}</span>
-      ${r.builtin ? '' : `<span class="pill-del" title="删除配方" onclick="event.stopPropagation();deleteRecipe('${esc(r.id)}')">×</span>`}
-    </button>`).join('');
+function showRecipeHover(id) {
+  const tip = document.getElementById('recipeHoverTip');
+  if (!tip) return;
+  if (!id) {
+    const active = recipes.find(x => x.id === activeRecipeId);
+    if (active) {
+      tip.innerHTML = `<strong>当前流派 · ${esc(active.name)}：</strong>${esc(active.desc || '')}`;
+    } else if (state.video.proCustomized) {
+      tip.innerHTML = `<strong>手动调参模式：</strong>当前未使用预设流派，防呆引擎正在实时拦截采样器 / LoRA / CFG / 分窗等参数冲突。`;
+    } else {
+      tip.innerHTML = `<strong>自动省心模式：</strong>按当前硬件与子模式自动匹配最佳底座与 LoRA；鼠标悬停上方 6 张卡片可查看各流派详情。`;
+    }
+    return;
+  }
+  if (id === '__auto__') {
+    tip.innerHTML = `<strong>自动 / 重置默认：</strong>清空所有手动残留（Sigmas / Warmup / DWD / Shift），回到省心自动匹配与显存防爆状态。`;
+    return;
+  }
+  const r = recipes.find(x => x.id === id);
+  if (r) {
+    tip.innerHTML = `<strong>${esc(r.name)}：</strong>${esc(r.desc || '')}`;
+  }
 }
 
-function applyRecipe(id) {
+function renderRecipePills() {
+  const row = document.getElementById('recipePillRow');
+  const builtins = recipes.filter(r => r.builtin);
+  const customs = recipes.filter(r => !r.builtin);
+  if (row) {
+    const cards = builtins.map(r => {
+      const title = r.short_name || r.name;
+      const sub = r.short_sub || r.badge || '';
+      const isAct = activeRecipeId === r.id;
+      return `<button class="rcard ${isAct ? 'active' : ''}" title="${esc((r.name || '') + '：' + (r.desc || ''))}"
+        onmouseenter="showRecipeHover('${esc(r.id)}')" onfocus="showRecipeHover('${esc(r.id)}')" onmouseleave="showRecipeHover('')"
+        onclick="applyRecipe('${esc(r.id)}')">
+        <div class="rcard-top"><span class="rcard-t">${esc(title)}</span>${r.badge ? `<span class="rcard-tag">${esc(r.badge)}</span>` : ''}</div>
+        <div class="rcard-s">${esc(sub)}</div>
+      </button>`;
+    });
+    const isAutoAct = !activeRecipeId;
+    cards.push(`<button class="rcard ${isAutoAct ? 'active' : ''}" title="清空全部自定义残留，恢复自动推荐配置"
+      onmouseenter="showRecipeHover('__auto__')" onfocus="showRecipeHover('__auto__')" onmouseleave="showRecipeHover('')"
+      onclick="resetVideoToAuto()">
+      <div class="rcard-top"><span class="rcard-t">${state.video.proCustomized ? '手动调参中' : '自动默认'}</span><span class="rcard-tag">重置</span></div>
+      <div class="rcard-s">清空残留 · 省心防爆</div>
+    </button>`);
+    row.innerHTML = cards.join('');
+  }
+  const custWrap = document.getElementById('customRecipeWrap');
+  const custSel = document.getElementById('customRecipeSel');
+  if (custWrap && custSel) {
+    custWrap.classList.toggle('hidden', customs.length === 0);
+    custSel.innerHTML = `<option value="">选择已保存的自定义 / ComfyUI 配方 (${customs.length})...</option>` +
+      customs.map(r => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('');
+    if (customs.some(r => r.id === activeRecipeId)) custSel.value = activeRecipeId;
+  }
+  showRecipeHover('');
+  syncBeginnerRecipeSelect();
+}
+
+function deleteSelectedCustomRecipe() {
+  const id = document.getElementById('customRecipeSel')?.value;
+  if (!id) return toast('请先在下拉菜单选择要删除的自定义配方');
+  deleteRecipe(id);
+}
+
+function applyRecipe(id, opts = {}) {
   const r = recipes.find(x => x.id === id);
   if (!r) return;
   activeRecipeId = id;
+  state.video.proCustomized = false;
   const p = r.params || {};
-  const dits = appStatus?.models?.available_dit || [];
-  if (p.prefer_role) {
-    const matchDit = dits.find(d => d.role === p.prefer_role);
-    if (matchDit) document.getElementById('pvCkpt').value = matchDit.filename;
+  const dits = (appStatus?.models?.available_dit || []).filter(d => d.role !== 'image');
+  const loras = appStatus?.models?.available_loras || [];
+  const dwds = appStatus?.models?.available_dwd_adapters || [];
+
+  // L1 + L2: Resolve target role & checkpoint cleanly
+  let wantRole = p.prefer_role || '';
+  if (wantRole === 'auto_submode') {
+    wantRole = (state.video.submode === 'multiref' || (state.video.submode === 'standard' && state.video.singlePath)) ? 'ref2va' : 'fl2va';
   }
-  if (p.lora === 'none') syncVidField('lora', 'none');
+  if (wantRole) {
+    let matchDit = null;
+    if (p.prefer_precision) {
+      matchDit = dits.find(d => d.role === wantRole && d.precision === p.prefer_precision);
+    }
+    if (!matchDit) matchDit = dits.find(d => d.role === wantRole);
+    document.getElementById('pvCkpt').value = matchDit ? matchDit.filename : 'auto';
+  } else {
+    document.getElementById('pvCkpt').value = 'auto';
+  }
+  document.getElementById('pvDitQuant').value = 'auto';
+  document.getElementById('pvLoraMode').value = 'auto';
+  document.getElementById('pvLora2').value = '';
+
+  // DWD adapter (explicitly cleared unless recipe requests one!)
+  const dwdEl = document.getElementById('pvDwd');
+  if (dwdEl) {
+    if (p.dwd_adapter === 'auto_pih3') {
+      dwdEl.value = dwds[0]?.filename || '';
+    } else if (p.dwd_adapter && [...dwdEl.options].some(o => o.value === p.dwd_adapter)) {
+      dwdEl.value = p.dwd_adapter;
+    } else {
+      dwdEl.value = '';
+    }
+  }
+
+  refreshCompatibilitySelects();
+
+  // L3: LoRA & Sampling (ALWAYS reset every sampling field so zero stale parameters survive!)
+  const targetRole = inferVideoTargetRoleJs();
+  let chosenLora = 'none';
+  if (p.lora === 'none') chosenLora = 'none';
   else if (p.lora === 'auto_lightx2v') {
-    const lx = (appStatus?.models?.available_loras || []).find(l => l.filename.toLowerCase().includes('fl2v_turbo_8step'));
-    syncVidField('lora', lx ? lx.filename : 'auto');
+    const lx = loras.find(l => l.filename.toLowerCase().includes('fl2v_turbo_8step'));
+    chosenLora = lx ? lx.filename : 'auto';
   } else if (p.lora === 'auto_pika') {
-    const pk = (appStatus?.models?.available_loras || []).find(l => l.filename.toLowerCase().includes('pika'));
-    syncVidField('lora', pk ? pk.filename : 'auto');
+    const pk = loras.find(l => l.filename.toLowerCase().includes('pika') && l.role === targetRole)
+            || loras.find(l => l.filename.toLowerCase().includes('pika'));
+    chosenLora = pk ? pk.filename : 'auto';
   } else if (p.lora) {
     const sel = document.getElementById('pvLora');
-    syncVidField('lora', [...sel.options].some(o => o.value === p.lora) ? p.lora : 'auto');
+    chosenLora = [...sel.options].some(o => o.value === p.lora && !o.disabled) ? p.lora : 'auto';
   }
-  if (p.lora_strength != null) syncVidField('loraStr', p.lora_strength);
-  if (p.sampler) document.getElementById('pvSampler').value = p.sampler;
+  syncVidField('lora', chosenLora, { skipAlign: true });
+  syncVidField('loraStr', p.lora_strength != null ? p.lora_strength : 1.0);
+
+  document.getElementById('pvSampler').value = p.sampler || 'auto';
   document.getElementById('pvSteps').value = p.knots ? 0 : (p.steps ?? 0);
   document.getElementById('pvShift').value = p.shift || '';
   document.getElementById('pvCfg').value = p.cfg ?? 1.0;
@@ -2601,27 +3544,38 @@ function applyRecipe(id) {
   document.getElementById('pvWarm').value = p.spark_warmup ?? '';
   document.getElementById('pvMinRows').value = p.spark_min_rows ?? '';
   document.getElementById('pvStepCache').value = p.step_cache || 'off';
+  const wm = p.window_mode || 'auto';
+  document.getElementById('pvWinMode').value = wm;
+  document.getElementById('pvWinManualRow').classList.toggle('hidden', wm !== 'manual');
+
   if (p.text_encoder) {
     const teSel = document.getElementById('pvTextEnc');
     if ([...teSel.options].some(o => o.value === p.text_encoder)) teSel.value = p.text_encoder;
   }
-  if (p.aspect) syncVidField('aspect', p.aspect);
-  if (p.mp) syncVidField('mp', p.mp);
-  if (p.seconds) {
-    const opts = ['3','5','10','15','20','30','45','60','90','120'];
-    const sStr = String(p.seconds);
-    if (opts.includes(sStr)) onVidDurPreset('p', sStr);
-    else { onVidDurPreset('p', 'custom'); syncVidField('seconds', p.seconds); }
+  if (!opts.preserveCanvas) {
+    if (p.aspect) syncVidField('aspect', p.aspect);
+    if (p.mp) syncVidField('mp', p.mp);
+    if (p.seconds) {
+      const durOpts = ['2.5','3','5','10','15','20','30','45','60','90','120'];
+      const sStr = String(p.seconds);
+      if (durOpts.includes(sStr)) onVidDurPreset('p', sStr);
+      else { onVidDurPreset('p', 'custom'); syncVidField('seconds', p.seconds); }
+    }
   }
-  renderRecipePills(); drawSig(); updateCli(); refreshOom();
-  toast('已应用配方：' + r.name);
+  renderRecipePills();
+  updateBeginnerSyncBanner();
+  drawSig();
+  schedulePreview(true);
+  toast('已应用流派：' + r.name);
 }
 
 async function saveCurrentAsRecipe() {
   const name = prompt('给当前专业采样配方起个名字：', '我的自定义配方 ' + (recipes.filter(x => !x.builtin).length + 1));
   if (!name || !name.trim()) return;
   const params = {
+    prefer_role: inferVideoTargetRoleJs(),
     lora: state.video.lora, lora_strength: state.video.loraStr,
+    dwd_adapter: document.getElementById('pvDwd').value,
     sampler: document.getElementById('pvSampler').value,
     steps: Number(document.getElementById('pvSteps').value) || 0,
     cfg: Number(document.getElementById('pvCfg').value) || 1.0,
@@ -2632,6 +3586,7 @@ async function saveCurrentAsRecipe() {
     spark_warmup: document.getElementById('pvWarm').value ? Number(document.getElementById('pvWarm').value) : null,
     spark_min_rows: document.getElementById('pvMinRows').value ? Number(document.getElementById('pvMinRows').value) : null,
     step_cache: document.getElementById('pvStepCache').value,
+    window_mode: document.getElementById('pvWinMode').value,
     text_encoder: document.getElementById('pvTextEnc').value,
     aspect: state.video.aspect, mp: state.video.mp, seconds: state.video.seconds
   };
@@ -2639,7 +3594,9 @@ async function saveCurrentAsRecipe() {
     const res = await apiJson('/api/recipes', { method: 'POST', body: JSON.stringify({ name: name.trim(), params }) });
     recipes = res.recipes;
     activeRecipeId = res.recipe.id;
+    state.video.proCustomized = false;
     renderRecipePills();
+    updateBeginnerSyncBanner();
     toast('已永久保存到 studio_recipes.json：' + res.recipe.name);
   } catch (err) { toast(err.message); }
 }
@@ -2650,6 +3607,7 @@ async function deleteRecipe(id) {
     recipes = res.recipes;
     if (activeRecipeId === id) activeRecipeId = '';
     renderRecipePills();
+    updateBeginnerSyncBanner();
     toast('已删除自定义配方');
   } catch (err) { toast(err.message); }
 }
@@ -2719,170 +3677,366 @@ function drawSig() {
   svg.innerHTML = h;
 }
 
-function updateCli() {
-  const out = document.getElementById('pCliOut');
-  if (!out) return;
-  let parts = ['tela render'];
-  if (task === 'video') {
-    const sz = getVideoSize(state.video.aspect, state.video.mp);
-    const f = secToFrames(state.video.seconds);
-    parts.push(`--checkpoint ${document.getElementById('pvCkpt')?.value || 'auto'}`);
-    parts.push(`--size ${sz} --frames ${f}`);
-    const dq = document.getElementById('pvDitQuant')?.value;
-    if (dq && dq !== 'auto') parts.push(`--quant dit=${dq}`);
-    const ve = document.getElementById('pvVaeEnc')?.value;
-    if (ve && ve !== 'auto') parts.push(`--quant vae-video-enc=${ve}`);
-    const vd = document.getElementById('pvVaeDec')?.value || 'int8';
-    parts.push(`--quant vae-video-dec=${vd}`);
-    if (appStatus?.config?.text_int4) parts.push('--quant text=int4');
-    const cg = document.getElementById('pvCudaGraph')?.value;
-    if (cg && cg !== 'auto') parts.push(`--cuda-graph ${cg}`);
-    const rvd = document.getElementById('pvRefVlmDrop')?.value;
-    if (rvd && rvd !== 'auto') parts.push(`--ref-vlm-drop ${rvd}`);
-    const te = document.getElementById('pvTextEnc')?.value;
-    if (te) parts.push(`--text-encoder ${te}`);
-    if (state.video.lora && state.video.lora !== 'none') parts.push(`--lora ${state.video.lora}:${state.video.loraStr}`);
-    else parts.push('--lora none');
-    const knots = document.getElementById('pvKnots')?.value.trim();
-    if (knots) parts.push(`--knots ${knots}`);
-    else if (Number(document.getElementById('pvSteps')?.value) > 0) parts.push(`--steps ${document.getElementById('pvSteps').value}`);
-    const samp = document.getElementById('pvSampler')?.value;
-    if (samp && samp !== 'auto') parts.push(`--sampler ${samp}`);
-    const sp = document.getElementById('pvSpark')?.value;
-    if (sp !== 'off') parts.push('--spark on');
-    const tau = document.getElementById('pvTau')?.value;
-    if (tau) parts.push(`--spark-tau ${tau}`);
-    const warm = document.getElementById('pvWarm')?.value;
-    if (warm) parts.push(`--spark-warmup ${warm}`);
-    const sc = document.getElementById('pvStepCache')?.value;
-    if (sc && sc !== 'off') parts.push(`--step-cache ${sc}`);
-    parts.push(`--audio ${state.video.audioMode}`);
-    parts.push(`--crf ${document.getElementById('pvCrf')?.value ?? 16} --pix-fmt ${document.getElementById('pvPixFmt')?.value || 'yuv420p'}`);
-  } else if (task === 'swap') {
-    const asp = state.swap.aspect === 'auto' ? (state.swap.vidMeta?.suggested_aspect || '9:16') : state.swap.aspect;
-    parts.push(`--checkpoint ${document.getElementById('psCkpt')?.value || 'auto'}`);
-    parts.push(`--size ${getVideoSize(asp, state.swap.mp)}`);
-    parts.push('--quant vae-video-dec=int8 --spark on');
-    if (state.swap.lora && state.swap.lora !== 'none') parts.push(`--lora ${state.swap.lora}:${state.swap.loraStr}`);
-    else parts.push('--lora none');
-    parts.push(`--ref-tokens ${document.getElementById('psRefTokens')?.value || 'full'}`);
-    parts.push(`--crf ${document.getElementById('psCrf')?.value ?? 16} --pix-fmt ${document.getElementById('psPixFmt')?.value || 'yuv420p'}`);
-  } else {
-    parts.push(`--checkpoint ${document.getElementById('piCkpt')?.value || 'auto'}`);
-    parts.push(`--image-vae ${document.getElementById('piImgVae')?.value || 'auto'}`);
-    parts.push(`--size ${getImageSize(state.image.aspect, state.image.mp)} --frames 1 --audio none`);
+function buildTaskPayload(forSubmit = false) {
+  const isPro = mode === 'pro';
+  if (task === 'swap') {
+    const clipDur = state.swap.durMode === 'preview_5s' ? 5.0 : (state.swap.vidMeta?.duration || 15.0);
+    const body = {
+      checkpoint: isPro ? document.getElementById('psCkpt').value : 'auto',
+      lora: state.swap.lora, lora_strength: state.swap.loraStr,
+      dit_quant: isPro ? (document.getElementById('psDitQuant')?.value || 'auto') : 'auto',
+      text_encoder: isPro ? document.getElementById('psTextEnc').value : '',
+      ref_tokens: isPro ? document.getElementById('psRefTokens').value : 'full',
+      use_codecopsd: isPro && document.getElementById('psRefTokens').value === 'codec',
+      ref_mask: isPro ? state.swap.maskPath : '',
+      role_image: state.swap.rolePath || (forSubmit ? '' : '<role_image>'),
+      extra_ref_images: state.swap.extraRefs.map(x => x.path),
+      guide_video: state.swap.vidPath || (forSubmit ? '' : '<guide_video>'),
+      role_desc: state.swap.roleDesc,
+      target_desc: state.swap.target,
+      custom_prompt: isPro ? state.swap.customPrompt : '',
+      char_type: state.swap.charType,
+      prompt_style: isPro ? document.getElementById('pSwapStyle').value : 'concise',
+      is_turnaround: state.swap.isTurnaround,
+      keep_bg: isPro ? document.getElementById('psKeepBg').checked : true,
+      blur_mode: isPro ? document.getElementById('psBlur').value : 'none',
+      guide_mp: isPro ? document.getElementById('psGuideMp').value : 'auto',
+      duration_mode: state.swap.durMode,
+      start_sec: state.swap.startSec,
+      aspect: state.swap.aspect,
+      mp: state.swap.mp,
+      steps: isPro ? (Number(document.getElementById('psSteps').value) || 0) : 0,
+      spark_mode: isPro ? (document.getElementById('psSpark')?.value || 'auto') : 'auto',
+      window_mode: isPro ? (document.getElementById('psWinMode')?.value || 'auto') : 'auto',
+      window_frames: isPro ? (Number(document.getElementById('psWinF')?.value) || 141) : 141,
+      window_overlap: isPro ? (Number(document.getElementById('psWinO')?.value) || 39) : 39,
+      audio_mode: isPro ? document.getElementById('psAudio').value : 'auto',
+      crf: isPro ? Number(document.getElementById('psCrf').value ?? 16) : 16,
+      pix_fmt: isPro ? document.getElementById('psPixFmt').value : 'yuv420p',
+      cuda_graph: isPro ? document.getElementById('psCudaGraph').value : 'auto',
+      seed: isPro ? (Number(document.getElementById('psSeed').value) || 1489) : 1489,
+      extra_args: isPro ? document.getElementById('psExtra').value : '',
+      expert_override: isPro && expertOverride
+    };
+    if (!forSubmit) body.clip_duration = clipDur;
+    return body;
   }
-  out.textContent = parts.join(' ');
+  if (task === 'video') {
+    // Seamless Beginner <-> Pro interoperability:
+    // If Beginner chose a pipeline/recipe OR inherited Pro parameters, honor its sampling recipe while enforcing safe auto window/quant!
+    const carrySampling = isPro || !!activeRecipeId || state.video.proCustomized;
+    const dwdVal = carrySampling ? (document.getElementById('pvDwd')?.value || '') : '';
+    const ckptVal = isPro
+      ? (document.getElementById('pvCkpt')?.value || 'auto')
+      : (dwdVal ? (document.getElementById('pvCkpt')?.value || 'auto') : 'auto');
+    return {
+      checkpoint: ckptVal,
+      lora: state.video.lora, lora_strength: state.video.loraStr,
+      lora_mode: isPro ? document.getElementById('pvLoraMode').value : 'auto',
+      lora2: isPro ? document.getElementById('pvLora2').value : '',
+      lora2_strength: isPro ? (Number(document.getElementById('pvLora2Str').value) || 0.8) : 0.8,
+      dwd_adapter: dwdVal,
+      text_encoder: isPro ? document.getElementById('pvTextEnc').value : '',
+      dit_quant: isPro ? document.getElementById('pvDitQuant').value : 'auto',
+      attn_quant: isPro ? document.getElementById('pvAttnQuant').value : 'auto',
+      vae_enc_quant: isPro ? document.getElementById('pvVaeEnc').value : 'auto',
+      vae_dec_quant: isPro ? document.getElementById('pvVaeDec').value : 'auto',
+      cuda_graph: isPro ? document.getElementById('pvCudaGraph').value : 'auto',
+      ref_vlm_drop: isPro ? document.getElementById('pvRefVlmDrop').value : 'auto',
+      crf: isPro ? Number(document.getElementById('pvCrf').value ?? 16) : 16,
+      pix_fmt: isPro ? document.getElementById('pvPixFmt').value : 'yuv420p',
+      prompt: state.video.prompt,
+      prompt_neg: carrySampling ? (document.getElementById('pvNeg')?.value || '') : '',
+      keep_raw_prompt: isPro ? document.getElementById('pvKeepRaw').checked : false,
+      video_submode: state.video.submode,
+      ref_image: state.video.singlePath,
+      ref_items: state.video.multiItems.map(x => x.path),
+      first_frame: state.video.firstPath,
+      last_frame: state.video.lastPath,
+      audio_file: state.video.audioPath,
+      aspect: state.video.aspect,
+      mp: state.video.mp,
+      seconds: state.video.seconds,
+      sampler: carrySampling ? document.getElementById('pvSampler').value : 'auto',
+      steps: carrySampling ? (Number(document.getElementById('pvSteps').value) || 0) : 0,
+      cfg: carrySampling ? (Number(document.getElementById('pvCfg').value) || 1.0) : 1.0,
+      shift: carrySampling ? document.getElementById('pvShift').value.trim() : '',
+      knots: carrySampling ? document.getElementById('pvKnots').value.trim() : '',
+      spark_mode: carrySampling ? document.getElementById('pvSpark').value : 'auto',
+      spark_tau: carrySampling && document.getElementById('pvTau').value ? Number(document.getElementById('pvTau').value) : null,
+      spark_warmup: carrySampling && document.getElementById('pvWarm').value ? Number(document.getElementById('pvWarm').value) : null,
+      spark_min_rows: carrySampling && document.getElementById('pvMinRows').value ? Number(document.getElementById('pvMinRows').value) : null,
+      step_cache: carrySampling ? document.getElementById('pvStepCache').value : 'off',
+      window_mode: isPro ? document.getElementById('pvWinMode').value : (dwdVal ? 'off' : 'auto'),
+      window_frames: isPro ? (Number(document.getElementById('pvWinF').value) || 141) : 141,
+      window_overlap: isPro ? (Number(document.getElementById('pvWinO').value) || 39) : 39,
+      window_blend: isPro ? document.getElementById('pvWinBlend').value : 'auto',
+      window_rope: isPro ? document.getElementById('pvWinRope').value : 'local',
+      audio_mode: state.video.audioMode,
+      seed: isPro ? (Number(document.getElementById('pvSeed').value) ?? -1) : -1,
+      extra_args: isPro ? document.getElementById('pvExtra').value : '',
+      expert_override: isPro && expertOverride
+    };
+  }
+  return {
+    checkpoint: isPro ? document.getElementById('piCkpt').value : 'auto',
+    lora: state.image.lora, lora_strength: state.image.loraStr,
+    image_vae: isPro ? document.getElementById('piImgVae').value : 'auto',
+    text_encoder: isPro ? document.getElementById('piTextEnc').value : '',
+    prompt: state.image.prompt,
+    keep_raw_prompt: isPro ? document.getElementById('piKeepRaw').checked : false,
+    aspect: state.image.aspect,
+    megapixels: state.image.mp,
+    ref_images: state.image.refs.map(x => x.path),
+    steps: isPro ? (Number(document.getElementById('piSteps').value) || 0) : 0,
+    cfg: isPro ? (Number(document.getElementById('piCfg').value) || 1.0) : 1.0,
+    seed: isPro ? (Number(document.getElementById('piSeed').value) ?? -1) : -1,
+    extra_args: isPro ? document.getElementById('piExtra').value : '',
+    expert_override: isPro && expertOverride
+  };
 }
 
-/* ================= SUBMIT GENERATION & SSE STREAM ================= */
-async function submitGeneration() {
-  try {
-    if (task === 'swap') {
-      if (!state.swap.rolePath || !state.swap.vidPath) return toast('请先上传角色参考图和原动作视频');
-      const isPro = mode === 'pro';
-      const body = {
-        checkpoint: isPro ? document.getElementById('psCkpt').value : 'auto',
-        lora: state.swap.lora, lora_strength: state.swap.loraStr,
-        text_encoder: isPro ? document.getElementById('psTextEnc').value : '',
-        ref_tokens: isPro ? document.getElementById('psRefTokens').value : 'full',
-        use_codecopsd: isPro && document.getElementById('psRefTokens').value === 'codec',
-        ref_mask: isPro ? state.swap.maskPath : '',
-        role_image: state.swap.rolePath,
-        extra_ref_images: state.swap.extraRefs.map(x => x.path),
-        guide_video: state.swap.vidPath,
-        role_desc: state.swap.roleDesc,
-        target_desc: state.swap.target,
-        custom_prompt: isPro ? state.swap.customPrompt : '',
-        char_type: state.swap.charType,
-        prompt_style: isPro ? document.getElementById('pSwapStyle').value : 'concise',
-        is_turnaround: state.swap.isTurnaround,
-        keep_bg: isPro ? document.getElementById('psKeepBg').checked : true,
-        blur_mode: isPro ? document.getElementById('psBlur').value : 'none',
-        guide_mp: isPro ? document.getElementById('psGuideMp').value : 'auto',
-        duration_mode: state.swap.durMode,
-        start_sec: state.swap.startSec,
-        aspect: state.swap.aspect,
-        mp: state.swap.mp,
-        steps: isPro ? (Number(document.getElementById('psSteps').value) || 0) : 0,
-        audio_mode: isPro ? document.getElementById('psAudio').value : 'auto',
-        crf: isPro ? Number(document.getElementById('psCrf').value ?? 16) : 16,
-        pix_fmt: isPro ? document.getElementById('psPixFmt').value : 'yuv420p',
-        cuda_graph: isPro ? document.getElementById('psCudaGraph').value : 'auto',
-        seed: isPro ? (Number(document.getElementById('psSeed').value) || 1489) : 1489,
-        extra_args: isPro ? document.getElementById('psExtra').value : ''
-      };
-      await apiJson('/api/generate/swap', { method: 'POST', body: JSON.stringify(body) });
-    } else if (task === 'video') {
-      if (!state.video.prompt.trim()) return toast('请先输入画面与声音描述');
-      const isPro = mode === 'pro';
-      const body = {
-        checkpoint: isPro ? document.getElementById('pvCkpt').value : 'auto',
-        lora: state.video.lora, lora_strength: state.video.loraStr,
-        lora_mode: isPro ? document.getElementById('pvLoraMode').value : 'auto',
-        lora2: isPro ? document.getElementById('pvLora2').value : '',
-        lora2_strength: isPro ? (Number(document.getElementById('pvLora2Str').value) || 0.8) : 0.8,
-        dwd_adapter: isPro ? document.getElementById('pvDwd').value : '',
-        text_encoder: isPro ? document.getElementById('pvTextEnc').value : '',
-        dit_quant: isPro ? document.getElementById('pvDitQuant').value : 'auto',
-        attn_quant: isPro ? document.getElementById('pvAttnQuant').value : 'auto',
-        vae_enc_quant: isPro ? document.getElementById('pvVaeEnc').value : 'auto',
-        vae_dec_quant: isPro ? document.getElementById('pvVaeDec').value : 'auto',
-        cuda_graph: isPro ? document.getElementById('pvCudaGraph').value : 'auto',
-        ref_vlm_drop: isPro ? document.getElementById('pvRefVlmDrop').value : 'auto',
-        crf: isPro ? Number(document.getElementById('pvCrf').value ?? 16) : 16,
-        pix_fmt: isPro ? document.getElementById('pvPixFmt').value : 'yuv420p',
-        prompt: state.video.prompt,
-        prompt_neg: isPro ? document.getElementById('pvNeg').value : '',
-        keep_raw_prompt: isPro ? document.getElementById('pvKeepRaw').checked : false,
-        video_submode: state.video.submode,
-        ref_image: state.video.singlePath,
-        ref_items: state.video.multiItems.map(x => x.path),
-        first_frame: state.video.firstPath,
-        last_frame: state.video.lastPath,
-        audio_file: state.video.audioPath,
-        aspect: state.video.aspect,
-        mp: state.video.mp,
-        seconds: state.video.seconds,
-        sampler: isPro ? document.getElementById('pvSampler').value : 'auto',
-        steps: isPro ? (Number(document.getElementById('pvSteps').value) || 0) : 0,
-        cfg: isPro ? (Number(document.getElementById('pvCfg').value) || 1.0) : 1.0,
-        shift: isPro ? document.getElementById('pvShift').value.trim() : '',
-        knots: isPro ? document.getElementById('pvKnots').value.trim() : '',
-        spark_mode: isPro ? document.getElementById('pvSpark').value : 'auto',
-        spark_tau: isPro && document.getElementById('pvTau').value ? Number(document.getElementById('pvTau').value) : null,
-        spark_warmup: isPro && document.getElementById('pvWarm').value ? Number(document.getElementById('pvWarm').value) : null,
-        spark_min_rows: isPro && document.getElementById('pvMinRows').value ? Number(document.getElementById('pvMinRows').value) : null,
-        step_cache: isPro ? document.getElementById('pvStepCache').value : 'off',
-        window_mode: isPro ? document.getElementById('pvWinMode').value : 'auto',
-        window_frames: isPro ? (Number(document.getElementById('pvWinF').value) || 141) : 141,
-        window_overlap: isPro ? (Number(document.getElementById('pvWinO').value) || 39) : 39,
-        window_blend: isPro ? document.getElementById('pvWinBlend').value : 'auto',
-        window_rope: isPro ? document.getElementById('pvWinRope').value : 'local',
-        audio_mode: state.video.audioMode,
-        seed: isPro ? (Number(document.getElementById('pvSeed').value) ?? -1) : -1,
-        extra_args: isPro ? document.getElementById('pvExtra').value : ''
-      };
-      await apiJson('/api/generate/video', { method: 'POST', body: JSON.stringify(body) });
+function schedulePreview(immediate = false) {
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(runLivePreview, immediate ? 15 : 130);
+}
+
+function updateCli() {
+  schedulePreview();
+}
+
+function applyFixPatch(patch) {
+  if (!patch || typeof patch !== 'object') return;
+  if (patch.recipe_id) {
+    applyRecipe(patch.recipe_id, { preserveCanvas: true });
+    return;
+  }
+  if (task === 'video') {
+    if (patch.checkpoint != null) document.getElementById('pvCkpt').value = patch.checkpoint;
+    if (patch.dit_quant != null) document.getElementById('pvDitQuant').value = patch.dit_quant;
+    if (patch.vae_dec_quant != null) document.getElementById('pvVaeDec').value = patch.vae_dec_quant;
+    if (patch.lora_mode != null) document.getElementById('pvLoraMode').value = patch.lora_mode;
+    if (patch.lora2 != null) document.getElementById('pvLora2').value = patch.lora2;
+    if (patch.dwd_adapter != null) document.getElementById('pvDwd').value = patch.dwd_adapter;
+    refreshCompatibilitySelects();
+    if (patch.lora != null) syncVidField('lora', patch.lora, { skipAlign: true });
+    if (patch.sampler != null) document.getElementById('pvSampler').value = patch.sampler;
+    if (patch.steps != null) document.getElementById('pvSteps').value = patch.steps;
+    if (patch.knots != null) document.getElementById('pvKnots').value = patch.knots;
+    if (patch.shift != null) document.getElementById('pvShift').value = patch.shift;
+    if (patch.cfg != null) {
+      document.getElementById('pvCfg').value = patch.cfg;
+      document.getElementById('pvNegWrap').classList.toggle('hidden', Number(patch.cfg) <= 1);
+    }
+    if (patch.step_cache != null) document.getElementById('pvStepCache').value = patch.step_cache;
+    if (patch.spark_mode != null) document.getElementById('pvSpark').value = patch.spark_mode;
+    if ('spark_tau' in patch) document.getElementById('pvTau').value = patch.spark_tau ?? '';
+    if ('spark_warmup' in patch) document.getElementById('pvWarm').value = patch.spark_warmup ?? '';
+    if ('spark_min_rows' in patch) document.getElementById('pvMinRows').value = patch.spark_min_rows ?? '';
+    if (patch.window_mode != null) {
+      document.getElementById('pvWinMode').value = patch.window_mode;
+      document.getElementById('pvWinManualRow').classList.toggle('hidden', patch.window_mode !== 'manual');
+    }
+    if (patch.window_frames != null) document.getElementById('pvWinF').value = patch.window_frames;
+    if (patch.window_overlap != null) document.getElementById('pvWinO').value = patch.window_overlap;
+    if (patch.mp != null) syncVidField('mp', patch.mp);
+    if (patch.extra_args != null) document.getElementById('pvExtra').value = patch.extra_args;
+    drawSig();
+  } else if (task === 'swap') {
+    if (patch.checkpoint != null) document.getElementById('psCkpt').value = patch.checkpoint;
+    if (patch.dit_quant != null) document.getElementById('psDitQuant').value = patch.dit_quant;
+    refreshCompatibilitySelects();
+    if (patch.lora != null) syncSwapField('lora', patch.lora);
+    if (patch.ref_tokens != null) document.getElementById('psRefTokens').value = patch.ref_tokens;
+    if (patch.window_mode != null) {
+      document.getElementById('psWinMode').value = patch.window_mode;
+      document.getElementById('psWinManualRow').classList.toggle('hidden', patch.window_mode !== 'manual');
+    }
+    if (patch.window_frames != null) document.getElementById('psWinF').value = patch.window_frames;
+    if (patch.window_overlap != null) document.getElementById('psWinO').value = patch.window_overlap;
+    if (patch.mp != null) syncSwapField('mp', patch.mp);
+    if (patch.extra_args != null) document.getElementById('psExtra').value = patch.extra_args;
+  } else {
+    if (patch.checkpoint != null) document.getElementById('piCkpt').value = patch.checkpoint;
+    refreshCompatibilitySelects();
+    if (patch.lora != null) syncImgField('lora', patch.lora);
+    if (patch.extra_args != null) document.getElementById('piExtra').value = patch.extra_args;
+  }
+  toast('已一键修复参数冲突');
+  schedulePreview(true);
+}
+
+function renderConflictsAndVram(plan) {
+  lastPreviewPlan = plan;
+  const out = document.getElementById('pCliOut');
+  if (out && plan.cmd_display) out.textContent = plan.cmd_display;
+
+  // Render VRAM bar identically in Beginner & Pro
+  const vp = plan.vram_plan || {};
+  const bar = document.getElementById(mode === 'beginner' ? 'bOomBar' : 'pOomBar');
+  const txt = document.getElementById(mode === 'beginner' ? 'bOomTxt' : 'pOomTxt');
+  const fix = document.getElementById(mode === 'beginner' ? 'bOomFix' : 'pOomFix');
+  if (bar && txt) {
+    bar.className = 'oom-bar' + (vp.level === 'err' ? ' err' : (vp.level === 'warn' ? ' warn' : ''));
+    txt.textContent = vp.summary || '硬件就绪';
+    if (fix) fix.classList.toggle('hidden', !(vp.commit_tight || vp.stream_floor_tight || (vp.level === 'warn' && vp.anti_wddm_triggered && task !== 'image')));
+  }
+
+  // Render L0-L6 conflicts in BOTH Beginner & Pro boxes
+  const conflicts = plan.conflicts || [];
+  applyFieldHighlights(conflicts);
+  enforceManualFoolproofing();
+  const box = document.getElementById(mode === 'beginner' ? 'bConflictBox' : 'pConflictBox');
+  const otherBox = document.getElementById(mode === 'beginner' ? 'pConflictBox' : 'bConflictBox');
+  if (otherBox) otherBox.classList.add('hidden');
+  if (box) {
+    if (!conflicts.length) {
+      box.classList.add('hidden');
+      box.innerHTML = '';
     } else {
-      if (!state.image.prompt.trim()) return toast('请先输入生图提示词');
-      const isPro = mode === 'pro';
-      const body = {
-        checkpoint: isPro ? document.getElementById('piCkpt').value : 'auto',
-        lora: state.image.lora, lora_strength: state.image.loraStr,
-        image_vae: isPro ? document.getElementById('piImgVae').value : 'auto',
-        text_encoder: isPro ? document.getElementById('piTextEnc').value : '',
-        prompt: state.image.prompt,
-        keep_raw_prompt: isPro ? document.getElementById('piKeepRaw').checked : false,
-        aspect: state.image.aspect,
-        megapixels: state.image.mp,
-        ref_images: state.image.refs.map(x => x.path),
-        steps: isPro ? (Number(document.getElementById('piSteps').value) || 0) : 0,
-        cfg: isPro ? (Number(document.getElementById('piCfg').value) || 1.0) : 1.0,
-        seed: isPro ? (Number(document.getElementById('piSeed').value) ?? -1) : -1,
-        extra_args: isPro ? document.getElementById('piExtra').value : ''
-      };
-      await apiJson('/api/generate/image', { method: 'POST', body: JSON.stringify(body) });
+      box.classList.remove('hidden');
+      box.innerHTML = conflicts.map((c, idx) => {
+        const cls = c.severity === 'error' ? 'err' : (c.severity === 'warn' ? 'warn' : 'info');
+        const icon = c.severity === 'error' ? '⛔' : (c.severity === 'warn' ? '⚠' : 'ℹ');
+        const hasFix = c.fix_label && c.fix_patch && Object.keys(c.fix_patch).length > 0;
+        return `<div class="conflict-item ${cls}">
+          <div class="conflict-msg">
+            <span class="layer-tag mono">${esc(c.layer || 'L3')}</span>
+            <span>${icon} ${esc(c.message)}</span>
+          </div>
+          ${hasFix ? `<button class="btn btn-sm" onclick="applyFixPatch(lastPreviewPlan.conflicts[${idx}].fix_patch)">${esc(c.fix_label)}</button>` : ''}
+        </div>`;
+      }).join('');
+    }
+  }
+}
+
+async function runLivePreview() {
+  if (!appStatus) return;
+  const seq = ++previewSeq;
+  try {
+    const plan = await apiJson('/api/preview-cmd', {
+      method: 'POST',
+      body: JSON.stringify({ task, mode, params: buildTaskPayload(false) })
+    });
+    if (seq !== previewSeq) return;
+    renderConflictsAndVram(plan);
+  } catch (err) {
+    // Non-fatal fallback
+  }
+}
+
+/* ================= PRE-FLIGHT CHECK MODAL & SUBMIT ================= */
+let preflightPlan = null;
+
+function openPreflightModal(plan) {
+  preflightPlan = plan;
+  const eff = plan.effective || {};
+  const vp = plan.vram_plan || {};
+  const conflicts = plan.conflicts || [];
+  const hasErr = !!plan.has_errors;
+  const hasFixable = conflicts.some(c => c.fix_patch && Object.keys(c.fix_patch).length > 0);
+
+  document.getElementById('pfTitle').textContent = hasErr
+    ? '⛔ 运行前最终参数检查：发现阻断冲突'
+    : (plan.has_warnings ? '⚠ 运行前最终参数检查：发现风险 / 自动保护提醒' : '✅ 参数体检通过，可立即运行');
+  document.getElementById('pfSub').textContent = hasErr
+    ? '以下参数冲突会导致引擎报错、画质崩坏或严重降速，请先一键修复后再启动。'
+    : (plan.has_warnings ? '未发现阻断性错误，但检测到性能/显存风险提示，建议一键优化或确认后继续。' : '所有 L0–L6 优先级规则与显存安全线已全部通过！');
+
+  const chips = [
+    `底座: ${eff.checkpoint || 'auto'}`,
+    `LoRA: ${eff.lora || 'none'}`,
+    `画布: ${eff.size || '-'} · ${eff.frames || 1}f`,
+    eff.use_window ? `分窗: ${eff.actual_windows || 2}窗 (${eff.window_frames}/${eff.window_overlap}f)` : '单次整段直出',
+    eff.vram_budget ? `按块流式: ${eff.vram_budget}` : '全块常驻'
+  ];
+  document.getElementById('pfSnap').innerHTML = chips.map(t => `<span class="pf-chip">${esc(t)}</span>`).join('');
+
+  const listEl = document.getElementById('pfList');
+  if (!conflicts.length) {
+    listEl.innerHTML = `<div class="conflict-item info"><div class="conflict-msg"><span class="layer-tag mono">OK</span><span>✅ 全部参数无冲突，已通过实时显存体检。</span></div></div>`;
+  } else {
+    listEl.innerHTML = conflicts.map((c, idx) => {
+      const cls = c.severity === 'error' ? 'err' : (c.severity === 'warn' ? 'warn' : 'info');
+      const icon = c.severity === 'error' ? '⛔' : (c.severity === 'warn' ? '⚠' : 'ℹ');
+      const hasFix = c.fix_label && c.fix_patch && Object.keys(c.fix_patch).length > 0;
+      return `<div class="conflict-item ${cls}">
+        <div class="conflict-msg"><span class="layer-tag mono">${esc(c.layer || 'L3')}</span><span>${icon} ${esc(c.message)}</span></div>
+        ${hasFix ? `<button class="btn btn-sm" onclick="preflightFixOne(${idx})">${esc(c.fix_label)}</button>` : ''}
+      </div>`;
+    }).join('');
+  }
+
+  const pfBar = document.getElementById('pfVramBar');
+  pfBar.className = 'oom-bar' + (vp.level === 'err' ? ' err' : (vp.level === 'warn' ? ' warn' : ''));
+  document.getElementById('pfVramTxt').textContent = vp.summary || '硬件就绪';
+
+  document.getElementById('pfBtnFixAll').classList.toggle('hidden', !hasFixable);
+  const btnProceed = document.getElementById('pfBtnProceed');
+  btnProceed.classList.toggle('hidden', hasErr);
+  btnProceed.textContent = plan.has_warnings ? '知晓风险，继续运行' : '立即开始运行';
+
+  openModal('preflightModal');
+}
+
+async function preflightRecheck() {
+  const pre = await apiJson('/api/preview-cmd', {
+    method: 'POST',
+    body: JSON.stringify({ task, mode, fresh: true, params: buildTaskPayload(false) })
+  });
+  renderConflictsAndVram(pre);
+  openPreflightModal(pre);
+}
+
+async function preflightFixOne(idx) {
+  const patch = preflightPlan?.conflicts?.[idx]?.fix_patch;
+  if (!patch) return;
+  applyFixPatch(patch);
+  await preflightRecheck();
+}
+
+async function preflightFixAll() {
+  const conflicts = preflightPlan?.conflicts || [];
+  let applied = 0;
+  for (const c of conflicts) {
+    if (c.fix_patch && Object.keys(c.fix_patch).length > 0) {
+      applyFixPatch(c.fix_patch);
+      applied++;
+    }
+  }
+  if (applied) await preflightRecheck();
+}
+
+function confirmPreflightRun() {
+  closeModal('preflightModal');
+  submitGeneration(true);
+}
+
+async function submitGeneration(skipWarningConfirm = false) {
+  try {
+    if (task === 'swap' && (!state.swap.rolePath || !state.swap.vidPath)) return toast('请先上传角色参考图和原动作视频');
+    if (task === 'video' && !state.video.prompt.trim()) return toast('请先输入画面与声音描述');
+    if (task === 'image' && !state.image.prompt.trim()) return toast('请先输入生图提示词');
+
+    // Mandatory fresh pre-flight parameter & real-time VRAM check before EVERY launch!
+    const pre = await apiJson('/api/preview-cmd', {
+      method: 'POST',
+      body: JSON.stringify({ task, mode, fresh: true, params: buildTaskPayload(false) })
+    });
+    renderConflictsAndVram(pre);
+
+    if (pre.has_errors || (pre.has_warnings && !skipWarningConfirm)) {
+      openPreflightModal(pre);
+      return;
+    }
+
+    if (task === 'swap') {
+      await apiJson('/api/generate/swap', { method: 'POST', body: JSON.stringify(buildTaskPayload(true)) });
+    } else if (task === 'video') {
+      await apiJson('/api/generate/video', { method: 'POST', body: JSON.stringify(buildTaskPayload(true)) });
+    } else {
+      await apiJson('/api/generate/image', { method: 'POST', body: JSON.stringify(buildTaskPayload(true)) });
     }
     startTaskWatch();
   } catch (err) {
@@ -3072,30 +4226,78 @@ function handoffImage(dest) {
 function reuseActiveStageMeta() {
   const p = activeStageItem?.meta?.params;
   if (!p) return toast('该作品无保存的参数元数据');
+  const setIfOpt = (id, val, fb) => {
+    const el = document.getElementById(id);
+    if (!el || val == null) return;
+    el.value = [...el.options].some(o => o.value === val) ? val : (fb ?? el.value);
+  };
   if (activeStageItem.kind === 'video') {
     if (p.prompt) syncVidField('prompt', p.prompt);
     if (p.aspect) syncVidField('aspect', p.aspect);
     if (p.mp) syncVidField('mp', p.mp);
     if (p.seconds) {
       const s = String(p.seconds);
-      if (['3','5','10','15','20','30','45','60','90','120'].includes(s)) onVidDurPreset('p', s);
+      if (['2.5','3','5','10','15','20','30','45','60','90','120'].includes(s)) onVidDurPreset('p', s);
       else { onVidDurPreset('p', 'custom'); syncVidField('seconds', p.seconds); }
     }
-    if (p.knots != null) document.getElementById('pvKnots').value = p.knots;
-    if (p.sampler) document.getElementById('pvSampler').value = p.sampler;
-    if (p.shift != null) document.getElementById('pvShift').value = p.shift;
+    setIfOpt('pvCkpt', p.checkpoint || 'auto', 'auto');
+    setIfOpt('pvDitQuant', p.dit_quant || 'auto', 'auto');
+    setIfOpt('pvLoraMode', p.lora_mode || 'auto', 'auto');
+    setIfOpt('pvLora2', p.lora2 || '', '');
+    setIfOpt('pvDwd', p.dwd_adapter || '', '');
+    refreshCompatibilitySelects();
+    if (p.lora != null) syncVidField('lora', p.lora, { skipAlign: true });
+    if (p.lora_strength != null) syncVidField('loraStr', p.lora_strength);
+    document.getElementById('pvSampler').value = p.sampler || 'auto';
+    document.getElementById('pvSteps').value = p.knots ? 0 : (p.steps ?? 0);
+    document.getElementById('pvKnots').value = p.knots || '';
+    document.getElementById('pvShift').value = p.shift || '';
+    document.getElementById('pvCfg').value = p.cfg ?? 1.0;
+    document.getElementById('pvNegWrap').classList.toggle('hidden', Number(p.cfg || 1) <= 1);
+    document.getElementById('pvSpark').value = p.spark_mode || 'auto';
+    document.getElementById('pvTau').value = p.spark_tau ?? '';
+    document.getElementById('pvWarm').value = p.spark_warmup ?? '';
+    document.getElementById('pvMinRows').value = p.spark_min_rows ?? '';
+    document.getElementById('pvStepCache').value = p.step_cache || 'off';
+    const wm = p.window_mode || 'auto';
+    document.getElementById('pvWinMode').value = wm;
+    document.getElementById('pvWinManualRow').classList.toggle('hidden', wm !== 'manual');
+    if (p.window_frames) document.getElementById('pvWinF').value = p.window_frames;
+    if (p.window_overlap) document.getElementById('pvWinO').value = p.window_overlap;
     if (p.seed != null) document.getElementById('pvSeed').value = p.seed;
-    drawSig(); updateCli();
+    activeRecipeId = '';
+    state.video.proCustomized = true;
+    renderRecipePills();
+    updateBeginnerSyncBanner();
+    drawSig();
+    schedulePreview(true);
   } else if (activeStageItem.kind === 'image') {
     if (p.prompt) syncImgField('prompt', p.prompt);
     if (p.aspect) syncImgField('aspect', p.aspect);
     if (p.megapixels) syncImgField('mp', p.megapixels);
+    setIfOpt('piCkpt', p.checkpoint || 'auto', 'auto');
+    refreshCompatibilitySelects();
+    if (p.lora != null) syncImgField('lora', p.lora);
+    if (p.steps != null) document.getElementById('piSteps').value = p.steps;
+    if (p.cfg != null) document.getElementById('piCfg').value = p.cfg;
+    if (p.seed != null) document.getElementById('piSeed').value = p.seed;
+    schedulePreview(true);
   } else if (activeStageItem.kind === 'swap') {
     if (p.role_desc) syncSwapField('role', p.role_desc);
     if (p.target_desc != null) syncSwapField('target', p.target_desc);
     if (p.char_type) setSwapCharType(p.char_type);
+    setIfOpt('psCkpt', p.checkpoint || 'auto', 'auto');
+    setIfOpt('psDitQuant', p.dit_quant || 'auto', 'auto');
+    refreshCompatibilitySelects();
+    if (p.lora != null) syncSwapField('lora', p.lora);
+    if (p.ref_tokens) document.getElementById('psRefTokens').value = p.ref_tokens;
+    if (p.window_mode) {
+      document.getElementById('psWinMode').value = p.window_mode;
+      document.getElementById('psWinManualRow').classList.toggle('hidden', p.window_mode !== 'manual');
+    }
+    schedulePreview(true);
   }
-  toast('已从 .meta.json 恢复该作品参数');
+  toast('已从 .meta.json 完整恢复该作品参数');
 }
 
 function setSwapStage(m) {
@@ -3335,11 +4537,57 @@ async function runLocalQuantize() {
 }
 
 /* ================= SETTINGS MODAL ================= */
+let cfgVramBudgetMode = 'recommended';
+
+function selectVramBudgetMode(m) {
+  cfgVramBudgetMode = ['low', 'recommended', 'high', 'custom'].includes(m) ? m : 'recommended';
+  document.querySelectorAll('#cfgVramTierGrid .vtcard').forEach(b => {
+    b.classList.toggle('active', b.dataset.mode === cfgVramBudgetMode);
+  });
+  const row = document.getElementById('cfgVramCustomRow');
+  if (row) row.classList.toggle('hidden', cfgVramBudgetMode !== 'custom');
+  updateCustomVramBadge();
+}
+
+function updateCustomVramBadge() {
+  const inp = document.getElementById('cfgVramCustomGb');
+  const valEl = document.getElementById('vtCusVal');
+  if (!valEl) return;
+  const v = Number(inp?.value || 0);
+  valEl.textContent = v >= 4 ? `${v} GB` : '自填 GB';
+}
+
 function fillSettingsModal() {
   const c = appStatus?.config || {};
+  const vp = appStatus?.env?.vram_presets || {};
+  const doc = appStatus?.env?.doctor || {};
   document.getElementById('cfgModelsDir').value = c.models_dir || '';
   document.getElementById('cfgVramPolicy').value = c.vram_policy || 'auto';
   document.getElementById('cfgTextInt4').checked = !!c.text_int4;
+
+  const totalGb = vp.vram_total_gb || doc.vram_total_gb || 0;
+  const freeGb = doc.vram_free_gb || 0;
+  const infoEl = document.getElementById('cfgVramCardInfo');
+  if (infoEl) {
+    infoEl.textContent = totalGb > 0
+      ? `${doc.gpu_name || 'GPU'} · ${totalGb}G（空闲 ~${freeGb}G）`
+      : '未检测到显卡';
+  }
+  const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+  setTxt('vtLowVal', vp.low_gb ? `${vp.low_gb} GB` : '6 GB');
+  setTxt('vtRecVal', vp.recommended_gb ? `${vp.recommended_gb} GB` : '12 GB');
+  setTxt('vtHighVal', vp.high_gb ? `${vp.high_gb} GB` : '16 GB');
+  const minG = vp.min_custom_gb || 4.0;
+  const maxG = vp.max_custom_gb || 30.5;
+  setTxt('cfgVramCustomRange', `允许范围：${minG} ~ ${maxG} GB`);
+  const cusInp = document.getElementById('cfgVramCustomGb');
+  if (cusInp) {
+    cusInp.min = String(minG);
+    cusInp.max = String(maxG);
+    cusInp.value = Number(c.vram_budget_custom_gb || 0) >= 4 ? String(c.vram_budget_custom_gb) : String(vp.recommended_gb || '');
+  }
+  selectVramBudgetMode(c.vram_budget_mode || 'recommended');
+
   document.getElementById('cfgLlmBase').value = c.llm_api_base || '';
   document.getElementById('cfgLlmKey').value = '';
   document.getElementById('cfgLlmKey').placeholder = c.has_llm_key ? '已保存 API Key（留空保持不变）' : '填写 API Key（本地 Ollama 可留空）';
@@ -3380,11 +4628,17 @@ async function testLlmConn(btn) {
 async function saveSettings() {
   try {
     const keyVal = document.getElementById('cfgLlmKey').value.trim();
+    const customGbVal = Number(document.getElementById('cfgVramCustomGb')?.value || 0);
+    if (cfgVramBudgetMode === 'custom' && !(customGbVal >= 4.0)) {
+      return toast('手动显存安全线最低不能小于 4.0 GB');
+    }
     await apiJson('/api/settings', {
       method: 'POST',
       body: JSON.stringify({
         models_dir: document.getElementById('cfgModelsDir').value.trim(),
         vram_policy: document.getElementById('cfgVramPolicy').value,
+        vram_budget_mode: cfgVramBudgetMode,
+        vram_budget_custom_gb: cfgVramBudgetMode === 'custom' ? customGbVal : 0,
         text_int4: document.getElementById('cfgTextInt4').checked,
         llm_api_base: document.getElementById('cfgLlmBase').value.trim(),
         llm_api_key: keyVal || null,
@@ -3394,7 +4648,8 @@ async function saveSettings() {
     });
     closeModal('settingsModal');
     await loadStatus();
-    toast('设置已保存');
+    schedulePreview(true);
+    toast('设置已保存，显存安全线已实时生效');
   } catch (err) { toast(err.message); }
 }
 
