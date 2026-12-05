@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Tela Studio v0.3.3</title>
+<title>Tela Studio v0.3.4</title>
 <style>
   :root {
     --bg: #F6F7F9;
@@ -497,7 +497,7 @@
 <header class="topbar">
   <div class="top-l">
     <div class="logo">T</div>
-    <span class="brand">Tela Studio <span class="ver-tag mono" id="verTag">v0.3.3</span></span>
+    <span class="brand">Tela Studio <span class="ver-tag mono" id="verTag">v0.3.4</span></span>
     <button class="gpu-chip" onclick="openModal('modelsModal')">
       <span class="dot" id="topDot"></span>
       <span id="topGpuTxt">正在检测显卡与内存...</span>
@@ -1703,6 +1703,15 @@
         <div class="seg" id="mgrPrecSeg" style="background:#fff;flex-shrink:0;"></div>
       </div>
 
+      <!-- Multi-GPU Device Selector (shown on multi-GPU rigs or when CUDA_VISIBLE_DEVICES is set) -->
+      <div id="mgrGpuRow" class="hidden" style="border:1px solid var(--line);border-radius:11px;padding:11px 14px;background:var(--soft);display:flex;flex-direction:column;gap:7px;">
+        <div class="lbl" style="margin:0;">
+          <span>运行显卡设备 (<code class="mono">--device</code>)</span>
+          <span class="sub" id="mgrCudaVisNote">切换显卡后自动重算推荐精度与显存安全线</span>
+        </div>
+        <select id="mgrGpuSel" onchange="onSwitchGpuDevice(this.value)" style="background:#fff;"></select>
+      </div>
+
       <!-- Real Streaming & OOM Reality Check -->
       <div class="oom-bar" id="mgrOomNote" style="display:block;line-height:1.6;"></div>
 
@@ -1851,6 +1860,13 @@
         </div>
       </div>
       <div>
+        <div class="lbl">
+          <span>运行显卡 (<code class="mono">--device</code>)</span>
+          <span class="sub mono" id="cfgCudaVisNote"></span>
+        </div>
+        <select id="cfgGpuSel" onchange="onSettingsGpuChange(this.value)"></select>
+      </div>
+      <div>
         <div class="lbl">默认显存调度策略</div>
         <select id="cfgVramPolicy">
           <option value="auto">自动按显卡容积调度（推荐）</option>
@@ -1930,7 +1946,7 @@
 
 <script>
 /* ============================================================================
- * Tela Studio v0.3.3 Frontend State & API Orchestration
+ * Tela Studio v0.3.4 Frontend State & API Orchestration
  * ========================================================================== */
 const VIDEO_SIZES = {
   '0.4':  { '16:9':'832x480',  '9:16':'480x832',  '4:3':'736x544',  '3:4':'544x736',  '1:1':'640x640' },
@@ -2040,7 +2056,7 @@ async function apiJson(url, opts = {}) {
 async function loadStatus() {
   try {
     appStatus = await apiJson('/api/status');
-    document.getElementById('verTag').textContent = 'v' + (appStatus.version || '0.3.3');
+    document.getElementById('verTag').textContent = 'v' + (appStatus.version || '0.3.4');
     const savedUiMode = appStatus.config?.user_ui_mode;
     if (savedUiMode && !window._booted) mode = savedUiMode === 'pro' ? 'pro' : 'beginner';
     if (!window._booted) {
@@ -2090,13 +2106,18 @@ function renderTopHardware() {
   const vram = doc.vram_total_gb || 0;
   const gpu = doc.gpu_name || '未检测到 GPU';
   const cc = doc.gpu_cc || 0;
+  const gpus = env.gpus || [];
+  const activeDev = Number(env.active_gpu_device ?? doc.gpu_device ?? 0);
+  const cudaVis = env.cuda_visible_devices || '';
+  const gpuPrefix = gpus.length > 1 ? `GPU #${activeDev} · ` : '';
+  const cudaTag = cudaVis ? ` · CVD=${cudaVis}` : '';
   const commitAvail = env.commit_avail_gb || 0;
   const telaVer = doc.tela_version ? ` · tela ${doc.tela_version}` : '';
 
   if (!doc.cc_supported) {
     dot.className = 'dot err';
-    txt.textContent = `${gpu} (sm_${cc}) · 架构不支持`;
-    bT.textContent = `显卡架构暂不支持 (sm_${cc})`;
+    txt.textContent = `${gpuPrefix}${gpu} (sm_${cc})${cudaTag} · 架构不支持`;
+    bT.textContent = `${gpuPrefix}显卡架构暂不支持 (sm_${cc})`;
     bS.textContent = '官方 Tela 需 RTX 30 / 40 / 50 系 (sm_86+)';
     return;
   }
@@ -2105,19 +2126,19 @@ function renderTopHardware() {
 
   if (!envOk) {
     dot.className = 'dot warn';
-    txt.textContent = `${gpu} (${vram}G)${telaVer} · 需补齐运行库`;
+    txt.textContent = `${gpuPrefix}${gpu} (${vram}G)${telaVer}${cudaTag} · 需补齐运行库`;
   } else if (!anyReady) {
     dot.className = 'dot warn';
-    txt.textContent = `${gpu} (${vram}G)${telaVer} · 待配置模型`;
+    txt.textContent = `${gpuPrefix}${gpu} (${vram}G)${telaVer}${cudaTag} · 待配置模型`;
   } else {
     dot.className = 'dot';
-    txt.textContent = `${gpu} (${vram}G)${telaVer} · 提交 ${commitAvail}G`;
+    txt.textContent = `${gpuPrefix}${gpu} (${vram}G)${telaVer}${cudaTag} · 提交 ${commitAvail}G`;
   }
 
   const precLabel = doc.is_blackwell ? '50系原生 NVFP4 / INT8' : (vram >= 20 ? 'INT4 高速 / INT8 满血' : 'INT4 轻量 / INT8 流式');
   bT.textContent = anyReady
-    ? `就绪 · ${gpu} (${vram}G) · 推荐 ${precLabel}`
-    : `尚未配置模型 · ${gpu} (${vram}G)`;
+    ? `就绪 · ${gpuPrefix}${gpu} (${vram}G) · 推荐 ${precLabel}`
+    : `尚未配置模型 · ${gpuPrefix}${gpu} (${vram}G)`;
   bS.textContent = anyReady
     ? `已发现 ${models.available_dit?.length || 0} 个主模型 · ${models.available_loras?.length || 0} 个 LoRA · 剩余提交内存 ${commitAvail} GB`
     : '点击右侧「选 / 下模型」关联 ComfyUI 目录或一键下载组合';
@@ -3960,6 +3981,7 @@ function openPreflightModal(plan) {
     : (plan.has_warnings ? '未发现阻断性错误，但检测到性能/显存风险提示，建议一键优化或确认后继续。' : '所有 L0–L6 优先级规则与显存安全线已全部通过！');
 
   const chips = [
+    ...(eff.gpu_count > 1 || eff.gpu_device > 0 ? [`GPU #${eff.gpu_device}`] : []),
     `底座: ${eff.checkpoint || 'auto'}`,
     `LoRA: ${eff.lora || 'none'}`,
     `画布: ${eff.size || '-'} · ${eff.frames || 1}f`,
@@ -4344,6 +4366,45 @@ async function openOutputFolder() {
   await apiJson('/api/open-folder', { method: 'POST' }).catch(() => {});
 }
 
+function renderGpuOptions(selEl, gpus, activeDev) {
+  if (!selEl) return;
+  const list = Array.isArray(gpus) ? gpus : [];
+  if (!list.length) {
+    selEl.innerHTML = `<option value="0">自动默认 (GPU #0)</option>`;
+    selEl.value = '0';
+    return;
+  }
+  selEl.innerHTML = list.map(g => {
+    const ccStr = g.gpu_cc ? `sm_${g.gpu_cc}` : 'CUDA';
+    const tag = g.is_blackwell ? ' · Blackwell' : (g.cc_supported === false ? ' · sm<86' : '');
+    return `<option value="${g.index}" data-i18n-skip>GPU #${g.index} · ${esc(g.name)} (${g.vram_total_gb} GB · ${ccStr}${tag})</option>`;
+  }).join('');
+  selEl.value = list.some(g => g.index === activeDev) ? String(activeDev) : String(list[0].index);
+}
+
+async function onSwitchGpuDevice(rawVal, opts = {}) {
+  const dev = Math.max(0, Number(rawVal) || 0);
+  try {
+    await apiJson('/api/settings', { method: 'POST', body: JSON.stringify({ gpu_device: dev }) });
+    await loadStatus();
+    mgrPrec = appStatus?.env?.doctor?.recommended_precision || 'int4';
+    if (document.getElementById('modelsModal')?.classList.contains('open')) renderModelManager();
+    if (document.getElementById('settingsModal')?.classList.contains('open')) {
+      if (opts.keepUnsavedSettings) refreshSettingsGpuAndVram();
+      else fillSettingsModal();
+    }
+    schedulePreview(true);
+    const gpuName = appStatus?.env?.doctor?.gpu_name || `GPU #${dev}`;
+    toast(`已切换运行显卡：GPU #${dev} · ${I18n.protect(gpuName)}`);
+  } catch (err) {
+    toast(err.message);
+  }
+}
+
+function onSettingsGpuChange(rawVal) {
+  onSwitchGpuDevice(rawVal, { keepUnsavedSettings: true });
+}
+
 /* ================= MODEL MANAGER (BLOCK-STREAMING + REAL OOM) ================= */
 function renderModelManager() {
   const doc = appStatus?.env?.doctor || {};
@@ -4354,6 +4415,25 @@ function renderModelManager() {
   const ram = env.ram_total_gb || 0;
   const commitTotal = env.commit_total_gb || 0;
   const commitAvail = env.commit_avail_gb || 0;
+  const gpus = env.gpus || [];
+  const activeDev = Number(env.active_gpu_device ?? doc.gpu_device ?? 0);
+  const cudaVis = env.cuda_visible_devices || '';
+
+  // Multi-GPU selector row (visible when multiple GPUs are present or CUDA_VISIBLE_DEVICES is set)
+  const gpuRow = document.getElementById('mgrGpuRow');
+  if (gpuRow) {
+    const showGpuRow = gpus.length > 1 || !!cudaVis;
+    gpuRow.classList.toggle('hidden', !showGpuRow);
+    if (showGpuRow) {
+      renderGpuOptions(document.getElementById('mgrGpuSel'), gpus, activeDev);
+      const visEl = document.getElementById('mgrCudaVisNote');
+      if (visEl) {
+        visEl.textContent = cudaVis
+          ? `检测到环境变量 CUDA_VISIBLE_DEVICES=${cudaVis}，设备编号已按 CUDA 可见顺序对齐`
+          : `检测到 ${gpus.length} 张显卡，切换后自动重算推荐精度与显存安全线`;
+      }
+    }
+  }
 
   // Precision options: 50-series gets NVFP4/INT4/INT8; 30/40-series gets INT4/INT8 (INT8 NEVER locked out!)
   const opts = doc.is_blackwell ? ['nvfp4', 'int4', 'int8'] : (doc.cc_supported ? ['int4', 'int8'] : []);
@@ -4362,7 +4442,8 @@ function renderModelManager() {
   const hwBox = document.getElementById('mgrHwBox');
   hwBox.className = 'hw-box' + (!doc.cc_supported ? ' err' : (vram > 0 && vram <= 12 ? ' warn' : ''));
   const tVer = doc.tela_version ? ` · tela ${doc.tela_version}` : '';
-  document.getElementById('mgrHwTitle').textContent = `${doc.gpu_name || '未检测到 GPU'} (${vram} GB · sm_${cc || '?'}${tVer} · 物理内存 ${ram}G / 总提交 ${commitTotal}G)`;
+  const devTag = gpus.length > 1 ? `GPU #${activeDev} · ` : '';
+  document.getElementById('mgrHwTitle').textContent = `${devTag}${doc.gpu_name || '未检测到 GPU'} (${vram} GB · sm_${cc || '?'}${tVer} · 物理内存 ${ram}G / 总提交 ${commitTotal}G)`;
   document.getElementById('mgrHwDesc').textContent = !doc.cc_supported
     ? '官方 Tela 预编译引擎仅支持 RTX 30 / 40 / 50 系 (sm_86+)，已禁止下载避免浪费空间。'
     : (doc.is_blackwell
@@ -4577,20 +4658,30 @@ function updateCustomVramBadge() {
   valEl.textContent = v >= 4 ? `${v} GB` : '自填 GB';
 }
 
-function fillSettingsModal() {
+function refreshSettingsGpuAndVram() {
   const c = appStatus?.config || {};
-  const vp = appStatus?.env?.vram_presets || {};
-  const doc = appStatus?.env?.doctor || {};
-  document.getElementById('cfgModelsDir').value = c.models_dir || '';
-  document.getElementById('cfgVramPolicy').value = c.vram_policy || 'auto';
-  document.getElementById('cfgTextInt4').checked = !!c.text_int4;
+  const env = appStatus?.env || {};
+  const vp = env.vram_presets || {};
+  const doc = env.doctor || {};
+  const gpus = env.gpus || [];
+  const activeDev = Number(env.active_gpu_device ?? doc.gpu_device ?? 0);
+  const cudaVis = env.cuda_visible_devices || '';
+
+  renderGpuOptions(document.getElementById('cfgGpuSel'), gpus, activeDev);
+  const visEl = document.getElementById('cfgCudaVisNote');
+  if (visEl) {
+    visEl.textContent = cudaVis
+      ? `CUDA_VISIBLE_DEVICES=${cudaVis}`
+      : (gpus.length > 1 ? `共检测到 ${gpus.length} 张显卡` : '');
+  }
 
   const totalGb = vp.vram_total_gb || doc.vram_total_gb || 0;
   const freeGb = doc.vram_free_gb || 0;
   const infoEl = document.getElementById('cfgVramCardInfo');
   if (infoEl) {
+    const devPrefix = gpus.length > 1 ? `GPU #${activeDev} · ` : '';
     infoEl.textContent = totalGb > 0
-      ? `${doc.gpu_name || 'GPU'} · ${totalGb}G（空闲 ~${freeGb}G）`
+      ? `${devPrefix}${doc.gpu_name || 'GPU'} · ${totalGb}G（空闲 ~${freeGb}G）`
       : '未检测到显卡';
   }
   const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
@@ -4607,6 +4698,14 @@ function fillSettingsModal() {
     cusInp.value = Number(c.vram_budget_custom_gb || 0) >= 4 ? String(c.vram_budget_custom_gb) : String(vp.recommended_gb || '');
   }
   selectVramBudgetMode(c.vram_budget_mode || 'recommended');
+}
+
+function fillSettingsModal() {
+  const c = appStatus?.config || {};
+  document.getElementById('cfgModelsDir').value = c.models_dir || '';
+  document.getElementById('cfgVramPolicy').value = c.vram_policy || 'auto';
+  document.getElementById('cfgTextInt4').checked = !!c.text_int4;
+  refreshSettingsGpuAndVram();
 
   document.getElementById('cfgLlmBase').value = c.llm_api_base || '';
   document.getElementById('cfgLlmKey').value = '';
@@ -4656,6 +4755,7 @@ async function saveSettings() {
       method: 'POST',
       body: JSON.stringify({
         models_dir: document.getElementById('cfgModelsDir').value.trim(),
+        gpu_device: Math.max(0, Number(document.getElementById('cfgGpuSel')?.value || 0)),
         vram_policy: document.getElementById('cfgVramPolicy').value,
         vram_budget_mode: cfgVramBudgetMode,
         vram_budget_custom_gb: cfgVramBudgetMode === 'custom' ? customGbVal : 0,

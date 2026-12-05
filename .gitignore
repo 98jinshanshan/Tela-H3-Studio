@@ -29,6 +29,8 @@ __pycache__/
 *.mov
 *.mkv
 *.png
+!docs/screenshots/
+!docs/screenshots/*.png
 *.jpg
 *.jpeg
 *.webp

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Tela Studio v0.3.3 — Visual Workbench & Production Backend for sfumato-ai/tela."""
+"""Tela Studio v0.3.4 — Visual Workbench & Production Backend for sfumato-ai/tela."""
 
 from __future__ import annotations
 
@@ -47,7 +47,7 @@ from studio.model_registry import (
     scan_models_directory,
 )
 
-STUDIO_VERSION = "0.3.3"
+STUDIO_VERSION = "0.3.4"
 STUDIO_DIR = Path(__file__).resolve().parent
 ROOT_DIR = STUDIO_DIR.parent
 BIN_DIR = ROOT_DIR / "bin"
@@ -262,6 +262,7 @@ def load_config() -> dict[str, Any]:
         "user_mode": "",
         "user_ui_mode": "beginner",  # beginner | pro
         "models_dir": default_models,
+        "gpu_device": 0,
         "vram_policy": "auto",  # auto | quality | speed | low_vram
         "vram_budget_mode": "recommended",  # recommended | low | high | custom
         "vram_budget_custom_gb": 0.0,
@@ -442,56 +443,269 @@ def check_cublas_installed() -> bool:
     return bool(check_cuda_runtime_details()["ok"])
 
 
-def inspect_nvidia_driver() -> dict[str, Any]:
+_GPU_LIST_CACHE_LOCK = threading.Lock()
+_GPU_LIST_CACHE: dict[str, Any] = {"ts": 0.0, "cuda_vis": None, "gpus": None}
+
+
+def _invalidate_gpu_caches() -> None:
+    with _DOCTOR_CACHE_LOCK:
+        _DOCTOR_CACHE["ts"] = 0.0
+        _DOCTOR_CACHE["data"] = None
+    with _GPU_LIST_CACHE_LOCK:
+        _GPU_LIST_CACHE["ts"] = 0.0
+        _GPU_LIST_CACHE["gpus"] = None
+
+
+def _find_nvidia_smi() -> str:
+    smi = shutil.which("nvidia-smi")
+    if not smi and os.name == "nt":
+        sys32_smi = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "nvidia-smi.exe"
+        if sys32_smi.is_file():
+            smi = str(sys32_smi)
+    return smi or ""
+
+
+def _parse_compute_cap(raw: str) -> int:
+    s = (raw or "").strip()
+    if not s:
+        return 0
+    try:
+        if "." in s:
+            maj, minor = s.split(".", 1)
+            return int(maj) * 10 + int(minor[:1])
+        return int(s)
+    except Exception:
+        return 0
+
+
+def _probe_tela_doctor_json(models_dir: str = "", device: int = 0) -> tuple[dict[str, Any] | None, str]:
+    if not (TELA_EXE.is_file() and check_cublas_installed()):
+        return None, ""
+    cmd = [str(TELA_EXE), "doctor", "--json", "--device", str(max(0, int(device)))]
+    if models_dir:
+        cmd += ["--models", models_dir]
+    env = dict(os.environ)
+    env["NO_COLOR"] = "1"
+    if models_dir:
+        env["TELA_MODELS"] = models_dir
+    try:
+        proc = subprocess.run(
+            cmd,
+            cwd=str(BIN_DIR),
+            env=env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=12,
+            creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+        )
+        raw_out = (proc.stdout or "").strip()
+        full_raw = raw_out or (proc.stderr or "").strip()
+        s_idx = raw_out.find("{")
+        e_idx = raw_out.rfind("}")
+        if s_idx != -1 and e_idx > s_idx:
+            data = json.loads(raw_out[s_idx : e_idx + 1])
+            if isinstance(data, dict):
+                return data, full_raw
+        return None, full_raw
+    except Exception as exc:
+        return None, f"doctor --json 调用异常: {exc}"
+
+
+def _query_nvidia_smi_gpus() -> list[dict[str, Any]]:
+    smi = _find_nvidia_smi()
+    if not smi:
+        return []
+    try:
+        proc = subprocess.run(
+            [smi, "--query-gpu=index,name,driver_version,memory.total,memory.free,compute_cap", "--format=csv,noheader,nounits"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=6,
+            creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+        )
+        gpus: list[dict[str, Any]] = []
+        for raw_line in (proc.stdout or "").strip().splitlines():
+            parts = [x.strip() for x in raw_line.split(",")]
+            if len(parts) < 5:
+                continue
+            try:
+                phys_idx = int(parts[0])
+            except ValueError:
+                phys_idx = len(gpus)
+            cc = _parse_compute_cap(parts[5]) if len(parts) >= 6 else 0
+            v_tot = round(float(parts[3]) / 1024.0, 1) if parts[3] else 0.0
+            v_free = round(float(parts[4]) / 1024.0, 1) if parts[4] else 0.0
+            gpus.append({
+                "index": len(gpus),
+                "physical_index": phys_idx,
+                "name": parts[1],
+                "driver_version": parts[2],
+                "vram_total_gb": v_tot,
+                "vram_free_gb": v_free,
+                "gpu_cc": cc,
+                "cc_supported": cc == 0 or cc >= 86,
+                "is_blackwell": cc >= 120,
+                "recommended_precision": "nvfp4" if cc >= 120 else "int4",
+            })
+        return gpus
+    except Exception:
+        return []
+
+
+def enumerate_nvidia_gpus(force_refresh: bool = False) -> list[dict[str, Any]]:
+    """Enumerates all CUDA-visible NVIDIA GPUs aligned to tela `--device N` ordinals."""
+    cuda_vis = os.environ.get("CUDA_VISIBLE_DEVICES", "").strip()
+    now = time.monotonic()
+    if not force_refresh:
+        with _GPU_LIST_CACHE_LOCK:
+            if (
+                _GPU_LIST_CACHE["gpus"] is not None
+                and _GPU_LIST_CACHE["cuda_vis"] == cuda_vis
+                and (now - _GPU_LIST_CACHE["ts"]) <= 15.0
+            ):
+                return [dict(g) for g in _GPU_LIST_CACHE["gpus"]]
+
+    smi_gpus = _query_nvidia_smi_gpus()
+    drv_ver = smi_gpus[0]["driver_version"] if smi_gpus else ""
+
+    # Respect CUDA_VISIBLE_DEVICES filtering/reordering so ordinal index matches tela `--device N`
+    if cuda_vis and smi_gpus:
+        tokens = [t.strip() for t in cuda_vis.split(",") if t.strip()]
+        if tokens == ["-1"] or tokens == ["NoDevFiles"]:
+            visible: list[dict[str, Any]] = []
+        elif all(t.isdigit() for t in tokens):
+            by_phys = {g["physical_index"]: g for g in smi_gpus}
+            visible = []
+            for tok in tokens:
+                p = int(tok)
+                if p in by_phys:
+                    rec = dict(by_phys[p])
+                    rec["index"] = len(visible)
+                    visible.append(rec)
+        else:
+            visible = smi_gpus[: max(1, len(tokens))]
+    else:
+        visible = smi_gpus
+
+    # On multi-GPU hosts, reconcile exact CUDA device ordinals & cc via `tela doctor --json --device N`
+    if len(visible) > 1 and TELA_EXE.is_file() and check_cublas_installed():
+        reconciled: list[dict[str, Any]] = []
+        for idx in range(len(visible)):
+            data, _ = _probe_tela_doctor_json("", device=idx)
+            gpu = (data or {}).get("gpu") or {}
+            if gpu.get("ok") is False and not gpu.get("name"):
+                continue
+            base = dict(visible[idx])
+            if gpu.get("name"):
+                base["name"] = str(gpu["name"])
+            if gpu.get("cc") is not None:
+                base["gpu_cc"] = int(gpu["cc"])
+            if gpu.get("vram_total_mb"):
+                base["vram_total_gb"] = round(float(gpu["vram_total_mb"]) / 1024.0, 1)
+            if gpu.get("vram_free_mb"):
+                base["vram_free_gb"] = round(float(gpu["vram_free_mb"]) / 1024.0, 1)
+            cc = int(base.get("gpu_cc") or 0)
+            base["index"] = idx
+            base["driver_version"] = base.get("driver_version") or drv_ver
+            base["cc_supported"] = cc == 0 or cc >= 86
+            base["is_blackwell"] = cc >= 120
+            base["recommended_precision"] = "nvfp4" if cc >= 120 else "int4"
+            reconciled.append(base)
+        if reconciled:
+            visible = reconciled
+    elif not visible and TELA_EXE.is_file() and check_cublas_installed():
+        for idx in range(8):
+            data, _ = _probe_tela_doctor_json("", device=idx)
+            gpu = (data or {}).get("gpu") or {}
+            if not gpu.get("name"):
+                break
+            cc = int(gpu.get("cc") or 0)
+            visible.append({
+                "index": idx,
+                "physical_index": idx,
+                "name": str(gpu["name"]),
+                "driver_version": drv_ver,
+                "vram_total_gb": round(float(gpu.get("vram_total_mb") or 0) / 1024.0, 1),
+                "vram_free_gb": round(float(gpu.get("vram_free_mb") or 0) / 1024.0, 1),
+                "gpu_cc": cc,
+                "cc_supported": cc == 0 or cc >= 86,
+                "is_blackwell": cc >= 120,
+                "recommended_precision": "nvfp4" if cc >= 120 else "int4",
+            })
+
+    with _GPU_LIST_CACHE_LOCK:
+        _GPU_LIST_CACHE["ts"] = time.monotonic()
+        _GPU_LIST_CACHE["cuda_vis"] = cuda_vis
+        _GPU_LIST_CACHE["gpus"] = [dict(g) for g in visible]
+    return visible
+
+
+def get_active_gpu_device(cfg: dict[str, Any] | None = None, gpus: list[dict[str, Any]] | None = None) -> int:
+    conf = cfg if cfg is not None else load_config()
+    try:
+        dev = max(0, int(conf.get("gpu_device") or 0))
+    except (TypeError, ValueError):
+        dev = 0
+    if gpus is not None and gpus and dev >= len(gpus):
+        dev = 0
+    return dev
+
+
+def _device_cli_flags(doc: dict[str, Any], cfg: dict[str, Any]) -> list[str]:
+    dev = int(doc["gpu_device"]) if doc.get("gpu_device") is not None else get_active_gpu_device(cfg)
+    cnt = int(doc.get("gpu_count") or 1)
+    if dev > 0 or cnt > 1:
+        return ["--device", str(max(0, dev))]
+    return []
+
+
+def inspect_nvidia_driver(device: int | None = None) -> dict[str, Any]:
     res: dict[str, Any] = {
         "has_gpu": False,
         "gpu_name": "",
         "driver_version": "",
         "vram_total_gb": 0.0,
+        "gpu_count": 0,
         "driver_ok": True,
         "driver_warn": "",
         "message": "待检测",
     }
     if os.name != "nt":
         return res
-    smi = shutil.which("nvidia-smi")
-    if not smi:
-        sys32_smi = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "nvidia-smi.exe"
-        if sys32_smi.is_file():
-            smi = str(sys32_smi)
-    if not smi:
+    if not _find_nvidia_smi():
         res["driver_ok"] = False
         res["message"] = "未检测到 NVIDIA 显卡驱动（请先安装 NVIDIA 官方驱动 572+）"
         return res
     try:
-        proc = subprocess.run(
-            [smi, "--query-gpu=name,driver_version,memory.total", "--format=csv,noheader,nounits"],
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=6,
-            creationflags=subprocess.CREATE_NO_WINDOW,
-        )
-        first_line = (proc.stdout or "").strip().splitlines()[0] if (proc.stdout or "").strip() else ""
-        parts = [x.strip() for x in first_line.split(",")]
-        if len(parts) >= 3:
+        gpus = enumerate_nvidia_gpus()
+        res["gpu_count"] = len(gpus)
+        if gpus:
+            idx = get_active_gpu_device(gpus=gpus) if device is None else max(0, min(len(gpus) - 1, int(device)))
+            g = gpus[idx]
             res["has_gpu"] = True
-            res["gpu_name"] = parts[0]
-            res["driver_version"] = parts[1]
-            res["vram_total_gb"] = round(float(parts[2]) / 1024.0, 1)
-            major = int(parts[1].split(".")[0])
-            if major < 570:
-                res["driver_ok"] = False
-                res["driver_warn"] = f"当前驱动 {parts[1]} 低于 CUDA 12.8 要求，请升级至 NVIDIA 572+ 驱动"
-                res["message"] = res["driver_warn"]
-            elif major < 572:
-                res["driver_ok"] = True
-                res["driver_warn"] = f"当前驱动 {parts[1]} 建议升级至 572+ 以获得完整 CUDA 12.8 支持"
-                res["message"] = f"{parts[0]} ({res['vram_total_gb']:.0f}GB) · 驱动 {parts[1]}"
+            res["gpu_name"] = g["name"]
+            res["driver_version"] = g.get("driver_version", "")
+            res["vram_total_gb"] = g["vram_total_gb"]
+            ver_str = res["driver_version"]
+            if ver_str and ver_str.split(".")[0].isdigit():
+                major = int(ver_str.split(".")[0])
+                if major < 570:
+                    res["driver_ok"] = False
+                    res["driver_warn"] = f"当前驱动 {ver_str} 低于 CUDA 12.8 要求，请升级至 NVIDIA 572+ 驱动"
+                    res["message"] = res["driver_warn"]
+                elif major < 572:
+                    res["driver_ok"] = True
+                    res["driver_warn"] = f"当前驱动 {ver_str} 建议升级至 572+ 以获得完整 CUDA 12.8 支持"
+                    res["message"] = f"{g['name']} ({g['vram_total_gb']:.0f}GB) · 驱动 {ver_str}"
+                else:
+                    res["driver_ok"] = True
+                    res["message"] = f"{g['name']} ({g['vram_total_gb']:.0f}GB) · 驱动 {ver_str}"
             else:
-                res["driver_ok"] = True
-                res["message"] = f"{parts[0]} ({res['vram_total_gb']:.0f}GB) · 驱动 {parts[1]}"
+                res["message"] = f"{g['name']} ({g['vram_total_gb']:.0f}GB)"
     except Exception as exc:
         res["message"] = f"驱动读取提示: {exc}"
     return res
@@ -579,22 +793,25 @@ def compute_vram_budget_flags(
 
 
 _DOCTOR_CACHE_LOCK = threading.Lock()
-_DOCTOR_CACHE: dict[str, Any] = {"ts": 0.0, "models_dir": "", "data": None}
+_DOCTOR_CACHE: dict[str, Any] = {"ts": 0.0, "models_dir": "", "device": -1, "data": None}
 
 
-def get_cached_doctor(models_dir: str = "", max_age: float = 8.0) -> dict[str, Any]:
+def get_cached_doctor(models_dir: str = "", max_age: float = 8.0, device: int | None = None) -> dict[str, Any]:
+    dev = get_active_gpu_device() if device is None else max(0, int(device))
     now = time.monotonic()
     with _DOCTOR_CACHE_LOCK:
         if (
             _DOCTOR_CACHE["data"] is not None
             and _DOCTOR_CACHE["models_dir"] == models_dir
+            and _DOCTOR_CACHE["device"] == dev
             and (now - _DOCTOR_CACHE["ts"]) <= max_age
         ):
             return dict(_DOCTOR_CACHE["data"])
-    doc = run_tela_doctor(models_dir)
+    doc = run_tela_doctor(models_dir, device=dev)
     with _DOCTOR_CACHE_LOCK:
         _DOCTOR_CACHE["ts"] = time.monotonic()
         _DOCTOR_CACHE["models_dir"] = models_dir
+        _DOCTOR_CACHE["device"] = dev
         _DOCTOR_CACHE["data"] = dict(doc)
     return doc
 
@@ -647,12 +864,20 @@ def get_tela_version() -> str:
         return ""
 
 
-def run_tela_doctor(models_dir: str = "") -> dict[str, Any]:
-    """Runs `tela doctor --json` and merges real Windows physical + commit memory stats."""
+def run_tela_doctor(models_dir: str = "", device: int | None = None) -> dict[str, Any]:
+    """Runs `tela doctor --json --device N` for the selected GPU and merges real Windows physical + commit memory stats."""
     mem = get_host_memory_info()
+    gpus = enumerate_nvidia_gpus()
+    dev = get_active_gpu_device(gpus=gpus) if device is None else max(0, int(device))
+    if gpus and dev >= len(gpus):
+        dev = 0
+    cuda_vis = os.environ.get("CUDA_VISIBLE_DEVICES", "").strip()
     info: dict[str, Any] = {
         "tela_exists": TELA_EXE.is_file(),
         "tela_version": get_tela_version(),
+        "gpu_device": dev,
+        "gpu_count": len(gpus),
+        "cuda_visible_devices": cuda_vis,
         "gpu_name": "未检测到 NVIDIA GPU",
         "gpu_cc": 0,
         "gpu_support": "unknown",
@@ -672,62 +897,39 @@ def run_tela_doctor(models_dir: str = "") -> dict[str, Any]:
         "vram_tier": "mid",
         "raw_output": "",
     }
-    drv = inspect_nvidia_driver()
-    if drv["has_gpu"]:
-        info["gpu_name"] = drv["gpu_name"]
-        info["vram_total_gb"] = drv["vram_total_gb"]
+    if gpus and dev < len(gpus):
+        sel = gpus[dev]
+        info["gpu_name"] = sel["name"]
+        info["vram_total_gb"] = sel["vram_total_gb"]
+        info["vram_free_gb"] = sel["vram_free_gb"]
+        info["gpu_cc"] = sel["gpu_cc"]
 
-    if TELA_EXE.is_file() and check_cublas_installed():
-        cmd = [str(TELA_EXE), "doctor", "--json"]
-        if models_dir:
-            cmd += ["--models", models_dir]
-        env = dict(os.environ)
-        env["NO_COLOR"] = "1"
-        if models_dir:
-            env["TELA_MODELS"] = models_dir
-        try:
-            proc = subprocess.run(
-                cmd,
-                cwd=str(BIN_DIR),
-                env=env,
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                timeout=12,
-                creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
-            )
-            raw_out = (proc.stdout or "").strip()
-            info["raw_output"] = raw_out or (proc.stderr or "").strip()
-            # Parse JSON regardless of exit code (doctor returns 1 if models aren't found yet)
-            s_idx = raw_out.find("{")
-            e_idx = raw_out.rfind("}")
-            if s_idx != -1 and e_idx > s_idx:
-                data = json.loads(raw_out[s_idx : e_idx + 1])
-                gpu = data.get("gpu") or {}
-                host = data.get("host") or {}
-                if gpu.get("name"):
-                    info["gpu_name"] = str(gpu["name"])
-                if gpu.get("cc") is not None:
-                    info["gpu_cc"] = int(gpu["cc"])
-                if gpu.get("support"):
-                    info["gpu_support"] = str(gpu["support"])
-                if gpu.get("vram_total_mb"):
-                    info["vram_total_gb"] = round(float(gpu["vram_total_mb"]) / 1024.0, 1)
-                if gpu.get("vram_free_mb"):
-                    info["vram_free_gb"] = round(float(gpu["vram_free_mb"]) / 1024.0, 1)
-                if gpu.get("driver_version"):
-                    info["cuda_driver_version"] = int(gpu["driver_version"])
-                if gpu.get("runtime_version"):
-                    info["cuda_runtime_version"] = int(gpu["runtime_version"])
-                if isinstance(gpu.get("max_resident_blocks"), dict):
-                    info["max_resident_blocks"] = gpu["max_resident_blocks"]
-                if host.get("ram_total_mb") and info["ram_total_gb"] <= 0:
-                    info["ram_total_gb"] = round(float(host["ram_total_mb"]) / 1024.0, 1)
-                if host.get("ram_avail_mb") and info["ram_avail_gb"] <= 0:
-                    info["ram_avail_gb"] = round(float(host["ram_avail_mb"]) / 1024.0, 1)
-        except Exception as exc:
-            info["raw_output"] = f"doctor --json 调用异常: {exc}"
+    data, raw_out = _probe_tela_doctor_json(models_dir, device=dev)
+    if raw_out:
+        info["raw_output"] = raw_out
+    if data:
+        gpu = data.get("gpu") or {}
+        host = data.get("host") or {}
+        if gpu.get("name"):
+            info["gpu_name"] = str(gpu["name"])
+        if gpu.get("cc") is not None:
+            info["gpu_cc"] = int(gpu["cc"])
+        if gpu.get("support"):
+            info["gpu_support"] = str(gpu["support"])
+        if gpu.get("vram_total_mb"):
+            info["vram_total_gb"] = round(float(gpu["vram_total_mb"]) / 1024.0, 1)
+        if gpu.get("vram_free_mb"):
+            info["vram_free_gb"] = round(float(gpu["vram_free_mb"]) / 1024.0, 1)
+        if gpu.get("driver_version"):
+            info["cuda_driver_version"] = int(gpu["driver_version"])
+        if gpu.get("runtime_version"):
+            info["cuda_runtime_version"] = int(gpu["runtime_version"])
+        if isinstance(gpu.get("max_resident_blocks"), dict):
+            info["max_resident_blocks"] = gpu["max_resident_blocks"]
+        if host.get("ram_total_mb") and info["ram_total_gb"] <= 0:
+            info["ram_total_gb"] = round(float(host["ram_total_mb"]) / 1024.0, 1)
+        if host.get("ram_avail_mb") and info["ram_avail_gb"] <= 0:
+            info["ram_avail_gb"] = round(float(host["ram_avail_mb"]) / 1024.0, 1)
 
     cc = info["gpu_cc"]
     info["cc_supported"] = cc == 0 or cc >= 86
@@ -744,6 +946,7 @@ def run_tela_doctor(models_dir: str = "") -> dict[str, Any]:
     with _DOCTOR_CACHE_LOCK:
         _DOCTOR_CACHE["ts"] = time.monotonic()
         _DOCTOR_CACHE["models_dir"] = models_dir
+        _DOCTOR_CACHE["device"] = dev
         _DOCTOR_CACHE["data"] = dict(info)
     return info
 
@@ -2020,6 +2223,7 @@ def should_auto_window(vram_total_gb: float, width: int, height: int, seconds: f
 
 
 _GUARDED_CLI_FLAGS = {
+    "--device",
     "--checkpoint",
     "--quant",
     "--vram-budget",
@@ -2863,6 +3067,7 @@ def compile_video_plan(
     cmd = [
         str(TELA_EXE),
         "render",
+        *_device_cli_flags(doc, cfg),
         "--models",
         models_dir,
         "--checkpoint",
@@ -2939,6 +3144,8 @@ def compile_video_plan(
             "actual_windows": actual_windows,
             "vram_budget": vplan["vram_budget"],
             "audio_arg": audio_arg,
+            "gpu_device": int(doc.get("gpu_device") or 0),
+            "gpu_count": int(doc.get("gpu_count") or 1),
         },
         "vram_plan": vplan,
         "conflicts": conflicts,
@@ -3189,6 +3396,7 @@ def compile_swap_plan(
     cmd = [
         str(TELA_EXE),
         "render",
+        *_device_cli_flags(doc, cfg),
         "--models",
         models_dir,
         "--checkpoint",
@@ -3264,6 +3472,8 @@ def compile_swap_plan(
             "vram_budget": vplan["vram_budget"],
             "ref_tokens": eff_ref_tokens,
             "guide_mp": guide_mp,
+            "gpu_device": int(doc.get("gpu_device") or 0),
+            "gpu_count": int(doc.get("gpu_count") or 1),
         },
         "vram_plan": vplan,
         "conflicts": conflicts,
@@ -3382,6 +3592,7 @@ def compile_image_plan(
     cmd = [
         str(TELA_EXE),
         "render",
+        *_device_cli_flags(doc, cfg),
         "--models",
         models_dir,
         "--checkpoint",
@@ -3431,6 +3642,8 @@ def compile_image_plan(
             "cfg": float(req.cfg or 1.0),
             "use_window": False,
             "vram_budget": vplan["vram_budget"],
+            "gpu_device": int(doc.get("gpu_device") or 0),
+            "gpu_count": int(doc.get("gpu_count") or 1),
         },
         "vram_plan": vplan,
         "conflicts": conflicts,
@@ -3769,6 +3982,7 @@ class QuantizeReq(BaseModel):
 
 class SettingsReq(BaseModel):
     models_dir: str | None = None
+    gpu_device: int | None = None
     vram_policy: str | None = None
     vram_budget_mode: str | None = None  # recommended | low | high | custom
     vram_budget_custom_gb: float | None = None
@@ -4001,13 +4215,16 @@ def api_status() -> dict[str, Any]:
     cfg = load_config()
     models_path = Path(cfg["models_dir"]) if cfg.get("models_dir") else None
     cuda_info = check_cuda_runtime_details()
-    drv_info = inspect_nvidia_driver()
+    gpus = enumerate_nvidia_gpus()
+    active_dev = get_active_gpu_device(cfg, gpus=gpus)
+    drv_info = inspect_nvidia_driver(device=active_dev)
     ffmpeg_path = find_tool("ffmpeg")
     ffprobe_path = find_tool("ffprobe")
-    doctor = run_tela_doctor(cfg.get("models_dir", ""))
+    doctor = run_tela_doctor(cfg.get("models_dir", ""), device=active_dev)
     scan = scan_models_directory(models_path, gpu_cc=doctor.get("gpu_cc", 0))
     # Never leak API key plaintext unnecessarily while indicating configured status
     safe_cfg = dict(cfg)
+    safe_cfg["gpu_device"] = active_dev
     safe_cfg["has_llm_key"] = bool((cfg.get("llm_api_key") or "").strip())
     safe_cfg["llm_api_key"] = ""
     return {
@@ -4027,6 +4244,9 @@ def api_status() -> dict[str, Any]:
             "cublas_ok": cuda_info["ok"],
             "cuda_missing_dlls": cuda_info["missing_dlls"],
             "driver": drv_info,
+            "gpus": gpus,
+            "active_gpu_device": active_dev,
+            "cuda_visible_devices": os.environ.get("CUDA_VISIBLE_DEVICES", "").strip(),
             "ffmpeg_ok": bool(ffmpeg_path and ffprobe_path),
             "ffmpeg_path": ffmpeg_path,
             "doctor": doctor,
@@ -4191,7 +4411,7 @@ def api_parse_comfy_recipe(req: ComfyParseReq) -> dict[str, Any]:
 def api_pick_folder(request: Request) -> dict[str, str]:
     if os.name != "nt":
         return {"path": ""}
-    title = message("请选择文件夹", request_language(request.headers.get("accept-language", "")))
+    title = message("请选择文件夹", request_language(request.headers.get("accept-language", ""))).replace("'", "''")
     ps_script = (
         "Add-Type -AssemblyName System.Windows.Forms; "
         "$f = New-Object System.Windows.Forms.FolderBrowserDialog; "
@@ -4290,6 +4510,9 @@ def api_save_settings(req: SettingsReq) -> dict[str, Any]:
         flatten_subfolders_with_hardlinks(mdir)
         set_persistent_env_models(str(mdir))
         cfg["models_dir"] = str(mdir)
+    if req.gpu_device is not None:
+        cfg["gpu_device"] = max(0, int(req.gpu_device))
+        _invalidate_gpu_caches()
     if req.vram_policy is not None:
         cfg["vram_policy"] = req.vram_policy
     if req.vram_budget_mode in ("recommended", "low", "high", "custom"):
@@ -4711,7 +4934,7 @@ def _auto_quant_dst_name(src_ckpt: str, fmt: str) -> str:
     return f"{stem}-local-{fmt}.safetensors"
 
 
-def _worker_quantize(models_dir: Path, src_ckpt: str, fmt: str, dst_name: str) -> dict[str, Any]:
+def _worker_quantize(models_dir: Path, src_ckpt: str, fmt: str, dst_name: str, gpu_device: int = 0, gpu_count: int = 1) -> dict[str, Any]:
     src_path = models_dir / "diffusion_models" / src_ckpt
     if not src_path.is_file():
         raise RuntimeError(f"找不到源模型：{src_path}")
@@ -4720,9 +4943,11 @@ def _worker_quantize(models_dir: Path, src_ckpt: str, fmt: str, dst_name: str) -
     if not final_name.endswith(".safetensors"):
         final_name += ".safetensors"
     dst_path = models_dir / "diffusion_models" / final_name
+    dev_flags = ["--device", str(max(0, int(gpu_device)))] if (gpu_device > 0 or gpu_count > 1) else []
     cmd = [
         str(TELA_EXE),
         "quantize",
+        *dev_flags,
         "--models",
         str(models_dir),
         "--in",
@@ -4758,6 +4983,8 @@ def api_quantize(req: QuantizeReq) -> dict[str, Any]:
         req.src_checkpoint,
         qfmt,
         dst_name,
+        int(doc.get("gpu_device") or 0),
+        int(doc.get("gpu_count") or 1),
     )
     return {"ok": True, "dst_filename": dst_name}
 

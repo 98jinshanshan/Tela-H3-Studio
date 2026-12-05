@@ -52,3 +52,4 @@ html[lang="en"] .task-row #taskTitle { white-space: normal !important; overflow-
 html[lang="en"] .modal-b { min-height: 0; }
 html[lang="en"] .modal .term-box { max-height: min(260px, 24vh); }
 html[lang="en"] .cat-row .btn { flex-shrink: 0; }
+html[lang="en"] code.mono { margin: 0 3px; }

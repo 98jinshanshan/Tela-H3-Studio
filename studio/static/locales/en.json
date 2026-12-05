@@ -1560,7 +1560,7 @@
   "action.close": "Close",
   "console.started": "Started",
   "console.keep_open": "Keep this background window open; close the browser to exit",
-  "bootstrap.title": "Tela Studio · MiniMax-H3 Workbench v0.3.3",
+  "bootstrap.title": "Tela Studio · MiniMax-H3 Workbench v0.3.4",
   "bootstrap.python_missing": "[Setup] Python 3.9+ not found. Downloading official portable Python 3.12 (11MB) from the Huawei mirror...",
   "bootstrap.download_source": "  -> Download source: {0}",
   "bootstrap.fallback": "  -> Switching to fallback source...",
@@ -1700,5 +1700,18 @@
   "6 步 LCM 蒸馏曲线（CFG=1.0，关 TeaCache），适合快速抽分镜构图、图生视频与 Ref2VA 多参极速预览。": "Uses 6 LCM steps with a distilled curve, CFG 1.0, and TeaCache off. Good for quick image-to-video and Ref2VA multi-reference previews.",
   "免 LoRA 原生 FL2VA 15 步渐进 Sigma 曲线 + Spark 保护，光影与镜头质感极强；推荐 0.5MP 或搭配 NVFP4 / 自动滑窗。": "Uses a 15-step FL2VA sigma curve with Spark and no LoRA. Try 0.5 MP, or use NVFP4 with automatic windowing.",
   "不挂加速 LoRA 的原生 25 步 Euler + TeaCache，支持开启 CFG>1 与负向提示词（开 CFG 时需单次直出不切窗）。": "Uses 25 native Euler steps and TeaCache without an acceleration LoRA. Supports CFG above 1 and negative prompts. Use single-pass mode with CFG.",
-  "FL2VA INT8 + pi-H3 1.5 4步 DWD + piflow，绕过 3D Video VAE 直接出片（需单次直出、禁挂其它 LoRA、仅支持 INT8 底座）。": "Uses FL2VA INT8, pi-H3 1.5 4-step DWD, and piflow to bypass the 3D Video VAE. Requires single-pass mode, an INT8 checkpoint, and no additional LoRA."
+  "FL2VA INT8 + pi-H3 1.5 4步 DWD + piflow，绕过 3D Video VAE 直接出片（需单次直出、禁挂其它 LoRA、仅支持 INT8 底座）。": "Uses FL2VA INT8, pi-H3 1.5 4-step DWD, and piflow to bypass the 3D Video VAE. Requires single-pass mode, an INT8 checkpoint, and no additional LoRA.",
+  "运行显卡设备": "Active GPU Device",
+  "运行显卡": "Active GPU",
+  "切换显卡后自动重算推荐精度与显存安全线": "Recalculates recommended precision and VRAM safety line after switching GPUs",
+  "切换后自动重算推荐精度与显存安全线": "recalculates recommended precision and VRAM safety line after switching",
+  "张显卡": "GPUs",
+  "共检测到": "Detected",
+  "检测到环境变量": "Detected environment variable",
+  "设备编号已按": "device indices follow",
+  "可见顺序对齐": "visible order",
+  "已切换运行显卡": "Switched active GPU",
+  "张显卡，切换后自动重算推荐精度与显存安全线": "GPUs; switching recalculates precision and VRAM limits",
+  "，设备编号已按 CUDA 可见顺序对齐": "; device indices follow CUDA visible order",
+  "自动默认 (GPU #0)": "Auto Default (GPU #0)"
 }

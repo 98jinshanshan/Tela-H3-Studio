@@ -1,63 +1,82 @@
-# Tela Studio v0.3.3
+# Tela Studio v0.3.4
 
-[![多语言支持 / Language Support: 简体中文 · English](https://img.shields.io/badge/Language-%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87%20%7C%20English-blue)](#多语言支持--language-support)
+[![Language: English | 简体中文](https://img.shields.io/badge/Language-English%20%7C%20%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-blue)](#language-support--多语言支持)
+[![Release: v0.3.4](https://img.shields.io/badge/Release-v0.3.4-2563EB)](https://github.com/panxxpan/Tela-H3-Studio/releases)
 
-[English](./README.en.md)
+**English** | [简体中文](./README.zh-CN.md)
 
-Tela Studio 是 [sfumato-ai/tela](https://github.com/sfumato-ai/tela) 的第三方图形界面。tela 是在本机用 MiniMax-H3 系列模型（Ref2VA / FL2VA / H3-Image）生成视频、人物替换与超清图像的纯 C++/CUDA 引擎，Tela Studio 将它封装为简洁的本地工作台，并提供**新手模式**与**专业模式**双工作区。
+Tela Studio is an unofficial local web workbench for [sfumato-ai/tela](https://github.com/sfumato-ai/tela). `tela` is a native C++/CUDA CLI engine for running MiniMax-H3 models (Ref2VA, FL2VA, and H3-Image) locally. Tela Studio wraps it in a clean desktop UI with dedicated **Beginner Mode** and **Pro Mode** workspaces, full **English / Simplified Chinese** switching, and **Multi-GPU** selection.
 
-本仓库只有界面代码：`studio/` 文件夹和 `启动Tela创作中台.bat`。tela 主程序、CUDA 运行库和模型都不在里面，按下面的步骤准备。这是非官方项目，和 Sfumato AI 没有关系。
+![Tela Studio v0.3.4 Main Interface](./docs/screenshots/tela-studio-main.png)
 
-## 多语言支持 / Language Support
+> This repository contains only the interface layer (`studio/`, `启动Tela创作中台.bat`, localization assets, and tools). The `tela` engine, CUDA runtime libraries, and model weights are not bundled. This project is independent and not affiliated with Sfumato AI.
 
-Tela Studio 的**新手模式**和**专业模式**均支持简体中文与英文，覆盖**视频换人、视频生成和超清生图**。
+---
 
-在顶部点击 **中文** 或 **English** 即可切换，立即生效，无需重启。默认使用简体中文。语言偏好保存在当前浏览器中，下次使用同一浏览器配置访问同一工作台地址时会自动恢复。
+## Language Support / 多语言支持
 
-语言切换只影响界面显示。推理功能、模型标识、用户输入的提示词和生成参数保持不变。启动控制台显示中英文，系统文件选择器控件跟随操作系统语言。
+**English and Simplified Chinese** are built into both **Beginner** and **Pro** workspaces across **Character Swap, Video Generation, and High-Resolution Images**.
 
-了解本地化架构、上游更新后的翻译维护流程及如何添加语言，请参阅[本地化文档](./docs/I18N.md)。
+- Click **中文** or **English** in the top bar to switch instantly without restarting.
+- Your preference is stored in the browser (`tela.ui.language`) and restored automatically on future visits.
+- Switching languages affects presentation only — model identifiers, user prompts, CLI flags, and generation payloads stay 100% identical.
+- See the [localization guide](./docs/I18N.md) for the i18n architecture, `tools/audit_i18n.py` maintenance workflow, and adding new languages.
 
-## 需要准备什么
+## What's New in v0.3.4
 
-- Windows 10 或 11，NVIDIA 显卡，显存 6GB 起步。tela 的预编译包面向 sm_86、sm_89、sm_120 三种架构（RTX 30、40、50 系），能否运行以 [tela 的说明](https://github.com/sfumato-ai/tela) 为准。
-- 显卡驱动需支持 CUDA 12.8 或更高版本（Windows 推荐 572+ 驱动）。
-- 硬盘留出 50GB 以上放模型。电脑里已有 ComfyUI 模型的，可在「模型管家」中零空间安全复用（仅硬链接 MiniMax-H3 文件，不污染其他模型）。
-- 物理内存不超过 32GB 的电脑，建议把 Windows 虚拟内存设为 45GB–65GB（放在固态硬盘上），界面会自动读取本机真实可用提交内存给出防爆提醒。
-- Python 3.9 以上。没装也没关系，首次启动会自动下载免安装版 Python 3.12。
-- 到 [tela Releases](https://github.com/sfumato-ai/tela/releases) 下载 Windows 压缩包 `tela-windows-x86_64.zip` 并解压。本项目面向 **tela v0.4.7+** 开发。
+- **Bilingual UI (Chinese / English)** ([PR #2](https://github.com/panxxpan/Tela-H3-Studio/pull/2)): Instant top-bar language switching, localized native folder dialogs, bilingual startup console, automated JS/Python i18n tests, and `tools/audit_i18n.py`.
+- **Multi-GPU Selection (`--device`)** ([Issue #1](https://github.com/panxxpan/Tela-H3-Studio/issues/1)): Detects all CUDA-visible NVIDIA GPUs (respecting and displaying `CUDA_VISIBLE_DEVICES`), lets you pick the active GPU in **Models** or **Settings**, persists `gpu_device` in `studio_config.json`, forwards `--device N` to `tela doctor`, `render`, and `quantize`, and recalculates recommended precision (`NVFP4` / `INT4` / `INT8`), L0 hardware gates, and VRAM safety lines for the chosen GPU.
+- **Reproducible Release Packager**: Added `tools/build_release.py` to build clean versioned release archives with all localization files included.
 
-## 安装
+## Requirements
 
-1. 下载本仓库：在 GitHub 页面点 Code，选 Download ZIP，然后解压。
-2. 把 `studio/` 文件夹和 `启动Tela创作中台.bat` 放进 tela 的解压目录，和 `bin` 同级：
+- **OS & GPU**: Windows 10 or 11 with an NVIDIA GPU (6 GB VRAM minimum). Prebuilt `tela` binaries target `sm_86`, `sm_89`, and `sm_120` (RTX 30, 40, and 50 series). Multi-GPU systems (e.g., RTX 40 + RTX 50) are supported via the built-in `--device` selector.
+- **Driver**: NVIDIA driver supporting CUDA 12.8+ (`572+` recommended on Windows).
+- **Disk Space**: 50 GB+ free space for models (existing ComfyUI models can be reused via zero-space H3-only hardlinks in **Models**).
+- **System Memory**: On machines with 32 GB RAM or less, set a 45–65 GB Windows page file on SSD. Tela Studio reads real available commit memory and VRAM for live OOM protection.
+- **Python**: Python 3.9+ (portable Python 3.12 is downloaded automatically on first launch if missing).
+- **Tela Engine**: Download `tela-windows-x86_64.zip` from [tela Releases](https://github.com/sfumato-ai/tela/releases) and extract it. Built for **tela v0.4.7+**.
+
+## Installation
+
+1. Download `Tela-H3-Studio-v0.3.4.zip` from [Releases](https://github.com/panxxpan/Tela-H3-Studio/releases) (or click **Code → Download ZIP**) and extract it.
+2. Copy `studio/` and `启动Tela创作中台.bat` into your extracted `tela` folder alongside `bin`:
 
    ```text
    D:\Tela\
-   ├── bin\tela.exe           官方包自带
-   ├── assets\                官方包自带
-   ├── presets\               官方包自带
-   ├── studio\                本仓库
-   └── 启动Tela创作中台.bat    本仓库
+   ├── bin\tela.exe           from the official tela release
+   ├── assets\                from the official tela release
+   ├── presets\               from the official tela release
+   ├── studio\                from this repository
+   └── 启动Tela创作中台.bat    from this repository
    ```
 
-3. 双击 `启动Tela创作中台.bat`。它会自动查找或下载便携 Python、安装界面依赖并打开窗口。工作期间请保持黑色命令行窗口开启。
-4. 点击顶部的「模型管家」：
-   - 已有 ComfyUI：填入 ComfyUI 目录并点「关联 / 扫描目录」，零空间复用已有 H3 模型。
-   - 全新部署：选择存放目录，按显卡与玩法勾选组合（RTX 50 系首选 NVFP4，30/40 系首选 INT4；依托 Tela 50 层按块流式机制，小显存同样可选 21GB 魔搭直连原版 INT8），点击「一键下载所选组合」即可自动补齐 CUDA 12 运行库、FFmpeg 与模型。
+3. Double-click `启动Tela创作中台.bat`. Keep the background console window open while using the workbench.
+4. Click **Models** (模型管家) in the top bar:
+   - **Multi-GPU users**: Pick your preferred GPU from **Active GPU Device (`--device`)** first so precision recommendations (e.g., `NVFP4` on RTX 50 series vs. `INT4` on RTX 30/40 series) match that card.
+   - **Existing ComfyUI users**: Point to your ComfyUI models folder and click **Link / Scan** to reuse MiniMax-H3 weights with zero extra disk usage.
+   - **Fresh setup**: Pick a model directory, select the features you want, and click **Download Bundle** to automatically set up CUDA 12 runtime libraries, FFmpeg, and model weights.
 
-## 主要功能
+## Key Features
 
-- **双工作区互通与一键推理流派**：右上角一键切换**新手模式**（三步直出，与专业模式流派实时同步）与**专业模式**（按 01 流派与底座 → 02 素材剧本 → 03 画布与滑窗 → 04 采样防冲突组织），内置等宽 6 格推理流派快捷切换（LightX2V 8步 / Pika 6步 / CZX 15步 / 原生 25步 TeaCache / pi-H3 4步 DWD / 自动重置），含 L0–L6 实时防呆拦截与运行前最终参数体检弹窗。
-- **单次整段直出 + 全系显卡按块流式安全线**：视频生成默认**整段一次直出不主动切窗**（避免无 `||` 时剧情重复），显存吃紧时自动按 6G / 8G / 10G / 12G / 16G / 24G / 32G+ 档位注入 `--vram-budget` 50 层按块流式护航（6G–12G 自动配套 `--preload-codecs off`）；右上角「设置」支持手动切换**最低保守 / 推荐安全 / 最高激进 / 自定义 GB** 显存安全线；仅当提示词明确写出 `||` 分段时才按段数精准匹配完整单窗。
-- **视频换人**：上传角色图与原动作视频，支持 AI 识别目标与新角色、5 秒试片或完整原片输出、等比居中裁剪不拉伸、并排锁帧与拖拽卷帘实时对比。
-- **视频生成**：支持文生/单图、多参（最多 9 图 + 1 视频 + 1 音频）、首尾帧（FL2VA）；提供官方标准比例 × `0.4 / 0.5 / 0.7 / 0.98 / 1.5 / 2.0 MP` 像素档位；支持 `2.5s` 等小数秒自动贴合最近 `17k+5` 帧网格及不限 60 秒的长视频 Context Window 分窗生成；专业模式支持 `v0.4.7` 的 `--crf`、`--pix-fmt`、`--cuda-graph`、`vae-video-enc/dec` 细粒度控制。
-- **采样配方与 ComfyUI 导入**：支持手动 `--knots` Sigma 曲线编辑与可视化，并可从 ComfyUI API / 工作流 JSON 中提取高价值画质参数（自动忽略 strength=0 绕过节点）并永久保存。
-- **超清生图**：默认优先使用原生 **H3-Image**（6 步 PDD 直出 `4MP / 8MP / 16MP`，自动补齐 `--audio none` 与 Ostris 2D 去网格 VAE），仅本机未安装 H3-Image 时才自动向下兼容降级为视频底座出单帧；成图可一键「→ 送去换人」或「→ 送去生视频」。
-- **AI 视觉写词辅助（可选）**：点右上角「设置」填写 OpenAI 兼容接口（智谱、DeepSeek、通义、OpenAI、Ollama 等）后，按官方 MiniMax-H3 规范结合目标时长与段数生成提示词（保留原语言台词不附英文重复翻译、默认 `non_diegetic_music: N/A`）；不配置也可离线使用全部渲染功能。
+- **Dual Workspaces & L0–L6 Pipeline Guard**: Seamless sync between **Beginner Mode** and **Pro Mode** (`01 Pipeline & Models → 02 Media & Audio → 03 Canvas & Windowing → 04 Sampling & Checks`), uniform 6-card pipeline presets (LightX2V 8-step, Pika Flex 6-step, CZX 15-step, Native 25-step + TeaCache, pi-H3 4-step DWD, Auto Reset), live conflict diagnostics with one-click fixes, and a mandatory Pre-Flight Check before every render.
+- **Multi-GPU Selection & `CUDA_VISIBLE_DEVICES` Support**: Switch GPUs on the fly from **Models** or **Settings**. Automatically passes `--device N` to `tela doctor`, `render`, and `quantize`, and aligns hardware checks, precision recommendations, and VRAM budgets to the selected GPU.
+- **Single-Pass Default & Adaptive 6 GB–32 GB+ Block Streaming**: Video generation renders in one continuous pass by default (only splitting into windows when explicit `||` beats are written, avoiding unwanted scene repetition). Adaptive `--vram-budget` 50-layer block streaming protects 6 GB–32 GB+ GPUs (with `--preload-codecs off` on ≤12 GB cards), plus manual **Conservative / Recommended / Aggressive / Custom GB** VRAM safety lines in **Settings**.
+- **Character Swap**: Frame-locked side-by-side and draggable curtain comparison, aspect-preserving center crop, 5-second preview or unlimited full-length swap, and anti-bleed controls.
+- **Video Generation**: Standard T2V/I2V, Multi-Reference (`≤9 images + 1 video + 1 audio`), and First/Last Frame (FL2VA). Official `0.4 / 0.5 / 0.7 / 0.98 / 1.5 / 2.0 MP` resolution ladder, fractional durations (e.g. `2.5s`) snapping to `17k+5` frames, prompt-driven `||` Context Window beat sizing, and `v0.4.7` `--crf` / `--pix-fmt` / `--cuda-graph` / `vae-video-enc` controls.
+- **Sampling Recipes, ComfyUI Importer & Official H3 AI Prompting**: Interactive SVG `--knots` Sigmas editor, ComfyUI JSON parameter extractor (ignoring bypassed `strength=0` nodes), and optional OpenAI-compatible AI prompt assistant following official MiniMax-H3 formatting (`[Shot 1]`, verbatim `<d>` dialogue, `N/A` default music).
+- **16 MP Still Images**: Uses native **H3-Image** by default (6-step PDD with `--audio none` and Ostris 2D Image VAE), gracefully falling back to single-frame video checkpoints only if H3-Image is absent; supports `4 MP / 8 MP / 16 MP` grids and one-click handoff to Swap or Video.
 
-生成的结果保存在 `outputs\` 目录，并附带 `.meta.json` 参数元数据，支持画廊一键回看与复用参数。
+Generated outputs are saved under `outputs/` alongside `.meta.json` parameter snapshots for one-click gallery playback and parameter reuse.
 
-## 许可
+## Acknowledgments
 
-[Source-Available Community License v1.0](./LICENSE)。个人非商业使用免费；年营收或累计融资达到 100 万美元的组织需要商业授权；再分发要保留协议并注明改动。
+Thank you to the community members and upstream authors who helped shape Tela Studio:
+
+- **[@aigc-unclejoel](https://github.com/aigc-unclejoel)** — Contributed the full Simplified Chinese / English bilingual UI, automated localization tests, and `tools/audit_i18n.py` ([PR #2](https://github.com/panxxpan/Tela-H3-Studio/pull/2)).
+- **[@jammyjaccy](https://github.com/jammyjaccy)** — Proposed and detailed the multi-GPU device selection (`--device`) and `CUDA_VISIBLE_DEVICES` workflow ([Issue #1](https://github.com/panxxpan/Tela-H3-Studio/issues/1)).
+- **[sfumato-ai/tela](https://github.com/sfumato-ai/tela)** — Built the upstream native C++/CUDA inference engine powering MiniMax-H3.
+
+## License
+
+[Source-Available Community License v1.0](./LICENSE). Free for personal, non-commercial use. Organizations at or above USD 1 million in annual revenue or cumulative funding require a commercial license. Redistributions must retain the license and document modifications.

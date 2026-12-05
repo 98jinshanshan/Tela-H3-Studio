@@ -5,7 +5,7 @@
   const languages = { 'zh-CN': '中文', en: 'English' };
   const han = /[\u3400-\u9fff]+/g;
   const attributes = ['title', 'placeholder', 'aria-label', 'alt', 'label'];
-  const excluded = 'script,style,[data-i18n-skip],#pCliOut';
+  const excluded = 'script,style,[data-i18n-skip],#pCliOut,#hudPre';
   const records = new WeakMap();
   const missing = new Set();
   let language = 'zh-CN';
