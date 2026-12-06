@@ -23,6 +23,7 @@ TOP_LEVEL_FILES = (
     "README.zh-CN.md",
     "LICENSE",
     "requirements.txt",
+    "run_tela.py",
     "启动Tela创作中台.bat",
 )
 
@@ -36,6 +37,7 @@ REQUIRED_IN_ZIP = (
     "README.zh-CN.md",
     "LICENSE",
     "requirements.txt",
+    "run_tela.py",
     "启动Tela创作中台.bat",
     "studio/__init__.py",
     "studio/app.py",

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Tela Studio v0.3.4 — Visual Workbench & Production Backend for sfumato-ai/tela."""
+"""Tela Studio v0.3.5 — Visual Workbench & Production Backend for sfumato-ai/tela."""
 
 from __future__ import annotations
 
@@ -48,7 +48,8 @@ from studio.model_registry import (
     scan_models_directory,
 )
 
-STUDIO_VERSION = "0.3.4"
+STUDIO_VERSION = "0.3.5"
+RECOMMENDED_TELA_VERSION = "0.4.21"
 STUDIO_DIR = Path(__file__).resolve().parent
 ROOT_DIR = STUDIO_DIR.parent
 BIN_DIR = ROOT_DIR / "bin"
@@ -67,10 +68,12 @@ HUD_HIDE_CURSOR = "\x1b[?25l"
 HUD_SHOW_CURSOR = "\x1b[?25h"
 HUD_EL = "\x1b[K"
 
-# Official 32-multiple video resolution ladder (0.4 ~ 2.0 MP, matching official ceiling)
+# Official 32-multiple video resolution ladder (0.38 ~ 2.0 MP, including Viggle Remake 480p & 0.57 MP)
 VIDEO_SIZE_MAP: dict[str, dict[str, str]] = {
+    "0.38": {"16:9": "832x480", "9:16": "480x832", "4:3": "704x544", "3:4": "544x704", "1:1": "608x608"},
     "0.4": {"16:9": "832x480", "9:16": "480x832", "4:3": "736x544", "3:4": "544x736", "1:1": "640x640"},
     "0.5": {"16:9": "928x544", "9:16": "544x928", "4:3": "832x608", "3:4": "608x832", "1:1": "704x704"},
+    "0.57": {"16:9": "1024x576", "9:16": "576x1024", "4:3": "864x640", "3:4": "640x864", "1:1": "768x768"},
     "0.7": {"16:9": "1120x640", "9:16": "640x1120", "4:3": "960x736", "3:4": "736x960", "1:1": "832x832"},
     "0.98": {"16:9": "1312x736", "9:16": "736x1312", "4:3": "1152x864", "3:4": "864x1152", "1:1": "992x992"},
     "1.5": {"16:9": "1632x928", "9:16": "928x1632", "4:3": "1408x1056", "3:4": "1056x1408", "1:1": "1216x1216"},
@@ -865,6 +868,32 @@ def get_tela_version() -> str:
         return ""
 
 
+def parse_semver(ver: str) -> tuple[int, int, int] | None:
+    m = re.search(r"(\d+)\.(\d+)\.(\d+)", ver or "")
+    if not m:
+        return None
+    return (int(m.group(1)), int(m.group(2)), int(m.group(3)))
+
+
+def tela_version_at_least(ver: str, min_ver: tuple[int, int, int]) -> bool:
+    """Returns True when ver is unknown/absent (preserves unit-test mocks) or >= min_ver."""
+    parsed = parse_semver(ver)
+    return True if parsed is None else parsed >= min_ver
+
+
+def compute_tela_capabilities(ver: str) -> dict[str, Any]:
+    parsed = parse_semver(ver)
+    rec = parse_semver(RECOMMENDED_TELA_VERSION) or (0, 4, 21)
+    return {
+        "ref_cache": tela_version_at_least(ver, (0, 4, 9)),
+        "attn_fp4": tela_version_at_least(ver, (0, 4, 11)),
+        "vae_bf16": tela_version_at_least(ver, (0, 4, 16)),
+        "viggle_remake": tela_version_at_least(ver, (0, 4, 19)),
+        "recommended_version": RECOMMENDED_TELA_VERSION,
+        "needs_upgrade": parsed is not None and parsed < rec,
+    }
+
+
 def run_tela_doctor(models_dir: str = "", device: int | None = None) -> dict[str, Any]:
     """Runs `tela doctor --json --device N` for the selected GPU and merges real Windows physical + commit memory stats."""
     mem = get_host_memory_info()
@@ -873,9 +902,12 @@ def run_tela_doctor(models_dir: str = "", device: int | None = None) -> dict[str
     if gpus and dev >= len(gpus):
         dev = 0
     cuda_vis = os.environ.get("CUDA_VISIBLE_DEVICES", "").strip()
+    tela_ver = get_tela_version()
     info: dict[str, Any] = {
         "tela_exists": TELA_EXE.is_file(),
-        "tela_version": get_tela_version(),
+        "tela_version": tela_ver,
+        "tela_caps": compute_tela_capabilities(tela_ver),
+        "codec_gazer": None,
         "gpu_device": dev,
         "gpu_count": len(gpus),
         "cuda_visible_devices": cuda_vis,
@@ -911,6 +943,9 @@ def run_tela_doctor(models_dir: str = "", device: int | None = None) -> dict[str
     if data:
         gpu = data.get("gpu") or {}
         host = data.get("host") or {}
+        media = data.get("media") or {}
+        if "codec_gazer" in media:
+            info["codec_gazer"] = bool(media.get("codec_gazer"))
         if gpu.get("name"):
             info["gpu_name"] = str(gpu["name"])
         if gpu.get("cc") is not None:
@@ -958,6 +993,22 @@ def run_tela_doctor(models_dir: str = "", device: int | None = None) -> dict[str
 DEBUG_LOG_FILE = OUTPUT_DIR / "latest_debug.log"
 
 
+def fmt_elapsed(sec: float) -> str:
+    """Formats elapsed duration in seconds cleanly (e.g. 48.2 秒 / 5 分 12 秒 / 1 小时 04 分)."""
+    try:
+        sec = max(0.0, float(sec))
+    except (TypeError, ValueError):
+        return "-"
+    if sec < 60:
+        return f"{sec:.1f} 秒"
+    total = int(round(sec))
+    h, rem = divmod(total, 3600)
+    m, s = divmod(rem, 60)
+    if h:
+        return f"{h} 小时 {m:02d} 分"
+    return f"{m} 分 {s:02d} 秒"
+
+
 class TaskManager:
     def __init__(self) -> None:
         self.lock = threading.Lock()
@@ -967,6 +1018,8 @@ class TaskManager:
         self.progress_text = ""
         self.last_result: dict[str, Any] | None = None
         self.last_error: str = ""
+        self.started_at: float = 0.0
+        self.elapsed_sec: float = 0.0
         self.proc: subprocess.Popen[str] | None = None
         self.cancel_flag = False
         self.history: deque[str] = deque(maxlen=2000)
@@ -1030,6 +1083,8 @@ class TaskManager:
             self.progress_text = "正在启动..."
             self.last_error = ""
             self.last_result = None
+            self.started_at = time.monotonic()
+            self.elapsed_sec = 0.0
             self.cancel_flag = False
             self.history.clear()
             self.hud_lines = []
@@ -1067,6 +1122,12 @@ class TaskManager:
                 with self.lock:
                     self.proc = None
                     self.running = False
+                    if self.started_at:
+                        self.elapsed_sec = round(time.monotonic() - self.started_at, 1)
+                    if self.last_error:
+                        self.progress_text = f"总耗时 {fmt_elapsed(self.elapsed_sec)} · 已中止"
+                    else:
+                        self.progress_text = f"总耗时 {fmt_elapsed(self.elapsed_sec)}"
 
         threading.Thread(target=wrapper, daemon=True).start()
 
@@ -1464,6 +1525,8 @@ def _detect_requested_window_beats(text: str, seconds: float, explicit_beats: in
 
 PIKA_6STEP_KNOTS = "1.0,0.972973,0.923077,0.8,0.571429,0.333333,0.0"
 CZX_15STEP_KNOTS = "1,0.99,0.975,0.95,0.915,0.87,0.81,0.735,0.645,0.545,0.435,0.325,0.22,0.13,0.055,0"
+VIGGLE_SWAP_KNOTS = "1.0,0.990476,0.965243,0.923077,0.8,0.631579,0.0"
+VIGGLE_EDIT_KNOTS = "1.0,0.983607,0.96,0.923077,0.857143,0.705882,0.0"
 
 
 def infer_ckpt_precision(ckpt: str) -> str:
@@ -1479,11 +1542,32 @@ def infer_ckpt_precision(ckpt: str) -> str:
 
 def infer_ckpt_role(ckpt: str) -> str:
     low = (ckpt or "").lower()
+    if "viggle" in low or "remake" in low:
+        return "remake_edit" if "edit" in low else "remake_swap"
     if "image" in low:
         return "image"
     if "ref2va" in low or "ref2v" in low or "singularity" in low:
         return "ref2va"
     return "fl2va"
+
+
+def parse_and_validate_pins(raw_pins: str) -> tuple[list[int], str]:
+    """Parses comma/space separated non-negative frame indices for `--pins`."""
+    cleaned = (raw_pins or "").strip()
+    if not cleaned or cleaned.lower() == "off":
+        return [], ""
+    parts = [p.strip() for p in re.split(r"[\s,，]+", cleaned) if p.strip()]
+    vals: list[int] = []
+    seen: set[int] = set()
+    for p in parts:
+        if not re.fullmatch(r"\d+", p):
+            return [], f"关键帧号 (--pins) 必须为非负整数列表（例如 12,184），发现无效项：{p}"
+        n = int(p)
+        if n in seen:
+            return [], f"关键帧号 (--pins) 包含重复帧号：{n}"
+        seen.add(n)
+        vals.append(n)
+    return vals, ""
 
 
 def infer_lora_family(lora: str) -> str:
@@ -1499,6 +1583,14 @@ def infer_lora_family(lora: str) -> str:
     if "pika" in low:
         return "pika_8step" if "8step" in low else "pika"
     return "style"
+
+
+_ACCEL_LORA_FAMILIES = {"lightx2v", "pika", "pika_8step"}
+
+
+def is_accel_lora(name: str) -> bool:
+    """Only distilled/acceleration LoRAs may be auto-selected; style LoRAs are never auto-attached."""
+    return infer_lora_family(name) in _ACCEL_LORA_FAMILIES
 
 
 def infer_lora_role(lora: str) -> str:
@@ -1597,8 +1689,12 @@ def resolve_auto_checkpoint_and_lora(
             picked = _pick_dit("fl2va") or _pick_dit("ref2va")
         elif prefer_role == "ref2va":
             picked = _pick_dit("ref2va") or _pick_dit("fl2va")
+        elif prefer_role == "remake_swap":
+            picked = _pick_dit("remake_swap")
+        elif prefer_role == "remake_edit":
+            picked = _pick_dit("remake_edit")
         else:
-            picked = _pick_dit("image") or (dits[0]["filename"] if dits else "")
+            picked = _pick_dit("image") or _pick_dit("ref2va") or _pick_dit("fl2va") or (dits[0]["filename"] if dits else "")
         final_ckpt = picked
     else:
         final_ckpt = requested_ckpt
@@ -1608,17 +1704,25 @@ def resolve_auto_checkpoint_and_lora(
             fallback_map = {
                 "fl2va": "minimax-h3-fl2va-nvfp4.safetensors" if gpu_cc >= 120 else "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
                 "ref2va": "minimax-h3-ref2va-nvfp4.safetensors" if gpu_cc >= 120 else "minimax_h3_ref2va_pruned_int8_convrot.safetensors",
+                "remake_swap": "viggle_remake_swap_pruned_int8_convrot.safetensors",
+                "remake_edit": "viggle_remake_edit_pruned_int8_convrot.safetensors",
                 "image": "minimax-h3-image-nvfp4.safetensors" if gpu_cc >= 120 else "minimax-h3-image-int4.safetensors",
             }
             final_ckpt = fallback_map.get(prefer_role, fallback_map["fl2va"])
+        elif prefer_role in ("remake_swap", "remake_edit"):
+            need_name = "viggle_remake_edit_pruned_int8_convrot.safetensors" if prefer_role == "remake_edit" else "viggle_remake_swap_pruned_int8_convrot.safetensors"
+            raise RuntimeError(f"未检测到 Viggle Remake 底座 ({need_name})，请先在顶部『模型管家』下载 Viggle Remake 模型。")
         else:
             raise RuntimeError("未检测到可用的 MiniMax-H3 主模型，请先在顶部『模型管家』下载或关联 ComfyUI 目录。")
+
+    if prefer_role in ("remake_swap", "remake_edit") or infer_ckpt_role(final_ckpt) in ("remake_swap", "remake_edit"):
+        return final_ckpt, "none"
 
     req_lora = (requested_lora or "auto").strip()
     if req_lora == "auto_lightx2v":
         matched = next((l["filename"] for l in loras if "fl2v_turbo_8step" in l["filename"].lower()), "")
         if not matched:
-            matched = next((l["filename"] for l in loras if l["role"] == "fl2va"), "")
+            matched = next((l["filename"] for l in loras if l["role"] == "fl2va" and is_accel_lora(l["filename"])), "")
         final_lora = matched or "none"
     elif req_lora == "auto_pika":
         role_want = "fl2va" if "fl2va" in final_ckpt.lower() else "ref2va"
@@ -1627,7 +1731,7 @@ def resolve_auto_checkpoint_and_lora(
             "",
         )
         if not matched:
-            matched = next((l["filename"] for l in loras if l["role"] == role_want), "")
+            matched = next((l["filename"] for l in loras if l["role"] == role_want and is_accel_lora(l["filename"])), "")
         final_lora = matched or "none"
     elif not req_lora or req_lora == "auto":
         ckpt_low = final_ckpt.lower()
@@ -1636,13 +1740,13 @@ def resolve_auto_checkpoint_and_lora(
         elif "fl2va" in ckpt_low:
             matched = next((l["filename"] for l in loras if "fl2v_turbo_8step" in l["filename"].lower()), "")
             if not matched:
-                matched = next((l["filename"] for l in loras if l["role"] == "fl2va"), "")
+                matched = next((l["filename"] for l in loras if l["role"] == "fl2va" and is_accel_lora(l["filename"])), "")
             final_lora = matched or "none"
         else:
             if prefer_role == "fl2va":
                 final_lora = "none"
             else:
-                matched = next((l["filename"] for l in loras if l["role"] == "ref2va"), "")
+                matched = next((l["filename"] for l in loras if l["role"] == "ref2va" and is_accel_lora(l["filename"])), "")
                 final_lora = matched or "none"
     else:
         final_lora = req_lora
@@ -1690,6 +1794,10 @@ def select_quant_and_lora_flags(
     vae_dec_quant: str = "auto",
     cuda_graph: str = "auto",
     ref_vlm_drop: str = "auto",
+    ref_cache: str = "off",
+    remake_mode: str = "",  # "" | "viggle_swap" | "viggle_edit"
+    pins_csv: str = "",
+    keyframe_until: float = 0.9,
     lora_strength: float = 1.0,
     lora_mode: str = "auto",
     lora2_file: str = "",
@@ -1736,7 +1844,7 @@ def select_quant_and_lora_flags(
         dq = "nvfp4" if is_nvfp4 and gpu_cc >= 120 else "w4a8"
     flags += ["--quant", f"dit={dq}"]
 
-    # 2. Video VAE quantization (strict v0.4.7: vae-video-enc=int8|fp16, vae-video-dec=int8|int4 [no int4 on sm_90+])
+    # 2. Video VAE quantization (v0.4.21: vae-video-enc=int8|fp16, vae-video-dec=int8|int8:bf16|int4 [no int4 on sm_90+])
     veq = (vae_enc_quant or "auto").strip().lower()
     if veq == "fp16" or (veq == "auto" and vram_policy == "quality" and vram_total_gb >= 20.0):
         flags += ["--quant", "vae-video-enc=fp16"]
@@ -1744,14 +1852,18 @@ def select_quant_and_lora_flags(
         flags += ["--quant", "vae-video-enc=int8"]
 
     vdq = (vae_dec_quant or "auto").strip().lower()
-    if vdq == "int4" and 0 < gpu_cc < 90:
+    if vdq == "int8:bf16":
+        flags += ["--quant", "vae-video-dec=int8:bf16"]
+    elif vdq == "int4" and 0 < gpu_cc < 90:
         flags += ["--quant", "vae-video-dec=int4"]
     else:
         flags += ["--quant", "vae-video-dec=int8"]
 
-    # 3. Attention, Text Encoder, CUDA Graph & Ref VLM Drop (v0.4.7)
+    # 3. Attention, Text Encoder, CUDA Graph, Ref VLM Drop & DnA Ref Cache (v0.4.9–v0.4.21)
     aq = (attn_quant or "auto").strip().lower()
-    if aq in ("fp8", "int8"):
+    if aq == "fp4" and (gpu_cc == 0 or gpu_cc >= 120):
+        flags += ["--quant", "attn=fp4"]
+    elif aq in ("fp8", "int8"):
         flags += ["--quant", f"attn={aq}"]
     if text_int4:
         flags += ["--quant", "text=int4"]
@@ -1764,6 +1876,19 @@ def select_quant_and_lora_flags(
     if rvd in ("on", "off"):
         flags += ["--ref-vlm-drop", rvd]
 
+    rc_val = (ref_cache or "off").strip().lower()
+    is_remake = remake_mode in ("viggle_swap", "viggle_edit")
+    if is_video and rc_val and rc_val != "off":
+        if rc_val in ("auto", "dna") or rc_val.startswith("dna:"):
+            if not (is_remake and pins_csv and float(keyframe_until or 0.0) > 0.0):
+                flags += ["--ref-cache", rc_val]
+
+    if is_remake:
+        flags += ["--remake", "on"]
+        if pins_csv:
+            ku = max(0.0, min(1.0, float(keyframe_until if keyframe_until is not None else 0.9)))
+            flags += ["--pins", pins_csv, "--keyframe-until", f"{ku:g}"]
+
     if text_encoder and text_encoder.strip() not in ("", "auto"):
         flags += ["--text-encoder", text_encoder.strip()]
 
@@ -1774,7 +1899,7 @@ def select_quant_and_lora_flags(
     if is_video:
         if sm == "off":
             flags += ["--spark", "off"]
-        elif sm == "on" or (sm == "auto" and vram_policy != "quality"):
+        elif sm == "on" or (sm == "auto" and (is_remake or vram_policy != "quality")):
             flags += ["--spark", "on"]
             if spark_tau is not None and float(spark_tau) > 0:
                 flags += ["--spark-tau", f"{float(spark_tau):g}"]
@@ -1787,26 +1912,31 @@ def select_quant_and_lora_flags(
 
     # 5. Step cache (TeaCache / Taylor / Reuse)
     sc = (step_cache or "off").strip().lower()
-    if is_video and sc in ("tea", "taylor", "reuse", "reuse+tea"):
+    if is_video and not is_remake and sc in ("tea", "taylor", "reuse", "reuse+tea"):
         flags += ["--step-cache", sc]
         if step_cache_thresh is not None and float(step_cache_thresh) > 0:
             flags += ["--step-cache-thresh", f"{float(step_cache_thresh):g}"]
 
     # 6. LoRAs & optional pi-H3 DWD adapter
     flags += ["--lora", "none"]
-    lora_low = (lora_file or "none").strip().lower()
-    lora_fam = infer_lora_family(lora_file)
-    if lora_file and lora_low not in ("none", ""):
-        flags += ["--lora", _format_lora_spec(lora_file.strip(), lora_strength, lora_mode, is_lowbit)]
-    if lora2_file and lora2_file.strip().lower() not in ("none", ""):
-        flags += ["--lora", _format_lora_spec(lora2_file.strip(), lora2_strength, lora_mode, is_lowbit)]
+    lora_low = "none" if is_remake else (lora_file or "none").strip().lower()
+    lora_fam = "none" if is_remake else infer_lora_family(lora_file)
+    if not is_remake:
+        if lora_file and lora_low not in ("none", ""):
+            flags += ["--lora", _format_lora_spec(lora_file.strip(), lora_strength, lora_mode, is_lowbit)]
+        if lora2_file and lora2_file.strip().lower() not in ("none", ""):
+            flags += ["--lora", _format_lora_spec(lora2_file.strip(), lora2_strength, lora_mode, is_lowbit)]
 
-    has_dwd = bool(dwd_adapter and dwd_adapter.strip().lower() not in ("", "none"))
+    has_dwd = (not is_remake) and bool(dwd_adapter and dwd_adapter.strip().lower() not in ("", "none"))
     if has_dwd:
         flags += ["--dwd-adapter", dwd_adapter.strip()]
 
     # 7. Sampler, CFG, Shift, Knots / Steps
     valid_knots = validate_knots_csv(knots)
+    if is_remake:
+        remake_knots = valid_knots or (VIGGLE_EDIT_KNOTS if remake_mode == "viggle_edit" else VIGGLE_SWAP_KNOTS)
+        flags += ["--sampler", "euler", "--cfg", "1.0", "--knots", remake_knots]
+        return flags
     samp = (sampler or "auto").strip().lower()
     if samp in ("", "auto"):
         if has_dwd or lora_fam == "dwd":
@@ -2243,12 +2373,17 @@ _GUARDED_CLI_FLAGS = {
     "--window-frames",
     "--window-overlap",
     "--ref-tokens",
+    "--ref-cache",
+    "--preset",
+    "--remake",
+    "--pins",
+    "--keyframe-until",
     "--first-frame",
     "--last-frame",
 }
 
 
-def _audit_extra_cli_args(extra_tokens: list[str], gpu_cc: int) -> list[dict[str, Any]]:
+def _audit_extra_cli_args(extra_tokens: list[str], gpu_cc: int, tela_version: str = "") -> list[dict[str, Any]]:
     issues: list[dict[str, Any]] = []
     if not extra_tokens:
         return issues
@@ -2259,7 +2394,7 @@ def _audit_extra_cli_args(extra_tokens: list[str], gpu_cc: int) -> list[dict[str
         if low in _GUARDED_CLI_FLAGS and low not in overridden:
             overridden.append(low)
         if low == "--quant" and nxt:
-            if nxt in ("dit=nvfp4", "dit=nvfp4a8") and 0 < gpu_cc < 120:
+            if nxt in ("dit=nvfp4", "dit=nvfp4a8", "attn=fp4", "attn-dense=fp4", "attn-sparse=fp4") and 0 < gpu_cc < 120:
                 issues.append({
                     "id": "extra_quant_nvfp4_gpu",
                     "layer": "L0",
@@ -2276,6 +2411,16 @@ def _audit_extra_cli_args(extra_tokens: list[str], gpu_cc: int) -> list[dict[str
                     "severity": "error",
                     "hard": True,
                     "message": f"附加 CLI 中的 `--quant {nxt}` 在 sm_{gpu_cc} (40/50 系) 已被硬件移除，会直接崩溃。",
+                    "fix_label": "清空附加参数",
+                    "fix_patch": {"extra_args": ""},
+                })
+            if nxt in ("vae-video-dec=int8:tile", "vae-video-dec=int4:tile") and tela_version_at_least(tela_version, (0, 4, 16)):
+                issues.append({
+                    "id": "extra_quant_tile_removed",
+                    "layer": "L0",
+                    "severity": "error",
+                    "hard": True,
+                    "message": f"附加 CLI 中的 `--quant {nxt}` 已在 tela v0.4.16+ 移除（现已默认使用无缝羽化解码），继续传入会报错。",
                     "fix_label": "清空附加参数",
                     "fix_patch": {"extra_args": ""},
                 })
@@ -2332,7 +2477,10 @@ def _validate_l0_l2_l3_common(
     lora_mode: str,
     dwd_adapter: str,
     dit_quant: str,
-    vae_dec_quant: str,
+    attn_quant: str = "auto",
+    vae_dec_quant: str = "int8",
+    ref_cache: str = "off",
+    swap_engine: str = "ref2va",
     sampler: str,
     steps: int,
     knots_raw: str,
@@ -2340,6 +2488,7 @@ def _validate_l0_l2_l3_common(
     cfg: float,
     step_cache: str,
     gpu_cc: int,
+    tela_version: str = "",
     models_dir: str,
     expert_override: bool,
 ) -> tuple[list[dict[str, Any]], str]:
@@ -2351,6 +2500,7 @@ def _validate_l0_l2_l3_common(
     lora_role = infer_lora_role(effective_lora)
     has_dwd = bool(dwd_adapter and dwd_adapter.strip().lower() not in ("", "none"))
     is_lowbit = ckpt_prec in ("nvfp4", "int4")
+    is_remake = task_kind == "swap" and swap_engine in ("viggle_swap", "viggle_edit")
 
     # Validate knots syntax safely (L3 hard)
     valid_knots = ""
@@ -2404,7 +2554,33 @@ def _validate_l0_l2_l3_common(
             fix_label="DiT 精度切回自动",
             fix_patch={"dit_quant": "auto"},
         )
-    if (vae_dec_quant or "").strip().lower() == "int4" and gpu_cc >= 90:
+    aq_low = (attn_quant or "auto").strip().lower()
+    if aq_low == "fp4":
+        if 0 < gpu_cc < 120:
+            _add_conflict(
+                conflicts,
+                cid="attn_fp4_requires_blackwell",
+                layer="L0",
+                severity="error",
+                hard=True,
+                message=f"NVFP4 注意力 (`attn=fp4`) 仅支持 RTX 50 系 Blackwell (sm_120+)，当前显卡为 sm_{gpu_cc}。",
+                fix_label="注意力精度切回自动",
+                fix_patch={"attn_quant": "auto"},
+            )
+        elif not tela_version_at_least(tela_version, (0, 4, 11)):
+            _add_conflict(
+                conflicts,
+                cid="attn_fp4_requires_tela_0411",
+                layer="L0",
+                severity="error",
+                hard=True,
+                message=f"NVFP4 注意力 (`attn=fp4`) 需 tela v0.4.11+（当前本机为 tela {tela_version}），请升级 bin/tela.exe 或切回自动。",
+                fix_label="注意力精度切回自动",
+                fix_patch={"attn_quant": "auto"},
+            )
+
+    vdq_low = (vae_dec_quant or "").strip().lower()
+    if vdq_low == "int4" and gpu_cc >= 90:
         _add_conflict(
             conflicts,
             cid="vae_dec_int4_sm90",
@@ -2415,9 +2591,56 @@ def _validate_l0_l2_l3_common(
             fix_label="VAE 解码切为 int8",
             fix_patch={"vae_dec_quant": "int8"},
         )
+    elif vdq_low == "int8:bf16" and not tela_version_at_least(tela_version, (0, 4, 16)):
+        _add_conflict(
+            conflicts,
+            cid="vae_dec_bf16_requires_tela_0416",
+            layer="L0",
+            severity="error",
+            hard=True,
+            message=f"`vae-video-dec=int8:bf16` 需 tela v0.4.16+（当前为 tela {tela_version}），请升级引擎或切回默认 int8。",
+            fix_label="VAE 解码切为 int8",
+            fix_patch={"vae_dec_quant": "int8"},
+        )
+
+    rc_low = (ref_cache or "off").strip().lower()
+    if rc_low not in ("", "off") and not tela_version_at_least(tela_version, (0, 4, 9)):
+        _add_conflict(
+            conflicts,
+            cid="ref_cache_requires_tela_049",
+            layer="L0",
+            severity="error",
+            hard=True,
+            message=f"DnA 参考缓存 (`--ref-cache`) 需 tela v0.4.9+（当前为 tela {tela_version}），请升级引擎或关闭参考缓存。",
+            fix_label="关闭参考缓存",
+            fix_patch={"ref_cache": "off"},
+        )
+
+    if is_remake and not tela_version_at_least(tela_version, (0, 4, 19)):
+        _add_conflict(
+            conflicts,
+            cid="viggle_remake_requires_tela_0419",
+            layer="L0",
+            severity="error",
+            hard=True,
+            message=f"Viggle Remake 模式 (`--remake` / `--pins`) 需 tela v0.4.19+（当前为 tela {tela_version}），请升级至 tela v0.4.21。",
+            fix_label="切回 Ref2VA 换人",
+            fix_patch={"swap_engine": "ref2va", "checkpoint": "auto"},
+        )
 
     # L1: Task modality <-> Checkpoint role
-    if task_kind in ("video", "swap") and ckpt_role == "image":
+    if task_kind in ("video", "image") and ckpt_role in ("remake_swap", "remake_edit"):
+        _add_conflict(
+            conflicts,
+            cid="remake_ckpt_wrong_task",
+            layer="L1",
+            severity="error",
+            hard=True,
+            message=f"主模型 `{effective_ckpt}` 属于 Viggle Remake 专用底座，请在「视频换人」页的 Viggle Remake 模式中使用。",
+            fix_label="切回自动底座",
+            fix_patch={"checkpoint": "auto"},
+        )
+    elif task_kind in ("video", "swap") and ckpt_role == "image":
         _add_conflict(
             conflicts,
             cid="image_ckpt_in_video",
@@ -2450,7 +2673,54 @@ def _validate_l0_l2_l3_common(
             fix_label="自动匹配 Ref2VA 底座",
             fix_patch={"checkpoint": "auto"},
         )
-    elif task_kind == "swap" and ckpt_role == "fl2va":
+    elif task_kind == "swap" and is_remake:
+        if ckpt_role not in ("remake_swap", "remake_edit"):
+            _add_conflict(
+                conflicts,
+                cid="remake_requires_viggle_ckpt",
+                layer="L1",
+                severity="error",
+                hard=True,
+                message=f"Viggle Remake 模式必须使用 Viggle Remake 底座，当前所选 `{effective_ckpt}` 为普通 H3 底座。",
+                fix_label="自动匹配 Viggle 底座",
+                fix_patch={"checkpoint": "auto"},
+            )
+        elif swap_engine == "viggle_swap" and ckpt_role == "remake_edit":
+            _add_conflict(
+                conflicts,
+                cid="remake_swap_edit_mismatch",
+                layer="L1",
+                severity="warn",
+                hard=False,
+                message="当前处于「Viggle 换人」模式，但底座选择了 `viggle_remake_edit`（视频编辑专用），建议切至「Viggle 视频编辑」或换回 swap 底座。",
+                fix_label="切至 Viggle 视频编辑",
+                fix_patch={"swap_engine": "viggle_edit"},
+            )
+        elif swap_engine == "viggle_edit" and ckpt_role == "remake_swap":
+            _add_conflict(
+                conflicts,
+                cid="remake_edit_swap_mismatch",
+                layer="L1",
+                severity="warn",
+                hard=False,
+                message="当前处于「Viggle 视频编辑」模式，但底座选择了 `viggle_remake_swap`（换人专用），建议切至「Viggle 换人」或换回 edit 底座。",
+                fix_label="切至 Viggle 换人",
+                fix_patch={"swap_engine": "viggle_swap"},
+            )
+    elif task_kind == "swap" and not is_remake and ckpt_role in ("remake_swap", "remake_edit"):
+        target_eng = "viggle_edit" if ckpt_role == "remake_edit" else "viggle_swap"
+        _add_conflict(
+            conflicts,
+            cid="ref2va_mode_with_remake_ckpt",
+            layer="L1",
+            severity="error",
+            hard=False,
+            message=f"所选 `{effective_ckpt}` 是 Viggle Remake 专用底座，需开启对应的 Viggle Remake 引擎模式（自动配置 6 步曲线与 `--remake on`）。",
+            fix_label="切换至 Viggle Remake 模式",
+            fix_patch={"swap_engine": target_eng},
+            expert_override=expert_override,
+        )
+    elif task_kind == "swap" and not is_remake and ckpt_role == "fl2va":
         _add_conflict(
             conflicts,
             cid="swap_fl2va_ckpt",
@@ -2597,7 +2867,7 @@ def _validate_l0_l2_l3_common(
             expert_override=expert_override,
         )
 
-    if task_kind in ("video", "swap") and not has_dwd:
+    if task_kind in ("video", "swap") and not has_dwd and not is_remake:
         if lora_fam == "pika":
             if (valid_knots and knot_steps != 6) or (samp_low in ("euler", "piflow")) or (steps > 0 and steps != 6):
                 _add_conflict(
@@ -2773,6 +3043,7 @@ def compile_video_plan(
         allow_missing_for_preview=is_preview,
     )
 
+    tela_ver = str(doc.get("tela_version") or "")
     conflicts, valid_knots = _validate_l0_l2_l3_common(
         task_kind="video",
         submode=submode,
@@ -2782,7 +3053,9 @@ def compile_video_plan(
         lora_mode=req.lora_mode,
         dwd_adapter=resolved_dwd,
         dit_quant=req.dit_quant,
+        attn_quant=req.attn_quant,
         vae_dec_quant=req.vae_dec_quant,
+        ref_cache=req.ref_cache,
         sampler=req.sampler,
         steps=req.steps,
         knots_raw=req.knots,
@@ -2790,6 +3063,7 @@ def compile_video_plan(
         cfg=float(req.cfg or 1.0),
         step_cache=req.step_cache,
         gpu_cc=gpu_cc,
+        tela_version=tela_ver,
         models_dir=models_dir,
         expert_override=bool(req.expert_override),
     )
@@ -3043,6 +3317,7 @@ def compile_video_plan(
         vae_dec_quant=req.vae_dec_quant,
         cuda_graph=req.cuda_graph,
         ref_vlm_drop=req.ref_vlm_drop,
+        ref_cache=req.ref_cache,
         lora_strength=req.lora_strength,
         lora_mode=req.lora_mode,
         lora2_file=req.lora2,
@@ -3114,7 +3389,7 @@ def compile_video_plan(
             cmd += ["--ref", f"{img_refs[0]}:0.92mp"]
 
     extra_tokens = parse_extra_cli_args(req.extra_args)
-    conflicts.extend(_audit_extra_cli_args(extra_tokens, gpu_cc))
+    conflicts.extend(_audit_extra_cli_args(extra_tokens, gpu_cc, tela_version=tela_ver))
     cmd += extra_tokens
     if "--preview" not in cmd:
         cmd += ["--preview", "on"]
@@ -3145,6 +3420,8 @@ def compile_video_plan(
             "actual_windows": actual_windows,
             "vram_budget": vplan["vram_budget"],
             "audio_arg": audio_arg,
+            "ref_cache": req.ref_cache,
+            "attn_quant": req.attn_quant,
             "gpu_device": int(doc.get("gpu_device") or 0),
             "gpu_count": int(doc.get("gpu_count") or 1),
         },
@@ -3173,55 +3450,147 @@ def compile_swap_plan(
     """Single source of truth for Video Swap (L0 -> L6 priority compiler + preview + execution)."""
     models_dir = cfg.get("models_dir", "")
     gpu_cc = int(doc.get("gpu_cc") or 0)
+    tela_ver = str(doc.get("tela_version") or "")
     vram_gb = float(doc.get("vram_total_gb") or 0.0)
     vram_free_gb = float(doc.get("vram_free_gb") or 0.0)
     commit_avail_gb = float(doc.get("commit_avail_gb") or 0.0)
     policy = cfg.get("vram_policy", "auto")
     text_int4 = bool(cfg.get("text_int4", False))
 
+    swap_engine = (req.swap_engine or "ref2va").strip().lower()
+    if swap_engine not in ("ref2va", "viggle_swap", "viggle_edit"):
+        swap_engine = "ref2va"
+    is_remake = swap_engine in ("viggle_swap", "viggle_edit")
+
     if not target_size:
         asp = req.aspect if req.aspect and req.aspect != "auto" else "9:16"
-        target_size = resolve_video_size(asp, req.mp or "0.98", "")
+        default_mp = "0.57" if is_remake else "0.98"
+        target_size = resolve_video_size(asp, req.mp or default_mp, "")
     tw, th = [int(x) for x in target_size.split("x")]
     if clip_dur <= 0:
         clip_dur = 5.0 if req.duration_mode == "preview_5s" else 15.0
-    frames = seconds_to_h3_frames(clip_dur)
+    frames = max(1, int(round(clip_dur * 24.0))) if is_remake else seconds_to_h3_frames(clip_dur)
 
+    prefer_role = "remake_edit" if swap_engine == "viggle_edit" else ("remake_swap" if swap_engine == "viggle_swap" else "ref2va")
     final_ckpt, final_lora = resolve_auto_checkpoint_and_lora(
         models_dir,
         req.checkpoint,
-        req.lora,
-        "ref2va",
+        "none" if is_remake else req.lora,
+        prefer_role,
         gpu_cc=gpu_cc,
         allow_missing_for_preview=is_preview,
     )
 
     conflicts, valid_knots = _validate_l0_l2_l3_common(
         task_kind="swap",
-        submode="swap",
+        submode=swap_engine,
         effective_ckpt=final_ckpt,
         effective_lora=final_lora,
-        lora2_file=req.lora2,
+        lora2_file="" if is_remake else req.lora2,
         lora_mode=req.lora_mode,
         dwd_adapter="",
         dit_quant=req.dit_quant,
+        attn_quant=req.attn_quant,
         vae_dec_quant=req.vae_dec_quant,
-        sampler=req.sampler,
-        steps=req.steps,
+        ref_cache=req.ref_cache,
+        swap_engine=swap_engine,
+        sampler="euler" if is_remake else req.sampler,
+        steps=0 if is_remake else req.steps,
         knots_raw=req.knots,
-        shift=req.shift,
-        cfg=float(req.cfg or 1.0),
-        step_cache=req.step_cache,
+        shift="" if is_remake else req.shift,
+        cfg=1.0 if is_remake else float(req.cfg or 1.0),
+        step_cache="off" if is_remake else req.step_cache,
         gpu_cc=gpu_cc,
+        tela_version=tela_ver,
         models_dir=models_dir,
         expert_override=bool(req.expert_override),
     )
 
     extra_imgs = [p.strip() for p in req.extra_ref_images if p.strip()][:6]
+    total_ref_imgs = 1 + len(extra_imgs)
+
+    # Check Viggle Remake model availability & `--pins` validation
+    pins_list: list[int] = []
+    pins_csv = ""
+    eff_keyframe_until = max(0.0, min(1.0, float(req.keyframe_until if req.keyframe_until is not None else 0.9)))
+    if is_remake:
+        if models_dir:
+            scan_rm = scan_models_directory(Path(models_dir), gpu_cc=gpu_cc)
+            has_match = any(d["filename"] == final_ckpt for d in scan_rm.get("available_dit", []))
+            if not has_match:
+                _add_conflict(
+                    conflicts,
+                    cid="viggle_remake_ckpt_missing",
+                    layer="L1",
+                    severity="error",
+                    hard=True,
+                    message=f"本机未安装 Viggle Remake 底座 `{final_ckpt}`，请先在「模型管家」勾选 Viggle Remake 下载。",
+                    fix_label="切回 Ref2VA 经典换人",
+                    fix_patch={"swap_engine": "ref2va", "checkpoint": "auto"},
+                )
+        pins_list, pins_err = parse_and_validate_pins(req.pins)
+        if pins_err:
+            _add_conflict(
+                conflicts,
+                cid="invalid_pins",
+                layer="L3",
+                severity="error",
+                hard=True,
+                message=pins_err,
+                fix_label="清空关键帧号",
+                fix_patch={"pins": ""},
+            )
+        elif pins_list:
+            pins_csv = ",".join(str(x) for x in pins_list)
+            if len(pins_list) != total_ref_imgs:
+                _add_conflict(
+                    conflicts,
+                    cid="pins_count_mismatch",
+                    layer="L3",
+                    severity="error",
+                    hard=True,
+                    message=f"关键帧号 (--pins {pins_csv}) 共有 {len(pins_list)} 个，但当前参考图共 {total_ref_imgs} 张；每个帧号须对应 1 张参考图。",
+                    fix_label="清空关键帧号",
+                    fix_patch={"pins": ""},
+                )
+            elif frames > 0 and max(pins_list) >= frames:
+                fix_kw = (
+                    {"fix_label": "切为完整原视频", "fix_patch": {"duration_mode": "full"}}
+                    if req.duration_mode == "preview_5s"
+                    else {"fix_label": "清空关键帧号", "fix_patch": {"pins": ""}}
+                )
+                _add_conflict(
+                    conflicts,
+                    cid="pins_out_of_range",
+                    layer="L3",
+                    severity="error",
+                    hard=True,
+                    message=f"关键帧号 {max(pins_list)} 超出当前片段总帧数（约 {frames} 帧，合法范围 0..{max(0, frames - 1)}）。",
+                    **fix_kw,
+                )
+        elif swap_engine == "viggle_edit":
+            _add_conflict(
+                conflicts,
+                cid="viggle_edit_recommend_pins",
+                layer="L3",
+                severity="info",
+                hard=False,
+                message="Viggle 视频编辑模式通常配合 `--pins`（如 0 或 12,190）锚定修改后的关键帧；留空则按非锚定模式参考。",
+            )
+        if pins_csv and eff_keyframe_until > 0.0 and (req.ref_cache or "off").strip().lower() not in ("", "off"):
+            _add_conflict(
+                conflicts,
+                cid="remake_pins_ref_cache_disabled",
+                layer="L4",
+                severity="info",
+                hard=False,
+                message="Viggle Remake 启用动态关键帧释放 (`--pins` + `keyframe-until > 0`) 时会自动跳过 `--ref-cache` 以确保画面稳定。",
+            )
+
     spark_off = (req.spark_mode or "auto").strip().lower() == "off" or (
-        (req.spark_mode or "auto").strip().lower() == "auto" and policy == "quality"
+        not is_remake and (req.spark_mode or "auto").strip().lower() == "auto" and policy == "quality"
     )
-    eff_cfg = float(req.cfg or 1.0)
+    eff_cfg = 1.0 if is_remake else float(req.cfg or 1.0)
     raw_wf = int(req.window_frames or 141)
     raw_wo = int(req.window_overlap or 39)
 
@@ -3237,12 +3606,12 @@ def compile_swap_plan(
         is_image=False,
         is_swap=True,
         has_video_ref=True,
-        ref_img_count=1 + len(extra_imgs),
+        ref_img_count=total_ref_imgs,
         cfg=eff_cfg,
         spark_off=spark_off,
         spark_warmup=req.spark_warmup,
         has_dwd=False,
-        window_mode=req.window_mode,
+        window_mode="off" if is_remake else req.window_mode,
         window_frames=raw_wf,
         window_overlap=raw_wo,
         vram_policy=policy,
@@ -3292,10 +3661,10 @@ def compile_swap_plan(
                 fix_patch={"cfg": 1.0},
             )
 
-    # Hard engine rule (tela.dll): windowed MultiDiffusion rejects BOTH codec AND pcrg ref_tokens!
+    # Hard engine rule (tela.dll): windowed MultiDiffusion & Viggle Remake reject codec/pcrg ref_tokens!
     rtok = (req.ref_tokens or "full").strip().lower()
-    want_codec = req.use_codecopsd or rtok == "codec"
-    want_pcrg = rtok.startswith("pcrg")
+    want_codec = (not is_remake) and (req.use_codecopsd or rtok == "codec")
+    want_pcrg = (not is_remake) and rtok.startswith("pcrg")
     eff_ref_tokens = "full"
     codec_file = Path(models_dir) / "loras" / "codecopsd_minimax_h3_ref2va.safetensors" if models_dir else Path()
     if want_codec or want_pcrg:
@@ -3312,7 +3681,19 @@ def compile_swap_plan(
             )
             eff_ref_tokens = "full"
         elif want_codec:
-            if codec_file.is_file():
+            if doc.get("codec_gazer") is False:
+                _add_conflict(
+                    conflicts,
+                    cid="codecopsd_no_gazer",
+                    layer="L0",
+                    severity="warn",
+                    hard=False,
+                    message="当前 Windows 版 tela 引擎未内置 CodecOPSD 码流分析器 (codec_gazer=false)，已自动回退 full；建议改用 `--ref-cache auto` 获取 1.45× 加速。",
+                    fix_label="改用 DnA 参考缓存 (auto)",
+                    fix_patch={"ref_tokens": "full", "ref_cache": "auto"},
+                )
+                eff_ref_tokens = "full"
+            elif codec_file.is_file():
                 eff_ref_tokens = "codec"
             else:
                 _add_conflict(
@@ -3374,6 +3755,10 @@ def compile_swap_plan(
         vae_dec_quant=req.vae_dec_quant,
         cuda_graph=req.cuda_graph,
         ref_vlm_drop=req.ref_vlm_drop,
+        ref_cache=req.ref_cache,
+        remake_mode=swap_engine if is_remake else "",
+        pins_csv=pins_csv,
+        keyframe_until=eff_keyframe_until,
         lora_strength=req.lora_strength,
         lora_mode=req.lora_mode,
         lora2_file=req.lora2,
@@ -3414,15 +3799,29 @@ def compile_swap_plan(
 
     img_cap = "0.92mp" if not extra_imgs else "0.6mp"
     role_ref = req.role_image.strip() or "<role_image>"
-    cmd += ["--ref", f"{role_ref}:{img_cap}"]
-    for ep in extra_imgs:
-        cmd += ["--ref", f"{ep}:0.5mp"]
-
-    guide_mp = _resolve_guide_mp(req.guide_mp, req.char_type)
+    out_mp = round((tw * th) / 1_000_000.0, 2)
+    guide_mp = _resolve_guide_mp(
+        req.guide_mp,
+        req.char_type,
+        is_remake=is_remake,
+        has_pins=bool(pins_csv),
+        output_mp=out_mp,
+    )
+    guide_ref_spec = f"{guide_input_path_str}:{guide_mp}mp" if guide_mp else guide_input_path_str
     eff_audio = final_audio or ("forced" if req.audio_mode in ("auto", "forced", "") else req.audio_mode)
+
+    if is_remake:
+        # Official Viggle Remake `--remake on` expects [guide, sheets/pins] ref ordering
+        cmd += ["--ref", guide_ref_spec, "--ref", role_ref]
+        for ep in extra_imgs:
+            cmd += ["--ref", ep]
+    else:
+        cmd += ["--ref", f"{role_ref}:{img_cap}"]
+        for ep in extra_imgs:
+            cmd += ["--ref", f"{ep}:0.5mp"]
+        cmd += ["--ref", guide_ref_spec]
+
     cmd += [
-        "--ref",
-        f"{guide_input_path_str}:{guide_mp}mp" if guide_mp else guide_input_path_str,
         "--size",
         target_size,
         "--audio",
@@ -3444,7 +3843,7 @@ def compile_swap_plan(
         cmd += ["--window-frames", str(wf), "--window-overlap", str(wo), "--window-rope", w_rope, "--window-blend", w_blend]
 
     extra_tokens = parse_extra_cli_args(req.extra_args)
-    conflicts.extend(_audit_extra_cli_args(extra_tokens, gpu_cc))
+    conflicts.extend(_audit_extra_cli_args(extra_tokens, gpu_cc, tela_version=tela_ver))
     cmd += extra_tokens
     if "--preview" not in cmd:
         cmd += ["--preview", "on"]
@@ -3472,6 +3871,11 @@ def compile_swap_plan(
             "window_overlap": wo,
             "vram_budget": vplan["vram_budget"],
             "ref_tokens": eff_ref_tokens,
+            "ref_cache": req.ref_cache,
+            "attn_quant": req.attn_quant,
+            "swap_engine": swap_engine,
+            "pins": pins_csv,
+            "keyframe_until": eff_keyframe_until if (is_remake and pins_csv) else 0.0,
             "guide_mp": guide_mp,
             "gpu_device": int(doc.get("gpu_device") or 0),
             "gpu_count": int(doc.get("gpu_count") or 1),
@@ -3499,6 +3903,7 @@ def compile_image_plan(
     size = IMAGE_SIZE_MAP.get((req.aspect, req.megapixels), "1536x2720")
     tw, th = [int(x) for x in size.split("x")]
     gpu_cc = int(doc.get("gpu_cc") or 0)
+    tela_ver = str(doc.get("tela_version") or "")
     vram_gb = float(doc.get("vram_total_gb") or 0.0)
     vram_free_gb = float(doc.get("vram_free_gb") or 0.0)
     commit_avail_gb = float(doc.get("commit_avail_gb") or 0.0)
@@ -3528,6 +3933,7 @@ def compile_image_plan(
         lora_mode=req.lora_mode,
         dwd_adapter="",
         dit_quant=req.dit_quant,
+        attn_quant=req.attn_quant,
         vae_dec_quant="int8",
         sampler=req.sampler,
         steps=req.steps,
@@ -3536,6 +3942,7 @@ def compile_image_plan(
         cfg=float(req.cfg or 1.0),
         step_cache="off",
         gpu_cc=gpu_cc,
+        tela_version=tela_ver,
         models_dir=models_dir,
         expert_override=bool(req.expert_override),
     )
@@ -3618,7 +4025,7 @@ def compile_image_plan(
             cmd += ["--ref", f"{rp}:{mp_cap}"]
 
     extra_tokens = parse_extra_cli_args(req.extra_args)
-    conflicts.extend(_audit_extra_cli_args(extra_tokens, gpu_cc))
+    conflicts.extend(_audit_extra_cli_args(extra_tokens, gpu_cc, tela_version=tela_ver))
     cmd += extra_tokens
     if "--preview" not in cmd:
         cmd += ["--preview", "on"]
@@ -4094,6 +4501,7 @@ class VideoGenReq(BaseModel):
     vae_dec_quant: str = "auto"
     cuda_graph: str = "auto"
     ref_vlm_drop: str = "auto"
+    ref_cache: str = "off"  # off | auto | dna
     crf: int = 16
     pix_fmt: str = "yuv420p"
     prompt: str
@@ -4133,6 +4541,7 @@ class VideoGenReq(BaseModel):
 
 
 class SwapGenReq(BaseModel):
+    swap_engine: str = "ref2va"  # ref2va | viggle_swap | viggle_edit
     checkpoint: str = "auto"
     lora: str = "auto"
     lora_strength: float = 1.0
@@ -4146,6 +4555,9 @@ class SwapGenReq(BaseModel):
     vae_dec_quant: str = "auto"
     cuda_graph: str = "auto"
     ref_vlm_drop: str = "auto"
+    ref_cache: str = "off"  # off | auto | dna
+    pins: str = ""
+    keyframe_until: float = 0.9
     crf: int = 16
     pix_fmt: str = "yuv420p"
     use_codecopsd: bool = False
@@ -4263,6 +4675,8 @@ def api_status() -> dict[str, Any]:
             "task_type": TASKS.task_type,
             "title": TASKS.title,
             "progress_text": TASKS.progress_text,
+            "elapsed_sec": TASKS.elapsed_sec,
+            "elapsed_text": fmt_elapsed(TASKS.elapsed_sec) if TASKS.elapsed_sec else "",
             "last_error": TASKS.last_error,
             "last_result": TASKS.last_result,
         },
@@ -4302,6 +4716,8 @@ def api_task_state() -> dict[str, Any]:
         "task_type": TASKS.task_type,
         "title": TASKS.title,
         "progress_text": TASKS.progress_text,
+        "elapsed_sec": TASKS.elapsed_sec,
+        "elapsed_text": fmt_elapsed(TASKS.elapsed_sec) if TASKS.elapsed_sec else "",
         "last_error": TASKS.last_error,
         "last_result": TASKS.last_result,
     }
@@ -4995,7 +5411,10 @@ def api_quantize(req: QuantizeReq) -> dict[str, Any]:
 # ==============================================================================
 @app.post("/api/upload")
 async def api_upload_file(file: UploadFile = File(...)) -> dict[str, Any]:
-    ext = Path(file.filename or "upload.bin").suffix.lower()
+    raw_ext = Path(file.filename or "upload.bin").suffix.lower()
+    ext = re.sub(r"[^a-z0-9.]", "", raw_ext)
+    if not ext or not ext.startswith("."):
+        ext = ".bin"
     if ext == ".aac":
         raise HTTPException(status_code=400, detail="Tela 暂不支持裸 .aac 音频文件，请转换为 .wav / .mp3 / .m4a / .flac / .ogg 后上传。")
     safe_stem = re.sub(r"[^a-zA-Z0-9_-]", "_", Path(file.filename or "media").stem).strip("_")[:40] or "media"
@@ -5709,7 +6128,10 @@ def _build_swap_prompt(
     keep_audio: bool = True,
     extra_count: int = 0,
 ) -> str:
-    desc = role_desc.strip() or "the character"
+    desc = role_desc.strip()
+    has_desc = bool(desc)
+    if not has_desc:
+        desc = "the character"
     target_raw = target_desc.strip()
     blurred = blur_mode != "none"
     if target_raw:
@@ -5783,9 +6205,17 @@ def _build_swap_prompt(
         ]
         return "\n".join(lines)
 
+    if not has_desc:
+        return (
+            f"Replace {target_short} in <Video 1> with the character shown in <Picture 1>{turnaround_note}{extra_clause} "
+            f"keeping the exact face, hairstyle, skin tone, and clothing from <Picture 1> consistent in every frame "
+            f"(never reverting to the original subject or a generic figure), repeating the same actions and timing, "
+            f"keeping the {others} from <Video 1>."
+        )
+
     return (
         f"Replace {target_short} in <Video 1> with a single character ({desc}) from <Picture 1>{turnaround_note}, "
-        f"with {retained}{extra_clause} repeating the same actions and timing, keeping the {others} from <Video 1>."
+        f"with {retained} consistently in every frame{extra_clause} repeating the same actions and timing, keeping the {others} from <Video 1>."
     )
 
 
@@ -5825,9 +6255,20 @@ def _is_audio_path(p: str) -> bool:
 GUIDE_MP_CARTOON = "0.46"
 
 
-def _resolve_guide_mp(guide_mp: str, char_type: str) -> str:
+def _resolve_guide_mp(
+    guide_mp: str,
+    char_type: str,
+    *,
+    is_remake: bool = False,
+    has_pins: bool = False,
+    output_mp: float = 0.98,
+) -> str:
     val = (guide_mp or "auto").strip().lower()
+    if val in ("1:1", "full", "native"):
+        return "" if is_remake else f"{max(0.23, min(2.0, output_mp)):g}"
     if val in ("", "auto"):
+        if is_remake:
+            return "" if (has_pins or output_mp <= 0.45) else "0.28"
         val = GUIDE_MP_CARTOON if char_type == "cartoon_3d" else "0.23"
     val = val[:-2] if val.endswith("mp") else val
     try:
@@ -5836,6 +6277,8 @@ def _resolve_guide_mp(guide_mp: str, char_type: str) -> str:
         raise ValueError(f"参考视频精细度必须是数字（如 0.46）：{guide_mp!r}") from exc
     if not (0.05 <= num <= 4.0):
         raise ValueError(f"参考视频精细度超出合理范围 (0.05~4)：{guide_mp!r}")
+    if is_remake:
+        return f"{num:g}"
     return "" if abs(num - 0.23) < 1e-6 else f"{num:g}"
 
 
@@ -6103,8 +6546,11 @@ def _worker_gen_swap(req: SwapGenReq, cfg: dict[str, Any], doc: dict[str, Any]) 
     extra_imgs = [Path(p.strip()) for p in req.extra_ref_images if p.strip() and Path(p.strip()).is_file()][:6]
 
     custom_prompt = _unwrap_nested_swap_prompt(req.custom_prompt)
+    is_viggle_edit = (req.swap_engine or "ref2va").strip().lower() == "viggle_edit"
     if custom_prompt.strip():
         final_prompt = custom_prompt.strip()
+    elif is_viggle_edit:
+        final_prompt = (req.role_desc or req.target_desc or "Edit the video according to the reference keyframes.").strip()
     elif _is_complete_prompt(req.role_desc):
         final_prompt = req.role_desc.strip()
     else:
@@ -6203,7 +6649,9 @@ def api_gen_swap(req: SwapGenReq) -> dict[str, Any]:
     if not cfg.get("models_dir"):
         raise HTTPException(status_code=400, detail="请先配置模型目录")
     doc = run_tela_doctor(cfg["models_dir"])
-    label = "视频换人 (5秒试片)" if req.duration_mode == "preview_5s" else "视频换人 (全长输出)"
+    eng = (req.swap_engine or "ref2va").strip().lower()
+    prefix = "Viggle 视频编辑" if eng == "viggle_edit" else ("Viggle 换人" if eng == "viggle_swap" else "视频换人")
+    label = f"{prefix} (5秒试片)" if req.duration_mode == "preview_5s" else f"{prefix} (全长输出)"
     TASKS.start_task("generate", label, _worker_gen_swap, req, cfg, doc)
     return {"ok": True}
 
