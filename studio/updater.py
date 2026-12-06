@@ -82,6 +82,7 @@ FORBIDDEN_DIR_PREFIXES: tuple[str, ...] = (
 FORBIDDEN_TOP_FILES: frozenset[str] = frozenset({
     "studio_config.json",
     "studio_recipes.json",
+    "studio_prompts.json",
 })
 
 EXCLUDED_SUFFIXES: frozenset[str] = frozenset({

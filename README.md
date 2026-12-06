@@ -1,14 +1,14 @@
-# Tela Studio v0.3.7
+# Tela Studio v0.3.8
 
 [![Language: English | 简体中文](https://img.shields.io/badge/Language-English%20%7C%20%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-blue)](#language-support--多语言支持)
-[![Release: v0.3.7](https://img.shields.io/badge/Release-v0.3.7-2563EB)](https://github.com/panxxpan/Tela-H3-Studio/releases)
+[![Release: v0.3.8](https://img.shields.io/badge/Release-v0.3.8-2563EB)](https://github.com/panxxpan/Tela-H3-Studio/releases)
 [![Engine: tela v0.4.23](https://img.shields.io/badge/Best%20Engine-tela%20v0.4.23-10B981)](https://github.com/sfumato-ai/tela/releases)
 
 **English** | [简体中文](./README.zh-CN.md) | [Changelog](./CHANGELOG.md)
 
 Tela Studio is an unofficial local web workbench for [sfumato-ai/tela](https://github.com/sfumato-ai/tela). `tela` is a native C++/CUDA CLI engine for running MiniMax-H3 (Ref2VA, FL2VA, H3-Image) and Viggle Remake models locally. Tela Studio wraps it in a clean desktop UI with dedicated **Beginner Mode** and **Pro Mode** workspaces, full **English / Simplified Chinese** switching, and **Multi-GPU** selection.
 
-![Tela Studio v0.3.7 Main Interface](./docs/screenshots/tela-studio-main.png)
+![Tela Studio v0.3.8 Main Interface](./docs/screenshots/tela-studio-main.png)
 
 > This repository contains only the interface layer (`studio/`, `启动Tela创作中台.bat`, localization assets, and tools). The `tela` engine, CUDA runtime libraries, and model weights are not bundled. This project is independent and not affiliated with Sfumato AI.
 
@@ -23,13 +23,13 @@ Tela Studio is an unofficial local web workbench for [sfumato-ai/tela](https://g
 - Switching languages affects presentation only — model identifiers, user prompts, CLI flags, and generation payloads stay 100% identical.
 - See the [localization guide](./docs/I18N.md) for the i18n architecture, `tools/audit_i18n.py` maintenance workflow, and adding new languages.
 
-## What's New in v0.3.7
+## What's New in v0.3.8
 
-- **Restored Live 24-bit TrueColor Preview HUD**: Fixed the missing in-log denoising preview by restoring the 24-bit ANSI TrueColor renderer + live status bar on the frontend and upgrading the backend to a stateful virtual-screen `TelaHudParser` compatible with `tela v0.4.x` in-place row updates.
-- **`@` Media Reference Autocomplete & Lightbox Preview**: Type `@` in any prompt box to pick uploaded `<Picture N>` / `<Video 1>` / `<Audio 1>` tags with thumbnails and keyboard shortcuts; click any uploaded reference thumbnail for full-size Lightbox inspection or quick replacement.
-- **Horizontal Pro Pipeline Rail, Summary-Pill Accordion & Per-Tab Gallery**: Moved the Pro pipeline rail to a sticky top bar for a wider stage, added collapsible step cards with live summary pills and auto-expand on missing fields, and filtered the gallery per active tab.
+- **Fixed Windows CRLF Silent Logs & Viggle Remake Live Progress**: Fixed a Windows `\r\n` bug in `TelaHudParser` that swallowed `tela.exe` output and blanked HUD rows, added deduplicated `[Tela]` phase/step milestone logs for Viggle Remake & H3 renders, and capped SSE replay so HUD frames are never dropped.
+- **Compact Collapsible Prompt Reuse (`Temp` + `Saved`)**: Added a collapsible **Prompt Reuse** list under every prompt box with 1-click fill. Unsaved prompts auto-save in session memory and clear automatically on next restart; explicitly saved prompts persist safely in `studio_prompts.json`.
+- **Restored Copy Logs, Clean Task Banner & Full Workbench Fixes**: Restored 1-click **Copy Logs**, replaced the duplicate collapse button with **Dismiss** plus a **Run Logs** reopen button beside **Open Outputs**, fixed Beginner Viggle Edit `@` autocomplete, per-tab gallery retention (24/tab), FL2VA clear buttons, and full gallery parameter reuse.
 
-> Full release history (including `v0.3.6` verified auto-updater & `v0.3.5` Viggle Remake / `tela v0.4.21–0.4.23` support): see **[CHANGELOG.md](./CHANGELOG.md)** ([中文更新日志](./CHANGELOG.zh-CN.md)).
+> Full release history (including `v0.3.7` TrueColor Preview HUD & `@` autocomplete, `v0.3.6` verified auto-updater, and `v0.3.5` Viggle Remake): see **[CHANGELOG.md](./CHANGELOG.md)** ([中文更新日志](./CHANGELOG.zh-CN.md)).
 
 ## Requirements
 
@@ -42,7 +42,7 @@ Tela Studio is an unofficial local web workbench for [sfumato-ai/tela](https://g
 
 ## Installation
 
-1. Download `Tela-H3-Studio-v0.3.7.zip` from [Releases](https://github.com/panxxpan/Tela-H3-Studio/releases) (or click **Code → Download ZIP**) and extract it.
+1. Download `Tela-H3-Studio-v0.3.8.zip` from [Releases](https://github.com/panxxpan/Tela-H3-Studio/releases) (or click **Code → Download ZIP**) and extract it.
 2. Copy `studio/`, `run_tela.py`, and `启动Tela创作中台.bat` into your extracted `tela` folder alongside `bin`:
 
    ```text

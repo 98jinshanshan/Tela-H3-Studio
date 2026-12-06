@@ -6,6 +6,15 @@ All notable changes to **Tela Studio** are documented in this file.
 
 ---
 
+## v0.3.8 (2026-12-06)
+
+- **Fixed Windows CRLF (`\r\n`) Silent Logs & Viggle Remake Live Progress**: Fixed a Windows line-ending bug in `TelaHudParser` where `\r\n` swallowed normal `tela.exe` log lines and wiped HUD rows to blank strings; added deduplicated phase/step milestone logs (`[Tela] loading / encode / step / decode / done`) into `#termBox` and `outputs/latest_debug.log`, auto-opened `#logPanel` when HUD status ticks arrive (making Viggle Remake model loading and sampling visible), and capped SSE replay to the latest 450 lines so HUD frames are never evicted on reconnect.
+- **Compact Collapsible Prompt Reuse Library (`Temp` + `Saved`)**: Added a collapsible **Prompt Reuse** panel under every prompt box (Video, Character Swap / Viggle Edit, and High-Resolution Images) with one-click fill (`Fill` or click text). Drafts and submitted/AI-written prompts auto-save in session memory (`Temp`, automatically cleared on next Tela Studio restart), while explicitly saved prompts (`+ Save Current` / `Save`) persist in `studio_prompts.json` (protected from updates and Git commits).
+- **Restored Copy Logs, De-duplicated Task Banner & Reopen Log Button**: Restored the 1-click **Copy Logs** button (`GET /api/logs/full` with clipboard fallback), eliminated the duplicate collapse buttons by changing the dismiss control to **Dismiss** (`关闭提示条`), fixed `#btnToggleLog` label sync on error auto-expand, and added a compact **Run Logs** button beside **Open Outputs** to reopen the last task's logs after dismissing the banner.
+- **Workbench Audit & Stability Fixes**: Fixed Beginner Viggle Edit `@` reference autocomplete target ID (`bSwapEditPrompt`), Pro Swap `03` summary pill (`durMode`), Pro Video `04` Sigmas step pill (`N steps (Sigmas)`), Swap `applyFixPatch()` missing `steps`, `0`/empty numeric parsing (`crf`, `seed`, `loraStr`, `startSec`), per-folder gallery retention (up to 24 recent items per tab instead of global 40 truncation), FL2VA first/last frame **Clear** buttons, full `reuseActiveStageMeta()` parameter restoration, `Escape` modal dismissal, and `I18n.sourceText()` button restoration.
+
+---
+
 ## v0.3.7 (2026-12-06)
 
 - **Restored Live 24-bit TrueColor Denoising Preview HUD**: Restored the full `ansiToHtml()` 24-bit TrueColor (`38;2;R;G;B` / `48;2;R;G;B`) renderer and live `#hudStatusBar` in the log panel (fixing the `v0.3.1` regression that stripped color codes from `▀` half-block frames), set seamless `line-height: 1`, auto-opens the preview panel on render start unless manually collapsed, and replaced the backend HUD capture loop with a stateful `TelaHudParser` virtual screen buffer that handles `tela v0.4.x` in-place single-row patches (`\x1b[NA\r...\x1b[NB\r`) and full-frame redraws without wiping frames.

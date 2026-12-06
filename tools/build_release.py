@@ -147,7 +147,7 @@ def build_zip(root: Path, output_path: Path | None = None) -> Path:
                 name.startswith(("bin/", "outputs/", ".git/"))
                 or "__pycache__" in name
                 or name.endswith((".zip", ".pyc"))
-                or name in ("studio_config.json", "studio_recipes.json")
+                or name in ("studio_config.json", "studio_recipes.json", "studio_prompts.json")
             ):
                 raise RuntimeError(f"Forbidden runtime file leaked into release archive: {name}")
 
