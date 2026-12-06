@@ -6927,6 +6927,18 @@ def api_polish_prompt(req: PolishPromptReq) -> dict[str, Any]:
                 f"{type_hint}{turnaround_hint}{extra_hint}"
                 f"Start with 'Replace {target_subject} in <Video 1> with the character from <Picture 1>', repeating the same actions. {bg_clause} Output ONLY the prompt."
             )
+    elif req.mode == "viggle_edit":
+        extra_hint = (
+            f"Reference additional details from {', '.join(f'<Picture {i}>' for i in range(2, req.extra_ref_count + 2))}. "
+            if req.extra_ref_count > 0
+            else ""
+        )
+        sys_prompt = (
+            "You are a video editing prompt engineer for Viggle Remake (sfumato-ai/tela). "
+            f"{extra_hint}Rewrite the user's video edit instruction into a clear, concise English instruction "
+            "describing the exact visual edit while preserving camera motion, lighting consistency, and any <Picture N> / <Video 1> tags. "
+            "Output ONLY the prompt text with no markdown fences."
+        )
     elif req.mode == "image":
         sys_prompt = (
             "You are the official prompt engineer for sfumato-ai/tela MiniMax-H3-Image photography. "

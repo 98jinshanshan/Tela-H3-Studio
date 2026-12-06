@@ -867,7 +867,7 @@
           </label>
         </div>
         <div id="bSwapEditFields" class="hidden">
-          <div class="lbl">描述要修改的内容（如移除物体、换景、局部修改）</div>
+          <div class="lbl"><span>描述要修改的内容（如移除物体、换景、局部修改）</span><button type="button" class="btn btn-sm btn-blue" onclick="aiPolishSwap(this)">AI 写词 / 扩写</button></div>
           <textarea id="bSwapEditPrompt" rows="3" placeholder="例如：移除山坡上的风力发电机，保持天空光线与镜头运动不变..." oninput="syncSwapField('customPrompt', this.value)" onblur="captureDraftPrompt('swap', this.value)"></textarea>
           <details class="ph-fold" data-prompt-kind="swap">
             <summary><span class="ph-sum-l">提示词复用 <span class="sub mono ph-cnt"></span></span><button type="button" class="btn btn-sm" style="padding:2px 8px;font-size:11px;" onclick="event.preventDefault();event.stopPropagation();saveCurrentPrompt('swap', this)">+ 保存当前</button></summary>
@@ -1630,7 +1630,6 @@
       <section class="card" id="ps-2">
         <div class="pipe-hd">
           <div class="step-t"><span class="pipe-tag mono">02</span><span id="psStep2Title">角色图、原视频与定向指令</span></div>
-          <button class="btn btn-sm btn-blue" id="psPolishBtn" onclick="aiPolishSwap(this)">AI 扩写换人指令</button>
         </div>
         <div class="stack" style="gap:10px;">
           <div class="g2">
@@ -1688,7 +1687,13 @@
             </div>
           </div>
           <div>
-            <div class="lbl"><span id="psPromptLabel">最终换人提示词（可自定义微调）</span><button class="btn btn-sm" id="psResetPromptBtn" onclick="resetSwapCustomPrompt()">重置为自动拼接</button></div>
+            <div class="lbl">
+              <span id="psPromptLabel">最终换人提示词（可自定义微调）</span>
+              <div style="display:flex;gap:5px;align-items:center;">
+                <button type="button" class="btn btn-sm btn-blue" id="psPolishBtn" onclick="aiPolishSwap(this)">AI 写词 / 扩写</button>
+                <button type="button" class="btn btn-sm" id="psResetPromptBtn" onclick="resetSwapCustomPrompt()">重置为自动拼接</button>
+              </div>
+            </div>
             <textarea id="pSwapCustomPrompt" rows="3" placeholder="留空则按上方表单自动生成标准换人指令..." oninput="syncSwapField('customPrompt', this.value)" onblur="captureDraftPrompt('swap', this.value)"></textarea>
             <details class="ph-fold" data-prompt-kind="swap">
               <summary><span class="ph-sum-l">提示词复用 <span class="sub mono ph-cnt"></span></span><button type="button" class="btn btn-sm" style="padding:2px 8px;font-size:11px;" onclick="event.preventDefault();event.stopPropagation();saveCurrentPrompt('swap', this)">+ 保存当前</button></summary>
@@ -2028,8 +2033,8 @@
           </div>
         </div>
         <div class="curtain-box hidden" id="sw-curt-box" onmousemove="dragCurt(event)" ontouchmove="dragCurt(event)">
-          <div class="curtain-layer"><span class="cap-pill">原动作视频</span><video id="vidCurtOrig" muted loop playsinline autoplay></video></div>
-          <div class="curtain-layer curtain-top" id="curtTop"><span class="cap-pill" style="left:auto;right:10px;background:rgba(37,99,235,0.85);">换人成片</span><video id="vidCurtOut" loop playsinline autoplay></video></div>
+          <div class="curtain-layer"><span class="cap-pill">原动作视频</span><video id="vidCurtOrig" muted loop playsinline></video></div>
+          <div class="curtain-layer curtain-top" id="curtTop"><span class="cap-pill" style="left:auto;right:10px;background:rgba(37,99,235,0.85);">换人成片</span><video id="vidCurtOut" loop playsinline></video></div>
           <div class="curtain-line" id="curtLine"><div class="curtain-knob">↔</div></div>
         </div>
         <div style="display:flex;justify-content:center;gap:8px;margin-top:8px;">
@@ -3368,6 +3373,7 @@ function getSwapCtaLabel() {
 }
 
 function setTask(t) {
+  pauseAllStageVideos();
   task = t;
   ['swap', 'video', 'image'].forEach(k => {
     document.getElementById('tab-' + k).classList.toggle('active', k === t);
@@ -3430,7 +3436,6 @@ function setSwapEngine(eng, opts = {}) {
   if (encRow) encRow.className = isRemake ? 'g2' : 'g3';
   toggleEl('psRef2vaDescWrap', isEdit);
   toggleEl('psSwapFlagsRow', isEdit);
-  toggleEl('psPolishBtn', isEdit);
   toggleEl('psResetPromptBtn', isEdit);
 
   const bT2 = document.getElementById('bSwapStep2Title');
@@ -4589,15 +4594,16 @@ async function aiAnalyzeSwap(kind, btn) {
 }
 
 async function aiPolishSwap(btn) {
-  const raw = state.swap.customPrompt || state.swap.roleDesc;
-  if (!raw.trim()) return toast('请先输入或识别新角色特征');
+  const isEdit = state.swap.engine === 'viggle_edit';
+  const raw = isEdit ? (state.swap.customPrompt || '') : (state.swap.customPrompt || state.swap.roleDesc || '');
+  if (!raw.trim()) return toast(isEdit ? '请输入视频编辑指令' : '请先输入或识别新角色特征');
   const orig = I18n.sourceText(btn);
   btn.disabled = true; btn.textContent = '扩写中...';
   try {
     const res = await apiJson('/api/polish-prompt', {
       method: 'POST',
       body: JSON.stringify({
-        mode: 'swap',
+        mode: isEdit ? 'viggle_edit' : 'swap',
         raw_text: raw,
         target_desc: state.swap.target,
         char_type: state.swap.charType,
@@ -4610,7 +4616,7 @@ async function aiPolishSwap(btn) {
     });
     syncSwapField('customPrompt', res.prompt);
     captureDraftPrompt('swap', res.prompt);
-    toast('AI 已生成完整换人提示词');
+    toast(isEdit ? 'AI 已生成完整视频编辑指令' : 'AI 已生成完整换人提示词');
   } catch (err) { toast(err.message); }
   finally { btn.disabled = false; btn.textContent = orig; }
 }
@@ -5692,7 +5698,15 @@ function selectGalleryItem(item) {
   renderGallery();
 }
 
+function pauseAllStageVideos() {
+  ['vidSwapOrig', 'vidSwapOut', 'vidCurtOrig', 'vidCurtOut', 'vidMainOut'].forEach(id => {
+    const v = document.getElementById(id);
+    if (v) { try { v.pause(); } catch {} }
+  });
+}
+
 function renderActiveStage() {
+  pauseAllStageVideos();
   const it = activeStageItem;
   if (task === 'swap') {
     const has = it && it.kind === 'swap';
@@ -5708,6 +5722,7 @@ function renderActiveStage() {
       document.getElementById('vidCurtOut').src = it.url;
       document.getElementById('vidSwapOrig').src = it.orig_url || it.url;
       document.getElementById('vidCurtOrig').src = it.orig_url || it.url;
+      pauseAllStageVideos();
     }
   } else if (task === 'video') {
     const has = it && it.kind === 'video';
@@ -5719,7 +5734,9 @@ function renderActiveStage() {
     if (has) {
       document.getElementById('stVidMeta').textContent = `${it.meta?.size || ''} · ${it.meta?.seconds ? it.meta.seconds + 's' : ''} · ${it.size_mb || ''}MB`;
       document.getElementById('stVidDl').href = it.url;
-      document.getElementById('vidMainOut').src = it.url;
+      const mv = document.getElementById('vidMainOut');
+      mv.src = it.url;
+      try { mv.pause(); } catch {}
     }
   } else {
     const has = it && it.kind === 'image';
@@ -6321,6 +6338,7 @@ async function clearAllHistory() {
 }
 
 function setSwapStage(m) {
+  pauseAllStageVideos();
   document.getElementById('swm-side').classList.toggle('active', m === 'side');
   document.getElementById('swm-curt').classList.toggle('active', m === 'curtain');
   document.getElementById('sw-side-box').classList.toggle('hidden', m !== 'side');
@@ -6334,14 +6352,20 @@ function dragCurt(e) {
   document.getElementById('curtLine').style.left = p + '%';
 }
 function syncPlaySwap(play) {
-  ['vidSwapOrig', 'vidSwapOut', 'vidCurtOrig', 'vidCurtOut'].forEach(id => {
+  const isCurtain = !document.getElementById('sw-curt-box')?.classList.contains('hidden');
+  const activeIds = isCurtain ? ['vidCurtOrig', 'vidCurtOut'] : ['vidSwapOrig', 'vidSwapOut'];
+  const hiddenIds = isCurtain ? ['vidSwapOrig', 'vidSwapOut'] : ['vidCurtOrig', 'vidCurtOut'];
+  hiddenIds.forEach(id => { const v = document.getElementById(id); if (v) { try { v.pause(); } catch {} } });
+  activeIds.forEach(id => {
     const v = document.getElementById(id);
     if (v && v.src) { if (play) v.play().catch(() => {}); else v.pause(); }
   });
 }
 function syncResetSwap() {
-  ['vidSwapOrig', 'vidSwapOut', 'vidCurtOrig', 'vidCurtOut'].forEach(id => { const v = document.getElementById(id); if (v) v.currentTime = 0; });
-  syncPlaySwap(true);
+  ['vidSwapOrig', 'vidSwapOut', 'vidCurtOrig', 'vidCurtOut'].forEach(id => {
+    const v = document.getElementById(id);
+    if (v) { try { v.pause(); v.currentTime = 0; } catch {} }
+  });
 }
 async function openOutputFolder() {
   await apiJson('/api/open-folder', { method: 'POST' }).catch(() => {});

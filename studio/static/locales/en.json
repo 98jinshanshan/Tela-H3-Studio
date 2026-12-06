@@ -2591,5 +2591,6 @@
   "已复制 MCP 客户端配置 JSON": "MCP client config JSON copied",
   "已重置 MCP 密钥并实时生效": "MCP token rotated live",
   "复制失败，请手动复制": "Copy failed — please copy manually",
-  "查询": "Query"
+  "查询": "Query",
+  "已生成完整视频编辑指令": "generated a complete video edit instruction"
 }
