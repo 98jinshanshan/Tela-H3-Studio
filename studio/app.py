@@ -68,8 +68,25 @@ from studio.updater import (
     stage_archive_for_apply,
     validate_update_archive,
 )
+from studio.task_queue import (
+    BatchQueueController,
+    KIND_TO_FOLDER,
+    TaskHistoryStore,
+    expand_batch_seeds,
+    extract_video_last_frame,
+    outputs_url,
+    resolve_out_path,
+)
+from studio.mcp_server import (
+    DEFAULT_MCP_PORT,
+    McpBridge,
+    McpServerManager,
+    configure_lan_firewall_rule,
+    generate_mcp_token,
+    resolve_opaque_media_id,
+)
 
-STUDIO_VERSION = "0.3.8"
+STUDIO_VERSION = "0.3.9"
 RECOMMENDED_TELA_VERSION = "0.4.21"
 BEST_TELA_VERSION = "0.4.23"
 _UVICORN_SERVER: Any = None
@@ -79,9 +96,11 @@ ROOT_DIR = STUDIO_DIR.parent
 BIN_DIR = ROOT_DIR / "bin"
 TELA_EXE = BIN_DIR / ("tela.exe" if os.name == "nt" else "tela")
 OUTPUT_DIR = ROOT_DIR / "outputs"
+UPLOAD_DIR = OUTPUT_DIR / "uploads"
 CONFIG_FILE = ROOT_DIR / "studio_config.json"
 RECIPES_FILE = ROOT_DIR / "studio_recipes.json"
 PROMPTS_FILE = ROOT_DIR / "studio_prompts.json"
+TASK_HISTORY_FILE = ROOT_DIR / "studio_task_history.json"
 
 BIN_DIR.mkdir(parents=True, exist_ok=True)
 for sub in ("images", "videos", "swaps", "uploads", "cache"):
@@ -305,6 +324,9 @@ def load_config() -> dict[str, Any]:
         "auto_check_update": True,
         "update_mirror": "",
         "skipped_update_version": "",
+        "mcp_lan_enabled": False,
+        "mcp_lan_port": DEFAULT_MCP_PORT,
+        "mcp_lan_token": "",
     }
     if CONFIG_FILE.is_file():
         try:
@@ -1402,6 +1424,7 @@ class TaskManager:
             plain = ANSI_RE.sub("", raw_ln).replace("▀", "").strip()
             if plain and _HUD_MILESTONE_RE.search(plain):
                 self.progress_text = plain[:140]
+                QUEUE_CTRL.update_active_progress(self.progress_text)
                 self._record_hud_milestone(plain)
                 break
         self._broadcast({"hud_lines": self.hud_lines})
@@ -1411,6 +1434,7 @@ class TaskManager:
         plain = ANSI_RE.sub("", raw_line).strip()
         if plain:
             self.progress_text = plain[:140]
+            QUEUE_CTRL.update_active_progress(self.progress_text)
             self._record_hud_milestone(plain)
         self._broadcast({"hud_status": self.hud_status})
 
@@ -1423,6 +1447,7 @@ class TaskManager:
         line = f"{prefix}{clean}"
         self.history.append(line)
         self.progress_text = clean[:140]
+        QUEUE_CTRL.update_active_progress(self.progress_text)
         try:
             with open(DEBUG_LOG_FILE, "a", encoding="utf-8") as lf:
                 lf.write(line + "\n")
@@ -1433,10 +1458,8 @@ class TaskManager:
             payload["ansi"] = f"{prefix}{msg.rstrip(chr(13) + chr(10))}"
         self._broadcast(payload)
 
-    def start_task(self, task_type: str, title: str, target_fn, *args) -> None:
+    def _begin_task_runtime(self, task_type: str, title: str) -> None:
         with self.lock:
-            if self.running:
-                raise HTTPException(status_code=409, detail=f"当前正在执行任务：{self.title}，请等待完成或先点击停止。")
             self.running = True
             self.task_type = task_type
             self.title = title
@@ -1458,6 +1481,69 @@ class TaskManager:
                 )
             except OSError:
                 pass
+
+    def run_queued_render(self, item: dict[str, Any]) -> dict[str, Any]:
+        """Execute one queued creative render task synchronously inside BatchQueueController's pump thread."""
+        title = str(item.get("title") or "渲染任务")
+        kind = str(item.get("kind") or "generate")
+        target_fn = item.get("_fn")
+        target_args = item.get("_args") or ()
+        self._begin_task_runtime("generate", title)
+        self._broadcast({"queue_event": "start", "task_id": item.get("id", ""), "title": title})
+        self.log(f"▶ 开始任务：{title} (类型={kind})")
+        self.log(f"[调试信息] Python={sys.executable} | 工作目录={ROOT_DIR}")
+        status = "done"
+        try:
+            res = target_fn(*target_args)
+            if self.cancel_flag:
+                status = "canceled"
+                self.last_error = "任务已手动取消"
+                self.log("⏹ 任务已由用户手动取消。")
+            else:
+                self.last_result = res or {"ok": True}
+                self.log(f"✅ 任务完成：{title}")
+        except RuntimeError as exc:
+            status = "canceled" if self.cancel_flag else "failed"
+            self.last_error = "任务已手动取消" if self.cancel_flag else str(exc)
+            self.log(f"❌ 任务未完成：{self.last_error}")
+        except Exception as exc:
+            status = "canceled" if self.cancel_flag else "failed"
+            self.last_error = "任务已手动取消" if self.cancel_flag else str(exc)
+            self.log(f"❌ 程序内部异常：{self.last_error}")
+            for tb_line in traceback.format_exc().splitlines():
+                if tb_line.strip():
+                    self.log(f"  [Traceback] {tb_line}")
+        finally:
+            with self.lock:
+                self.proc = None
+                self.running = False
+                if self.started_at:
+                    self.elapsed_sec = round(time.monotonic() - self.started_at, 1)
+                elapsed_text = fmt_elapsed(self.elapsed_sec)
+                if self.last_error:
+                    self.progress_text = f"总耗时 {elapsed_text} · 已中止"
+                else:
+                    self.progress_text = f"总耗时 {elapsed_text}"
+        return {
+            "status": status,
+            "result": self.last_result,
+            "error": self.last_error,
+            "elapsed_sec": self.elapsed_sec,
+            "elapsed_text": fmt_elapsed(self.elapsed_sec),
+            "progress_text": self.progress_text,
+        }
+
+    def start_task(self, task_type: str, title: str, target_fn, *args) -> None:
+        """Exclusive entry point for system maintenance tasks (env_fix / download / quantize / update)."""
+        try:
+            QUEUE_CTRL.acquire_system_task(title)
+        except RuntimeError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        with self.lock:
+            if self.running:
+                QUEUE_CTRL.release_system_task()
+                raise HTTPException(status_code=409, detail=f"当前正在执行任务：{self.title}，请等待完成或先点击停止。")
+        self._begin_task_runtime(task_type, title)
 
         def wrapper() -> None:
             self.log(f"▶ 开始任务：{title} (类型={task_type})")
@@ -1489,6 +1575,7 @@ class TaskManager:
                         self.progress_text = f"总耗时 {fmt_elapsed(self.elapsed_sec)} · 已中止"
                     else:
                         self.progress_text = f"总耗时 {fmt_elapsed(self.elapsed_sec)}"
+                QUEUE_CTRL.release_system_task()
 
         threading.Thread(target=wrapper, daemon=True).start()
 
@@ -1630,6 +1717,14 @@ class TaskManager:
 
 
 TASKS = TaskManager()
+TASK_HISTORY = TaskHistoryStore(TASK_HISTORY_FILE, max_items=500)
+QUEUE_CTRL = BatchQueueController(
+    history_store=TASK_HISTORY,
+    run_render_item=TASKS.run_queued_render,
+    on_queue_change=lambda snap: TASKS._broadcast({"queue_updated": True, "queue": snap}),
+    max_remote_pending=20,
+)
+MCP_SERVER = McpServerManager()
 app = FastAPI(title="Tela Studio", version=STUDIO_VERSION)
 app.mount("/outputs", StaticFiles(directory=str(OUTPUT_DIR)), name="outputs")
 app.mount("/static", StaticFiles(directory=str(STUDIO_DIR / "static")), name="static")
@@ -4685,6 +4780,8 @@ class SettingsReq(BaseModel):
     auto_check_update: bool | None = None
     update_mirror: str | None = None
     skipped_update_version: str | None = None
+    mcp_lan_enabled: bool | None = None
+    mcp_lan_port: int | None = None
 
 
 class UpdatePrepareReq(BaseModel):
@@ -4784,6 +4881,9 @@ class ImageGenReq(BaseModel):
     shift: str = ""
     knots: str = ""
     seed: int = -1
+    out_name: str = ""
+    batch_count: int = 1
+    batch_seed_mode: str = "random"  # random | increment | same
     extra_args: str = ""
     expert_override: bool = False
 
@@ -4838,6 +4938,9 @@ class VideoGenReq(BaseModel):
     window_rope: str = "local"  # local | global
     audio_mode: str = "generate"  # generate | forced | custom_file | none
     seed: int = -1
+    out_name: str = ""
+    batch_count: int = 1
+    batch_seed_mode: str = "random"  # random | increment | same
     extra_args: str = ""
     expert_override: bool = False
 
@@ -4901,6 +5004,9 @@ class SwapGenReq(BaseModel):
     window_rope: str = "local"
     audio_mode: str = "auto"
     seed: int = 1489
+    out_name: str = ""
+    batch_count: int = 1
+    batch_seed_mode: str = "random"  # random | increment | same
     extra_args: str = ""
     expert_override: bool = False
 
@@ -4915,6 +5021,39 @@ class PreviewCmdReq(BaseModel):
 class DeleteGalleryReq(BaseModel):
     kind: str
     name: str
+    rel: str = ""
+
+
+class ExtractLastFrameReq(BaseModel):
+    kind: str = "video"  # video | swap
+    rel: str = ""
+    name: str = ""
+
+
+class QueuePauseReq(BaseModel):
+    paused: bool = False
+
+
+class QueueReorderReq(BaseModel):
+    direction: str = "up"  # up | down | top
+
+
+class TaskIdsReq(BaseModel):
+    ids: list[str] = []
+
+
+class TaskClearReq(BaseModel):
+    confirm: bool = False
+
+
+class McpConfigReq(BaseModel):
+    enabled: bool | None = None
+    port: int | None = None
+
+
+class McpFirewallReq(BaseModel):
+    enable: bool = True
+    port: int | None = None
 
 
 # ==============================================================================
@@ -4942,6 +5081,7 @@ def api_status() -> dict[str, Any]:
     safe_cfg["gpu_device"] = active_dev
     safe_cfg["has_llm_key"] = bool((cfg.get("llm_api_key") or "").strip())
     safe_cfg["llm_api_key"] = ""
+    safe_cfg["mcp_lan_token"] = ""
     return {
         "version": STUDIO_VERSION,
         "config": safe_cfg,
@@ -4973,6 +5113,8 @@ def api_status() -> dict[str, Any]:
         },
         "models": scan,
         "update": _build_update_local_meta(cfg, doctor),
+        "queue": QUEUE_CTRL.snapshot(),
+        "mcp": _build_mcp_status(cfg),
         "task": {
             "running": TASKS.running,
             "task_type": TASKS.task_type,
@@ -5023,6 +5165,7 @@ def api_task_state() -> dict[str, Any]:
         "elapsed_text": fmt_elapsed(TASKS.elapsed_sec) if TASKS.elapsed_sec else "",
         "last_error": TASKS.last_error,
         "last_result": TASKS.last_result,
+        "queue": QUEUE_CTRL.snapshot(),
     }
 
 
@@ -5319,8 +5462,24 @@ def api_save_settings(req: SettingsReq) -> dict[str, Any]:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
     if req.skipped_update_version is not None:
         cfg["skipped_update_version"] = req.skipped_update_version.strip().lstrip("vV")[:32]
+    mcp_touched = False
+    if req.mcp_lan_port is not None:
+        port_val = int(req.mcp_lan_port)
+        if not (1024 <= port_val <= 65535):
+            raise HTTPException(status_code=400, detail="端口号必须在 1024-65535 之间")
+        if int(cfg.get("mcp_lan_port") or DEFAULT_MCP_PORT) != port_val:
+            cfg["mcp_lan_port"] = port_val
+            mcp_touched = True
+    if req.mcp_lan_enabled is not None:
+        want_mcp = bool(req.mcp_lan_enabled)
+        if bool(cfg.get("mcp_lan_enabled")) != want_mcp:
+            cfg["mcp_lan_enabled"] = want_mcp
+            mcp_touched = True
+    if cfg.get("mcp_lan_enabled") and not str(cfg.get("mcp_lan_token") or "").strip():
+        cfg["mcp_lan_token"] = generate_mcp_token()
     save_config(cfg)
-    return {"ok": True, "config": cfg}
+    mcp_res = _sync_mcp_server_from_config(cfg) if mcp_touched else _build_mcp_status(cfg)
+    return {"ok": True, "config": cfg, "mcp": mcp_res}
 
 
 # ==============================================================================
@@ -5523,7 +5682,7 @@ def _worker_prepare_studio_update(mirror_override: str | None) -> dict[str, Any]
 
 @app.post("/api/update/prepare")
 def api_update_prepare(req: UpdatePrepareReq | None = None) -> dict[str, Any]:
-    if TASKS.running:
+    if TASKS.running or QUEUE_CTRL.is_any_busy():
         raise HTTPException(status_code=409, detail="当前有任务正在运行，请等待完成后再更新。")
     if is_git_repo(ROOT_DIR):
         raise HTTPException(
@@ -5547,7 +5706,7 @@ def api_update_prepare(req: UpdatePrepareReq | None = None) -> dict[str, Any]:
 
 @app.post("/api/update/rollback")
 def api_update_rollback(req: UpdateRollbackReq) -> dict[str, Any]:
-    if TASKS.running:
+    if TASKS.running or QUEUE_CTRL.is_any_busy():
         raise HTTPException(status_code=409, detail="当前有任务正在运行，请等待完成后再回滚。")
     if is_git_repo(ROOT_DIR):
         raise HTTPException(
@@ -5593,6 +5752,10 @@ def _schedule_server_exit(exit_code: int, delay_sec: float = 0.35) -> None:
 
     def _trigger() -> None:
         time.sleep(delay_sec)
+        try:
+            MCP_SERVER.stop()
+        except Exception:
+            pass
         srv = _UVICORN_SERVER
         if srv is not None:
             srv.should_exit = True
@@ -5609,7 +5772,7 @@ def _schedule_server_exit(exit_code: int, delay_sec: float = 0.35) -> None:
 
 @app.post("/api/update/restart")
 def api_update_restart() -> dict[str, Any]:
-    if TASKS.running:
+    if TASKS.running or QUEUE_CTRL.is_any_busy() or QUEUE_CTRL.snapshot().get("pending_count", 0) > 0:
         raise HTTPException(status_code=409, detail="当前有任务正在运行，请等待完成后再重启应用更新。")
     paths = get_update_paths(ROOT_DIR)
     if not paths["pending_file"].is_file():
@@ -6164,12 +6327,18 @@ def api_gallery(kind: str = "") -> dict[str, Any]:
         if not d.is_dir():
             continue
         folder_items: list[dict[str, Any]] = []
-        for p in d.iterdir():
-            if p.suffix.lower() not in (".png", ".jpg", ".webp", ".mp4"):
+        base_resolved = d.resolve()
+        for p in d.rglob("*"):
+            if not p.is_file() or p.suffix.lower() not in (".png", ".jpg", ".webp", ".mp4"):
                 continue
             if p.name.endswith("_orig_ref.mp4") or _SEG_TMP_RE.search(p.name):
                 continue
-            orig_pair = d / f"{p.stem}_orig_ref.mp4"
+            try:
+                rel_posix = p.resolve().relative_to(base_resolved).as_posix()
+            except (ValueError, OSError):
+                continue
+            sub = "" if p.parent == d else p.parent.relative_to(d).as_posix() + "/"
+            orig_pair = p.parent / f"{p.stem}_orig_ref.mp4"
             meta_file = p.with_suffix(".meta.json")
             meta_obj: dict[str, Any] = {}
             if meta_file.is_file():
@@ -6180,9 +6349,10 @@ def api_gallery(kind: str = "") -> dict[str, Any]:
             folder_items.append({
                 "kind": item_kind,
                 "name": p.name,
+                "rel": rel_posix,
                 "path": str(p),
-                "url": f"/outputs/{folder}/{p.name}",
-                "orig_url": f"/outputs/{folder}/{orig_pair.name}" if orig_pair.is_file() else "",
+                "url": f"/outputs/{folder}/{rel_posix}",
+                "orig_url": f"/outputs/{folder}/{sub}{orig_pair.name}" if orig_pair.is_file() else "",
                 "mtime": p.stat().st_mtime,
                 "time_str": datetime.datetime.fromtimestamp(p.stat().st_mtime).strftime("%m-%d %H:%M"),
                 "size_mb": round(p.stat().st_size / (1024**2), 2),
@@ -6200,12 +6370,12 @@ def api_gallery_delete(req: DeleteGalleryReq) -> dict[str, Any]:
     folder = folder_map.get(req.kind)
     if not folder:
         raise HTTPException(status_code=400, detail="无效的作品类型")
-    name = req.name.strip()
-    if not name or "/" in name or "\\" in name or ".." in name or Path(name).name != name:
+    rel_target = (req.rel or req.name or "").strip()
+    if not rel_target or ".." in rel_target or rel_target.startswith(("/", "\\")) or Path(rel_target).is_absolute():
         raise HTTPException(status_code=400, detail="无效的文件名")
     base_dir = (OUTPUT_DIR / folder).resolve()
-    target = (base_dir / name).resolve()
-    if target.parent != base_dir or not target.is_file():
+    target = (base_dir / rel_target).resolve()
+    if not target.is_relative_to(base_dir) or target == base_dir or not target.is_file():
         raise HTTPException(status_code=404, detail="找不到指定作品文件")
     deleted: list[str] = []
     try:
@@ -6217,8 +6387,8 @@ def api_gallery_delete(req: DeleteGalleryReq) -> dict[str, Any]:
     if meta_sidecar.is_file():
         meta_sidecar.unlink(missing_ok=True)
     if req.kind == "swap":
-        orig_pair = (base_dir / f"{target.stem}_orig_ref.mp4").resolve()
-        if orig_pair.parent == base_dir and orig_pair.is_file():
+        orig_pair = (target.parent / f"{target.stem}_orig_ref.mp4").resolve()
+        if orig_pair.is_relative_to(base_dir) and orig_pair.is_file():
             orig_pair.unlink(missing_ok=True)
             deleted.append(orig_pair.name)
     return {"ok": True, "deleted": deleted}
@@ -7004,8 +7174,11 @@ def _raise_if_plan_blocked(plan: dict[str, Any]) -> None:
 def _worker_gen_image(req: ImageGenReq, cfg: dict[str, Any], doc: dict[str, Any]) -> dict[str, Any]:
     size = IMAGE_SIZE_MAP.get((req.aspect, req.megapixels), "1536x2720")
     ts = datetime.datetime.now().strftime("%m%d_%H%M%S")
-    out_name = f"img_{ts}_{size}.png"
-    out_path = OUTPUT_DIR / "images" / out_name
+    auto_name = f"img_{ts}_{size}.png"
+    img_root = OUTPUT_DIR / "images"
+    out_path = resolve_out_path(img_root, req.out_name, auto_name, ".png")
+    out_rel = out_path.resolve().relative_to(img_root.resolve()).as_posix()
+    out_url = outputs_url(out_path, OUTPUT_DIR) or f"/outputs/images/{out_rel}"
 
     refs = [r.strip() for r in req.ref_images if r.strip()]
     if not refs and req.ref_image.strip():
@@ -7065,8 +7238,10 @@ def _worker_gen_image(req: ImageGenReq, cfg: dict[str, Any], doc: dict[str, Any]
     return {
         "kind": "image",
         "path": str(out_path),
-        "url": f"/outputs/images/{out_name}",
-        "name": out_name,
+        "url": out_url,
+        "name": out_path.name,
+        "rel": out_rel,
+        "output_rel": out_rel,
         "size": size,
         "used_h3_image_dit": is_h3_img,
     }
@@ -7077,8 +7252,11 @@ def _worker_gen_video(req: VideoGenReq, cfg: dict[str, Any], doc: dict[str, Any]
     frames = seconds_to_h3_frames(req.seconds)
     sec_tag = f"{req.seconds:g}"
     ts = datetime.datetime.now().strftime("%m%d_%H%M%S")
-    out_name = f"vid_{ts}_{sec_tag}s_{target_size}.mp4"
-    out_path = OUTPUT_DIR / "videos" / out_name
+    auto_name = f"vid_{ts}_{sec_tag}s_{target_size}.mp4"
+    vid_root = OUTPUT_DIR / "videos"
+    out_path = resolve_out_path(vid_root, req.out_name, auto_name, ".mp4")
+    out_rel = out_path.resolve().relative_to(vid_root.resolve()).as_posix()
+    out_url = outputs_url(out_path, OUTPUT_DIR) or f"/outputs/videos/{out_rel}"
 
     submode = req.video_submode or "standard"
     items = [x.strip() for x in req.ref_items if x.strip()]
@@ -7164,8 +7342,10 @@ def _worker_gen_video(req: VideoGenReq, cfg: dict[str, Any], doc: dict[str, Any]
     return {
         "kind": "video",
         "path": str(out_path),
-        "url": f"/outputs/videos/{out_name}",
-        "name": out_name,
+        "url": out_url,
+        "name": out_path.name,
+        "rel": out_rel,
+        "output_rel": out_rel,
         "size": target_size,
         "seconds": req.seconds,
     }
@@ -7201,8 +7381,12 @@ def _worker_gen_swap(req: SwapGenReq, cfg: dict[str, Any], doc: dict[str, Any]) 
 
     ts = datetime.datetime.now().strftime("%m%d_%H%M%S")
     stem = f"swap_{ts}_{'5s' if req.duration_mode == 'preview_5s' else 'full'}"
-    out_path = OUTPUT_DIR / "swaps" / f"{stem}.mp4"
-    orig_ref_path = OUTPUT_DIR / "swaps" / f"{stem}_orig_ref.mp4"
+    swap_root = OUTPUT_DIR / "swaps"
+    out_path = resolve_out_path(swap_root, req.out_name, f"{stem}.mp4", ".mp4")
+    out_rel = out_path.resolve().relative_to(swap_root.resolve()).as_posix()
+    out_url = outputs_url(out_path, OUTPUT_DIR) or f"/outputs/swaps/{out_rel}"
+    orig_ref_path = out_path.with_name(f"{out_path.stem}_orig_ref.mp4")
+    orig_url = outputs_url(orig_ref_path, OUTPUT_DIR)
     guide_input_path = OUTPUT_DIR / "cache" / f"{stem}_guide_in.mp4"
 
     time_args: list[str] = []
@@ -7323,10 +7507,93 @@ def _worker_gen_swap(req: SwapGenReq, cfg: dict[str, Any], doc: dict[str, Any]) 
     return {
         "kind": "swap",
         "path": str(out_path),
-        "url": f"/outputs/swaps/{out_path.name}",
-        "orig_url": f"/outputs/swaps/{orig_ref_path.name}" if orig_ref_path.is_file() else "",
+        "url": out_url,
+        "orig_url": orig_url if orig_ref_path.is_file() else "",
         "name": out_path.name,
+        "rel": out_rel,
+        "output_rel": out_rel,
         "size": target_size,
+    }
+
+
+# ==============================================================================
+# Batch Queue, Persisted History, Last-Frame Extraction & Hardened LAN MCP
+# ==============================================================================
+def _render_task_base_title(kind: str, req: Any) -> str:
+    if kind == "image":
+        return "生成超清图像"
+    if kind == "video":
+        frames = seconds_to_h3_frames(req.seconds)
+        return f"生成 {req.seconds:g} 秒 ({frames}帧) 有声视频"
+    eng = (getattr(req, "swap_engine", "ref2va") or "ref2va").strip().lower()
+    prefix = "Viggle 视频编辑" if eng == "viggle_edit" else ("Viggle 换人" if eng == "viggle_swap" else "视频换人")
+    return f"{prefix} (5秒试片)" if getattr(req, "duration_mode", "preview_5s") == "preview_5s" else f"{prefix} (全长输出)"
+
+
+def _enqueue_render_batch(
+    kind: str,
+    req: ImageGenReq | VideoGenReq | SwapGenReq,
+    cfg: dict[str, Any],
+    doc: dict[str, Any],
+    source: str = "webui",
+) -> dict[str, Any]:
+    worker_map = {
+        "image": _worker_gen_image,
+        "video": _worker_gen_video,
+        "swap": _worker_gen_swap,
+    }
+    worker_fn = worker_map[kind]
+    seeds = expand_batch_seeds(int(req.seed), int(req.batch_count or 1), str(req.batch_seed_mode or "random"))
+    total = len(seeds)
+    batch_group = uuid.uuid4().hex[:8] if total > 1 else ""
+    base_title = _render_task_base_title(kind, req)
+    prompt_preview = (
+        getattr(req, "prompt", "")
+        or getattr(req, "custom_prompt", "")
+        or getattr(req, "role_desc", "")
+        or ""
+    ).strip()
+
+    queued_tasks: list[dict[str, Any]] = []
+    for idx, seed_val in enumerate(seeds, 1):
+        item_req = req.model_copy(
+            update={
+                "seed": seed_val,
+                "batch_count": 1,
+                "batch_seed_mode": req.batch_seed_mode,
+            }
+        )
+        title = base_title
+        if total > 1:
+            seed_tag = f"seed={seed_val}" if seed_val >= 0 else "随机种子"
+            title = f"{base_title} [{idx}/{total} · {seed_tag}]"
+        try:
+            entry = QUEUE_CTRL.enqueue_render(
+                kind=kind,
+                title=title,
+                target_fn=worker_fn,
+                target_args=(item_req, cfg, doc),
+                params=item_req.model_dump(mode="json"),
+                prompt=prompt_preview,
+                out_name=str(item_req.out_name or ""),
+                seed=seed_val,
+                seed_mode=str(req.batch_seed_mode or "random"),
+                batch_group=batch_group,
+                batch_index=idx,
+                batch_total=total,
+                source=source,
+            )
+        except RuntimeError as exc:
+            if source == "webui":
+                raise HTTPException(status_code=409, detail=str(exc)) from exc
+            raise
+        queued_tasks.append(entry)
+
+    return {
+        "ok": True,
+        "queued": len(queued_tasks),
+        "tasks": queued_tasks,
+        "queue": QUEUE_CTRL.snapshot(),
     }
 
 
@@ -7337,8 +7604,7 @@ def api_gen_image(req: ImageGenReq) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail="请先配置模型目录")
     record_session_prompt("image", req.prompt)
     doc = run_tela_doctor(cfg["models_dir"])
-    TASKS.start_task("generate", "生成超清图像", _worker_gen_image, req, cfg, doc)
-    return {"ok": True}
+    return _enqueue_render_batch("image", req, cfg, doc, source="webui")
 
 
 @app.post("/api/generate/video")
@@ -7348,9 +7614,7 @@ def api_gen_video(req: VideoGenReq) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail="请先配置模型目录")
     record_session_prompt("video", req.prompt)
     doc = run_tela_doctor(cfg["models_dir"])
-    frames = seconds_to_h3_frames(req.seconds)
-    TASKS.start_task("generate", f"生成 {req.seconds:g} 秒 ({frames}帧) 有声视频", _worker_gen_video, req, cfg, doc)
-    return {"ok": True}
+    return _enqueue_render_batch("video", req, cfg, doc, source="webui")
 
 
 @app.post("/api/generate/swap")
@@ -7361,11 +7625,419 @@ def api_gen_swap(req: SwapGenReq) -> dict[str, Any]:
     if (req.custom_prompt or "").strip():
         record_session_prompt("swap", req.custom_prompt)
     doc = run_tela_doctor(cfg["models_dir"])
-    eng = (req.swap_engine or "ref2va").strip().lower()
-    prefix = "Viggle 视频编辑" if eng == "viggle_edit" else ("Viggle 换人" if eng == "viggle_swap" else "视频换人")
-    label = f"{prefix} (5秒试片)" if req.duration_mode == "preview_5s" else f"{prefix} (全长输出)"
-    TASKS.start_task("generate", label, _worker_gen_swap, req, cfg, doc)
-    return {"ok": True}
+    return _enqueue_render_batch("swap", req, cfg, doc, source="webui")
+
+
+@app.post("/api/extract-last-frame")
+def api_extract_last_frame(req: ExtractLastFrameReq) -> dict[str, Any]:
+    ffmpeg_bin = find_tool("ffmpeg")
+    if not ffmpeg_bin:
+        raise HTTPException(status_code=400, detail="未检测到 FFmpeg，请先在顶部『模型管家』一键配置 FFmpeg。")
+    rel_target = (req.rel or req.name or "").strip()
+    try:
+        return extract_video_last_frame(
+            OUTPUT_DIR,
+            UPLOAD_DIR,
+            req.kind,
+            rel_target,
+            ffmpeg_bin=ffmpeg_bin,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+@app.get("/api/queue")
+def api_get_queue() -> dict[str, Any]:
+    return QUEUE_CTRL.snapshot()
+
+
+@app.post("/api/queue/pause")
+def api_queue_pause(req: QueuePauseReq) -> dict[str, Any]:
+    paused = QUEUE_CTRL.set_paused(bool(req.paused))
+    return {"ok": True, "paused": paused, "queue": QUEUE_CTRL.snapshot()}
+
+
+@app.post("/api/queue/{task_id}/reorder")
+def api_queue_reorder(task_id: str, req: QueueReorderReq) -> dict[str, Any]:
+    moved = QUEUE_CTRL.reorder_pending(task_id, req.direction)
+    return {"ok": moved, "queue": QUEUE_CTRL.snapshot()}
+
+
+@app.delete("/api/queue/{task_id}")
+def api_queue_remove(task_id: str) -> dict[str, Any]:
+    snap = QUEUE_CTRL.snapshot()
+    active = snap.get("active")
+    if active and active.get("id") == task_id:
+        TASKS.cancel()
+        return {"ok": True, "action": "canceling_active", "queue": QUEUE_CTRL.snapshot()}
+    removed = QUEUE_CTRL.remove_pending(task_id)
+    if removed is None:
+        raise HTTPException(status_code=404, detail="队列中找不到指定任务")
+    return {"ok": True, "action": "removed_pending", "task": removed, "queue": QUEUE_CTRL.snapshot()}
+
+
+@app.post("/api/queue/clear")
+def api_queue_clear() -> dict[str, Any]:
+    cleared = QUEUE_CTRL.clear_pending()
+    return {"ok": True, "cleared": cleared, "queue": QUEUE_CTRL.snapshot()}
+
+
+@app.get("/api/history")
+def api_get_history(kind: str = "", status: str = "", search: str = "", limit: int = 200) -> dict[str, Any]:
+    items = TASK_HISTORY.list_items(kind=kind, status=status, search=search, limit=min(max(1, limit), 500))
+    return {"items": items, "total": TASK_HISTORY.count()}
+
+
+@app.get("/api/history/{task_id}")
+def api_get_history_detail(task_id: str) -> dict[str, Any]:
+    item = QUEUE_CTRL.get_task(task_id, sanitize_paths=False)
+    if item is None:
+        raise HTTPException(status_code=404, detail="找不到指定任务记录")
+    return {"ok": True, "task": item}
+
+
+@app.post("/api/history/{task_id}/rerun")
+def api_history_rerun(task_id: str) -> dict[str, Any]:
+    item = QUEUE_CTRL.get_task(task_id, sanitize_paths=False)
+    if item is None:
+        raise HTTPException(status_code=404, detail="找不到指定任务记录")
+    kind = str(item.get("kind") or "").strip().lower()
+    raw_params = item.get("params")
+    if kind not in ("image", "video", "swap") or not isinstance(raw_params, dict):
+        raise HTTPException(status_code=400, detail="该历史记录缺少可重跑参数")
+    cfg = load_config()
+    if not cfg.get("models_dir"):
+        raise HTTPException(status_code=400, detail="请先配置模型目录")
+    doc = run_tela_doctor(cfg["models_dir"])
+    if kind == "image":
+        req_obj: ImageGenReq | VideoGenReq | SwapGenReq = ImageGenReq(
+            **{k: v for k, v in raw_params.items() if k in ImageGenReq.model_fields}
+        )
+    elif kind == "video":
+        req_obj = VideoGenReq(**{k: v for k, v in raw_params.items() if k in VideoGenReq.model_fields})
+    else:
+        req_obj = SwapGenReq(**{k: v for k, v in raw_params.items() if k in SwapGenReq.model_fields})
+    return _enqueue_render_batch(kind, req_obj, cfg, doc, source="webui")
+
+
+@app.delete("/api/history/{task_id}")
+def api_history_delete_one(task_id: str) -> dict[str, Any]:
+    deleted = TASK_HISTORY.delete_one(task_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="找不到指定任务记录")
+    return {"ok": True, "total": TASK_HISTORY.count()}
+
+
+@app.post("/api/history/delete-many")
+def api_history_delete_many(req: TaskIdsReq) -> dict[str, Any]:
+    removed = TASK_HISTORY.delete_many(req.ids)
+    return {"ok": True, "deleted": removed, "total": TASK_HISTORY.count()}
+
+
+@app.post("/api/history/clear")
+def api_history_clear(req: TaskClearReq) -> dict[str, Any]:
+    if not req.confirm:
+        raise HTTPException(status_code=400, detail="清空历史任务需要二次确认")
+    removed = TASK_HISTORY.clear()
+    return {"ok": True, "cleared": removed, "total": 0}
+
+
+def _build_mcp_bridge() -> McpBridge:
+    def _resolve_id(mid: str) -> str:
+        return str(resolve_opaque_media_id(mid, UPLOAD_DIR, OUTPUT_DIR))
+
+    def _get_caps() -> dict[str, Any]:
+        cfg = load_config()
+        models_dir = cfg.get("models_dir", "")
+        doc = get_cached_doctor(models_dir, max_age=10.0)
+        scan = scan_models_directory(Path(models_dir) if models_dir else None, gpu_cc=doc.get("gpu_cc", 0))
+        q = QUEUE_CTRL.snapshot(sanitize_paths=True)
+        return {
+            "studio_version": STUDIO_VERSION,
+            "gpu_name": doc.get("gpu_name", ""),
+            "gpu_cc": doc.get("gpu_cc", 0),
+            "vram_total_gb": doc.get("vram_total_gb", 0.0),
+            "vram_free_gb": doc.get("vram_free_gb", 0.0),
+            "tela_version": doc.get("tela_version", ""),
+            "ready_for_image": bool(scan.get("ready_for_image")),
+            "ready_for_video": bool(scan.get("ready_for_video")),
+            "ready_for_swap": bool(scan.get("ready_for_swap")),
+            "has_h3_image_dit": bool(scan.get("has_h3_image_dit")),
+            "has_viggle_remake_swap": bool(scan.get("has_viggle_remake_swap")),
+            "has_viggle_remake_edit": bool(scan.get("has_viggle_remake_edit")),
+            "checkpoints": [d.get("filename", "") for d in (scan.get("available_dit") or []) if d.get("filename")],
+            "loras": [l.get("filename", "") for l in (scan.get("available_loras") or []) if l.get("filename")],
+            "queue_active": q.get("active") is not None,
+            "queue_pending_count": q.get("pending_count", 0),
+            "queue_paused": bool(q.get("paused")),
+        }
+
+    def _submit_image(args: dict[str, Any]) -> dict[str, Any]:
+        cfg = load_config()
+        if not cfg.get("models_dir"):
+            raise RuntimeError("请先在宿主机 Tela Studio 配置模型目录")
+        doc = run_tela_doctor(cfg["models_dir"])
+        refs = [_resolve_id(mid) for mid in (args.get("ref_media_ids") or [])[:9]]
+        req = ImageGenReq(
+            prompt=str(args.get("prompt") or "").strip(),
+            aspect=str(args.get("aspect") or "9:16"),
+            megapixels=str(args.get("megapixels") or "4mp"),
+            checkpoint=str(args.get("checkpoint") or "auto"),
+            lora=str(args.get("lora") or "none"),
+            lora_strength=float(args.get("lora_strength") if args.get("lora_strength") is not None else 1.0),
+            steps=int(args.get("steps") or 0),
+            cfg=float(args.get("cfg") if args.get("cfg") is not None else 1.0),
+            seed=int(args.get("seed") if args.get("seed") is not None else -1),
+            out_name=str(args.get("out_name") or ""),
+            batch_count=int(args.get("count") or 1),
+            batch_seed_mode=str(args.get("seed_mode") or "random"),
+            ref_images=refs,
+            extra_args="",
+        )
+        res = _enqueue_render_batch("image", req, cfg, doc, source="mcp")
+        return {
+            "ok": True,
+            "queued": res["queued"],
+            "task_ids": [t["id"] for t in res["tasks"]],
+        }
+
+    def _submit_video(args: dict[str, Any]) -> dict[str, Any]:
+        cfg = load_config()
+        if not cfg.get("models_dir"):
+            raise RuntimeError("请先在宿主机 Tela Studio 配置模型目录")
+        doc = run_tela_doctor(cfg["models_dir"])
+        submode_raw = str(args.get("submode") or "single").strip().lower()
+        submode = "standard" if submode_raw == "single" else submode_raw
+        if submode not in ("standard", "multiref", "fl2va"):
+            submode = "standard"
+        single_p = _resolve_id(args["single_media_id"]) if args.get("single_media_id") else ""
+        first_p = _resolve_id(args["first_media_id"]) if args.get("first_media_id") else ""
+        last_p = _resolve_id(args["last_media_id"]) if args.get("last_media_id") else ""
+        ref_items = [_resolve_id(mid) for mid in (args.get("ref_media_ids") or [])[:11]]
+        req = VideoGenReq(
+            prompt=str(args.get("prompt") or "").strip(),
+            video_submode=submode,
+            aspect=str(args.get("aspect") or "16:9"),
+            mp=str(args.get("megapixels") or "0.98"),
+            seconds=float(args.get("seconds") if args.get("seconds") is not None else 5.0),
+            checkpoint=str(args.get("checkpoint") or "auto"),
+            lora=str(args.get("lora") or "auto"),
+            lora_strength=float(args.get("lora_strength") if args.get("lora_strength") is not None else 1.0),
+            steps=int(args.get("steps") or 0),
+            cfg=float(args.get("cfg") if args.get("cfg") is not None else 1.0),
+            seed=int(args.get("seed") if args.get("seed") is not None else -1),
+            out_name=str(args.get("out_name") or ""),
+            batch_count=int(args.get("count") or 1),
+            batch_seed_mode=str(args.get("seed_mode") or "random"),
+            ref_image=single_p,
+            first_frame=first_p,
+            last_frame=last_p,
+            ref_items=ref_items,
+            extra_args="",
+        )
+        res = _enqueue_render_batch("video", req, cfg, doc, source="mcp")
+        return {
+            "ok": True,
+            "queued": res["queued"],
+            "task_ids": [t["id"] for t in res["tasks"]],
+        }
+
+    def _submit_swap(args: dict[str, Any]) -> dict[str, Any]:
+        cfg = load_config()
+        if not cfg.get("models_dir"):
+            raise RuntimeError("请先在宿主机 Tela Studio 配置模型目录")
+        doc = run_tela_doctor(cfg["models_dir"])
+        role_p = _resolve_id(str(args.get("role_media_id") or ""))
+        vid_p = _resolve_id(str(args.get("video_media_id") or ""))
+        extra_p = [_resolve_id(mid) for mid in (args.get("extra_media_ids") or [])[:6]]
+        req = SwapGenReq(
+            swap_engine=str(args.get("swap_engine") or "ref2va"),
+            role_image=role_p,
+            guide_video=vid_p,
+            extra_ref_images=extra_p,
+            target_desc=str(args.get("target_desc") or ""),
+            role_desc=str(args.get("role_desc") or ""),
+            custom_prompt=str(args.get("custom_prompt") or ""),
+            aspect=str(args.get("aspect") or "auto"),
+            mp=str(args.get("megapixels") or "0.98"),
+            duration_mode=str(args.get("duration_mode") or "preview_5s"),
+            start_sec=float(args.get("start_sec") if args.get("start_sec") is not None else 4.0),
+            seed=int(args.get("seed") if args.get("seed") is not None else 1489),
+            out_name=str(args.get("out_name") or ""),
+            batch_count=int(args.get("count") or 1),
+            batch_seed_mode=str(args.get("seed_mode") or "random"),
+            pins=str(args.get("pins") or ""),
+            keyframe_until=float(args.get("keyframe_until") if args.get("keyframe_until") is not None else 0.9),
+            extra_args="",
+        )
+        res = _enqueue_render_batch("swap", req, cfg, doc, source="mcp")
+        return {
+            "ok": True,
+            "queued": res["queued"],
+            "task_ids": [t["id"] for t in res["tasks"]],
+        }
+
+    def _extract_last(kind: str, rel: str) -> dict[str, Any]:
+        ffmpeg_bin = find_tool("ffmpeg")
+        if not ffmpeg_bin:
+            raise RuntimeError("宿主机未检测到 FFmpeg")
+        res = extract_video_last_frame(OUTPUT_DIR, UPLOAD_DIR, kind, rel, ffmpeg_bin=ffmpeg_bin)
+        return {
+            "ok": True,
+            "media_id": f"upload:{res['name']}",
+            "name": res["name"],
+            "width": res["width"],
+            "height": res["height"],
+        }
+
+    def _get_status(task_id: str) -> dict[str, Any] | None:
+        it = QUEUE_CTRL.get_task(task_id, sanitize_paths=True)
+        if not it:
+            return None
+        kind = str(it.get("kind") or "")
+        out_rel = str(it.get("output_rel") or it.get("output_name") or "")
+        if it.get("status") == "done" and kind in KIND_TO_FOLDER and out_rel:
+            it["output_id"] = f"{kind}:{out_rel}"
+            it["artifact_path"] = f"/artifacts/{kind}/{out_rel}"
+        return it
+
+    def _cancel(task_id: str) -> dict[str, Any]:
+        snap = QUEUE_CTRL.snapshot(sanitize_paths=True)
+        active = snap.get("active")
+        if active and active.get("id") == task_id:
+            TASKS.cancel()
+            return {"ok": True, "task_id": task_id, "action": "canceling_active"}
+        removed = QUEUE_CTRL.remove_pending(task_id)
+        if removed is not None:
+            return {"ok": True, "task_id": task_id, "action": "removed_pending"}
+        raise ValueError("队列中找不到指定任务")
+
+    def _list_hist(kind: str, status: str, limit: int) -> list[dict[str, Any]]:
+        raw = TASK_HISTORY.list_items(kind=kind, status=status, limit=min(max(1, limit), 100))
+        sanitized: list[dict[str, Any]] = []
+        for it in raw:
+            pub = BatchQueueController.public_task(it, include_params=False, sanitize_paths=True)
+            k = str(pub.get("kind") or "")
+            out_rel = str(pub.get("output_rel") or pub.get("output_name") or "")
+            if pub.get("status") == "done" and k in KIND_TO_FOLDER and out_rel:
+                pub["output_id"] = f"{k}:{out_rel}"
+                pub["artifact_path"] = f"/artifacts/{k}/{out_rel}"
+            sanitized.append(pub)
+        return sanitized
+
+    return McpBridge(
+        studio_version=STUDIO_VERSION,
+        output_dir=OUTPUT_DIR,
+        upload_dir=UPLOAD_DIR,
+        get_capabilities=_get_caps,
+        submit_image=_submit_image,
+        submit_video=_submit_video,
+        submit_swap=_submit_swap,
+        extract_last_frame=_extract_last,
+        list_queue=lambda: QUEUE_CTRL.snapshot(sanitize_paths=True),
+        get_task_status=_get_status,
+        cancel_task=_cancel,
+        list_history=_list_hist,
+    )
+
+
+def _build_mcp_status(cfg: dict[str, Any] | None = None) -> dict[str, Any]:
+    c = cfg if cfg is not None else load_config()
+    st = MCP_SERVER.status()
+    port = int(c.get("mcp_lan_port") or DEFAULT_MCP_PORT)
+    token = str(c.get("mcp_lan_token") or "")
+    enabled = bool(c.get("mcp_lan_enabled"))
+    if not st["running"]:
+        st["port"] = port
+        local_url = f"http://127.0.0.1:{port}/mcp"
+        lan_urls = [u.replace(f":{MCP_SERVER.status()['port']}/", f":{port}/") for u in st["lan_urls"]]
+        st["local_url"] = local_url
+        st["lan_urls"] = lan_urls
+        primary_url = lan_urls[0] if lan_urls else local_url
+        st["client_config_json"] = json.dumps(
+            {
+                "mcpServers": {
+                    "tela-studio": {
+                        "url": primary_url,
+                        "headers": {"Authorization": f"Bearer {token or '<YOUR_MCP_TOKEN>'}"},
+                    }
+                }
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+    return {
+        **st,
+        "enabled": enabled,
+        "token": token,
+        "has_token": bool(token),
+    }
+
+
+def _sync_mcp_server_from_config(cfg: dict[str, Any]) -> dict[str, Any]:
+    enabled = bool(cfg.get("mcp_lan_enabled"))
+    port = int(cfg.get("mcp_lan_port") or DEFAULT_MCP_PORT)
+    if not enabled:
+        MCP_SERVER.stop()
+        return _build_mcp_status(cfg)
+    token = str(cfg.get("mcp_lan_token") or "").strip()
+    if not token:
+        token = generate_mcp_token()
+        cfg["mcp_lan_token"] = token
+        save_config(cfg)
+    res = MCP_SERVER.start(_build_mcp_bridge(), port, token)
+    if not res.get("ok"):
+        cfg["mcp_lan_enabled"] = False
+        save_config(cfg)
+    return _build_mcp_status(cfg)
+
+
+@app.get("/api/mcp/status")
+def api_mcp_status() -> dict[str, Any]:
+    return _build_mcp_status()
+
+
+@app.post("/api/mcp/config")
+def api_mcp_config(req: McpConfigReq) -> dict[str, Any]:
+    cfg = load_config()
+    if req.port is not None:
+        port_val = int(req.port)
+        if not (1024 <= port_val <= 65535):
+            raise HTTPException(status_code=400, detail="端口号必须在 1024-65535 之间")
+        cfg["mcp_lan_port"] = port_val
+    if req.enabled is not None:
+        cfg["mcp_lan_enabled"] = bool(req.enabled)
+    if cfg.get("mcp_lan_enabled") and not str(cfg.get("mcp_lan_token") or "").strip():
+        cfg["mcp_lan_token"] = generate_mcp_token()
+    save_config(cfg)
+    st = _sync_mcp_server_from_config(cfg)
+    if cfg.get("mcp_lan_enabled") and not st.get("running"):
+        raise HTTPException(status_code=500, detail=st.get("last_error") or "启动局域网 MCP 服务失败")
+    return {"ok": True, "mcp": st}
+
+
+@app.post("/api/mcp/rotate-token")
+def api_mcp_rotate_token() -> dict[str, Any]:
+    cfg = load_config()
+    new_token = generate_mcp_token()
+    cfg["mcp_lan_token"] = new_token
+    save_config(cfg)
+    MCP_SERVER.update_token(new_token)
+    return {"ok": True, "mcp": _build_mcp_status(cfg)}
+
+
+@app.post("/api/mcp/firewall")
+def api_mcp_firewall(req: McpFirewallReq) -> dict[str, Any]:
+    cfg = load_config()
+    port = int(req.port if req.port is not None else (cfg.get("mcp_lan_port") or DEFAULT_MCP_PORT))
+    res = configure_lan_firewall_rule(port, enable=bool(req.enable))
+    if not res.get("ok"):
+        raise HTTPException(status_code=400, detail=res.get("message") or "配置防火墙失败")
+    return res
 
 
 # ==============================================================================
@@ -7420,8 +8092,13 @@ def main() -> None:
 
     port = _resolve_listen_port()
     url = f"http://127.0.0.1:{port}"
+    cfg = load_config()
+    mcp_st = _sync_mcp_server_from_config(cfg) if cfg.get("mcp_lan_enabled") else None
     print(f"\n========================================================")
     print(f"  Tela Studio v{STUDIO_VERSION} {message('console.started')} / {message('console.started', 'en')}: {url}")
+    if mcp_st and mcp_st.get("running"):
+        for lu in (mcp_st.get("lan_urls") or [mcp_st.get("local_url")]):
+            print(f"  [LAN MCP] {lu} (Bearer Token Auth)")
     print(f"  ({message('console.keep_open')} / {message('console.keep_open', 'en')})")
     print(f"========================================================\n")
     if os.environ.get("TELA_NO_BROWSER") != "1":
@@ -7429,7 +8106,13 @@ def main() -> None:
     config = uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning")
     server = uvicorn.Server(config)
     _UVICORN_SERVER = server
-    server.run()
+    try:
+        server.run()
+    finally:
+        try:
+            MCP_SERVER.stop()
+        except Exception:
+            pass
     if _EXIT_CODE_OVERRIDE:
         sys.exit(_EXIT_CODE_OVERRIDE)
 
