@@ -1,14 +1,14 @@
-# Tela Studio v0.3.5
+# Tela Studio v0.3.6
 
 [![多语言支持 / Language Support: English · 简体中文](https://img.shields.io/badge/Language-English%20%7C%20%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-blue)](#多语言支持--language-support)
-[![Release: v0.3.5](https://img.shields.io/badge/Release-v0.3.5-2563EB)](https://github.com/panxxpan/Tela-H3-Studio/releases)
-[![Engine: tela v0.4.21](https://img.shields.io/badge/Engine-tela%20v0.4.21-10B981)](https://github.com/sfumato-ai/tela/releases)
+[![Release: v0.3.6](https://img.shields.io/badge/Release-v0.3.6-2563EB)](https://github.com/panxxpan/Tela-H3-Studio/releases)
+[![最佳兼容引擎: tela v0.4.23](https://img.shields.io/badge/Best%20Engine-tela%20v0.4.23-10B981)](https://github.com/sfumato-ai/tela/releases)
 
 [English](./README.md) | **简体中文**
 
 Tela Studio 是 [sfumato-ai/tela](https://github.com/sfumato-ai/tela) 的第三方图形界面。`tela` 是在本机用 MiniMax-H3（Ref2VA / FL2VA / H3-Image）与 Viggle Remake 系列模型生成视频、人物替换、视频编辑与超清图像的纯 C++/CUDA 引擎，Tela Studio 将它封装为简洁的本地工作台，提供**新手模式**与**专业模式**双工作区、**中英文双语一键切换**以及**多显卡设备选择（`--device`）**。
 
-![Tela Studio v0.3.5 主界面](./docs/screenshots/tela-studio-main.png)
+![Tela Studio v0.3.6 主界面](./docs/screenshots/tela-studio-main.png)
 
 > 本仓库仅包含界面层代码：`studio/` 文件夹、`启动Tela创作中台.bat`、双语词典与构建工具。`tela` 主程序、CUDA 运行库和模型权重都不在里面，请按下方步骤准备。本项目为非官方独立作品，与 Sfumato AI 无隶属关系。
 
@@ -23,7 +23,13 @@ Tela Studio 的**新手模式**和**专业模式**均支持简体中文与英文
 - 语言切换仅影响界面显示，模型标识、用户提示词、CLI 参数和推理载荷保持完全一致。
 - 了解本地化架构、上游更新后的翻译审计流程及添加新语言的方法，请参阅[本地化文档](./docs/I18N.md)。
 
-## v0.3.5 更新亮点（完整跟进 `tela v0.4.21`）
+## v0.3.6 更新亮点
+
+- **内置安全自动更新与一键回滚**：启动时后台异步检查 GitHub Releases 新版本（6 小时本地缓存，离线静默跳过，可在「设置」关闭），发现新版时顶栏亮起 `↑ 新版本` 提示胶囊。点击「一键下载并更新重启」后自动从 GitHub 下载更新包（支持可选加速前缀），强制执行 **SHA-256 完整性校验 + 白名单路径校验 + 自动备份旧版**（保留最近 3 版支持一键回滚），通过 `run_tela.py` 托管进程原子替换程序文件并自动同端口重启刷新页面，绝不触碰 `studio_config.json`、`bin/`、`presets/` 与 `outputs/`；检测到 `.git` 仓库或存在运行任务时自动硬拦截保护。
+- **最佳兼容 Tela 引擎提示**：点击顶栏版本号随时打开「版本更新与兼容信息」弹窗，自动将本机 `bin/tela.exe` 与当前/新版所需的**最佳兼容 Tela 版本（`v0.4.23`，完整功能最低要求 `v0.4.21`）**做比对提示，并附官方 Releases 直达链接。
+- **发版伴随清单自动生成**：`tools/build_release.py` 发版时自动输出 `SHA256SUMS.txt` 与 `update-manifest.json`，用于官方校验与跨版本 Tela 引擎兼容信息下发。
+
+### 延续 v0.3.5 完整特性（`tela v0.4.21–v0.4.23` 全兼容）
 
 - **Viggle Remake 6 步换人与视频编辑（`tela >= 0.4.19`）**：换人页新增三段引擎切换（**Ref2VA 经典换人** / **Viggle 换人 (6步)** / **Viggle 视频编辑**），新手/专业模式实时联动；支持 `--pins` 关键帧锚定与 `--keyframe-until` 动态释放、自动 `[guide, sheets]` 参考顺序、`0.38 / 0.57 MP` 官方档位与 `0.28 MP` 引导提速（总耗时下降约 27.5%）、实时帧号范围防错，并在「模型管家」提供第 4 张可选 Viggle Remake 功能卡。
 - **DnA 参考缓存加速（`--ref-cache off | auto | dna`，`tela >= 0.4.9`）**：可与 Spark-H3 稀疏注意力叠加，重度参考场景提速最高约 `1.45×`；自动探测 Windows 版 `codec_gazer=false` 状态并一键引导改用 `--ref-cache auto`。
@@ -40,11 +46,11 @@ Tela Studio 的**新手模式**和**专业模式**均支持简体中文与英文
 - **磁盘空间**：预留 45GB 以上空间放模型（4 个核心底座文件直省 4.8 GB）。电脑里已有 ComfyUI 模型的，可在「模型管家」中零空间安全复用（仅硬链接 MiniMax-H3 / Viggle Remake 文件，不污染其他模型）。
 - **系统内存**：物理内存不超过 32GB 的电脑，建议把 Windows 虚拟内存设为 45GB–65GB（放在固态硬盘上），界面会自动读取本机真实可用提交内存给出防爆提醒。
 - **Python**：Python 3.9 以上。没装也没关系，首次启动会自动下载免安装版 Python 3.12。
-- **Tela 引擎**：到 [tela Releases](https://github.com/sfumato-ai/tela/releases) 下载 `tela-windows-x86_64.zip` 并解压。推荐使用 **tela v0.4.21+**（通过自动版本门禁兼容 `v0.4.7+`）。
+- **Tela 引擎**：到 [tela Releases](https://github.com/sfumato-ai/tela/releases) 下载 `tela-windows-x86_64.zip` 并解压。最佳兼容 **tela v0.4.23**（完整功能最低要求 **v0.4.21**；通过自动版本门禁兼容 `v0.4.7+`）。
 
 ## 安装
 
-1. 前往 [Releases](https://github.com/panxxpan/Tela-H3-Studio/releases) 下载 `Tela-H3-Studio-v0.3.5.zip`（或点 Code → Download ZIP）并解压。
+1. 前往 [Releases](https://github.com/panxxpan/Tela-H3-Studio/releases) 下载 `Tela-H3-Studio-v0.3.6.zip`（或点 Code → Download ZIP）并解压。
 2. 把 `studio/` 文件夹、`run_tela.py` 和 `启动Tela创作中台.bat` 放进 `tela` 解压目录，与 `bin` 同级：
 
    ```text

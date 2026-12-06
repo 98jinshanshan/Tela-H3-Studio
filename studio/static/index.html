@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Tela Studio v0.3.5</title>
+<title>Tela Studio v0.3.6</title>
 <style>
   :root {
     --bg: #F6F7F9;
@@ -61,7 +61,55 @@
     font-weight: 800; font-size: 14px; flex-shrink: 0;
   }
   .brand { font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
-  .ver-tag { font-size: 11px; font-weight: 600; color: var(--ink-3); background: var(--bg); padding: 1px 6px; border-radius: 99px; border: 1px solid var(--line); }
+  .ver-tag {
+    font-size: 11px; font-weight: 600; color: var(--ink-3); background: var(--bg);
+    padding: 2px 7px; border-radius: 99px; border: 1px solid var(--line);
+    cursor: pointer; transition: 0.15s; line-height: 1.3;
+  }
+  .ver-tag:hover { border-color: var(--blue-l); color: var(--blue); background: var(--blue-s); }
+  .upd-pill {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 3px 9px; border-radius: 99px;
+    background: var(--blue-s); border: 1px solid var(--blue-l); color: var(--blue);
+    font-size: 11.5px; font-weight: 700; cursor: pointer; transition: 0.15s; white-space: nowrap;
+  }
+  .upd-pill:hover { background: #DBEAFE; border-color: var(--blue); }
+  .upd-card {
+    background: var(--soft); border: 1px solid var(--line); border-radius: 12px;
+    padding: 12px 14px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .upd-card.ok { background: #F0FDF4; border-color: #BBF7D0; }
+  .upd-card.info { background: #EFF6FF; border-color: #BFDBFE; }
+  .upd-card.warn { background: #FFFBEB; border-color: #FDE68A; }
+  .upd-card.err { background: #FEF2F2; border-color: #FECACA; }
+  .upd-ver-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12px; color: var(--ink-2); }
+  .upd-ver-row code {
+    background: #fff; border: 1px solid var(--line); border-radius: 6px;
+    padding: 1px 6px; font-size: 11.5px; font-weight: 700; color: var(--ink);
+  }
+  .upd-notes {
+    margin: 0; max-height: 170px; overflow-y: auto;
+    background: #fff; border: 1px solid var(--line); border-radius: 9px;
+    padding: 10px 12px; font-size: 12px; line-height: 1.55;
+    white-space: pre-wrap; word-break: break-word; color: var(--ink-2);
+    font-family: inherit;
+  }
+  .upd-bak-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    background: #fff; border: 1px solid var(--line); border-radius: 9px; padding: 7px 10px;
+    font-size: 12px;
+  }
+  .restart-overlay {
+    position: fixed; inset: 0; z-index: 95;
+    background: rgba(15, 23, 42, 0.56); backdrop-filter: blur(6px);
+    display: flex; align-items: center; justify-content: center; padding: 20px;
+  }
+  .restart-card {
+    background: #fff; border: 1px solid var(--line); border-radius: 16px;
+    padding: 24px 26px; max-width: 420px; width: 100%;
+    box-shadow: 0 20px 50px rgba(15, 23, 42, 0.28);
+    display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px;
+  }
   .gpu-chip {
     display: inline-flex; align-items: center; gap: 6px;
     padding: 5px 11px; border-radius: 99px;
@@ -117,7 +165,7 @@
   .btn {
     border: 1px solid var(--line); background: #fff; color: var(--ink);
     padding: 6px 12px; border-radius: 9px; font-size: 12.5px; font-weight: 600;
-    cursor: pointer; transition: 0.15s;
+    cursor: pointer; transition: 0.15s; text-decoration: none;
     display: inline-flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap;
   }
   .btn:hover:not(:disabled) { background: var(--soft); border-color: var(--line-hover); }
@@ -498,7 +546,8 @@
 <header class="topbar">
   <div class="top-l">
     <div class="logo">T</div>
-    <span class="brand">Tela Studio <span class="ver-tag mono" id="verTag">v0.3.5</span></span>
+    <span class="brand">Tela Studio <button type="button" class="ver-tag mono" id="verTag" title="检查版本更新与最佳兼容 Tela 引擎" onclick="openModal('updateModal')">v0.3.6</button></span>
+    <button type="button" class="upd-pill hidden" id="topUpdPill" title="查看新版本更新详情" onclick="openModal('updateModal')"></button>
     <button class="gpu-chip" onclick="openModal('modelsModal')">
       <span class="dot" id="topDot"></span>
       <span id="topGpuTxt">正在检测显卡与内存...</span>
@@ -2022,11 +2071,108 @@
         </div>
         <div class="sub" id="cfgLlmStatus"></div>
       </div>
+      <div style="border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:9px;">
+        <div class="lbl" style="margin:0;"><span>软件自动更新设置</span></div>
+        <div class="sw-row">
+          <span>启动时自动检查 Tela Studio 新版本</span>
+          <label class="sw"><input type="checkbox" id="cfgAutoCheckUpdate" checked /><span class="sw-bg"></span></label>
+        </div>
+        <div>
+          <div class="lbl"><span>GitHub 下载加速前缀（可选，国内超时时填写）</span></div>
+          <input type="text" id="cfgUpdateMirror" placeholder="例如 https://gh-proxy.com/，留空则直连或走系统代理" />
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <span class="sub">自动更新强制校验官方 SHA-256 并自动备份，绝不修改配置与模型目录。</span>
+          <button type="button" class="btn btn-sm btn-blue" onclick="closeModal('settingsModal');openModal('updateModal');checkStudioUpdate(true)">检查更新与兼容</button>
+        </div>
+      </div>
     </div>
     <div class="modal-f">
       <span class="sub">配置保存在 studio_config.json</span>
       <button class="btn" style="background:var(--blue);color:#fff;border:none;padding:8px 18px;" onclick="saveSettings()">保存设置</button>
     </div>
+  </div>
+</div>
+
+<!-- ========================================================================= -->
+<!-- MODAL 5: STUDIO UPDATE & COMPATIBLE TELA ENGINE                           -->
+<!-- ========================================================================= -->
+<div class="mask" id="updateModal" onclick="if(event.target===this)closeModal('updateModal')">
+  <div class="modal" style="max-width:590px;">
+    <div class="modal-h">
+      <div style="font-size:15.5px;font-weight:700;">版本更新与兼容信息</div>
+      <button class="btn btn-sm" onclick="closeModal('updateModal')" data-i18n-key="action.close">关闭</button>
+    </div>
+    <div class="modal-b">
+      <div class="upd-card" id="updStudioCard">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <strong style="font-size:13.5px;">Tela Studio 本体</strong>
+            <span class="badge" id="updStatusBadge">准备检查</span>
+          </div>
+          <button type="button" class="btn btn-sm" id="btnCheckUpdate" onclick="checkStudioUpdate(true)">立即检查</button>
+        </div>
+        <div class="upd-ver-row">
+          <span>当前版本 <code class="mono" id="updCurVer" data-i18n-skip>v0.3.6</code></span>
+          <span>最新版本 <code class="mono" id="updLatVer" data-i18n-skip>--</code></span>
+          <span class="sub mono" id="updCheckTime"></span>
+        </div>
+        <div style="font-size:12.5px;line-height:1.5;color:var(--ink-2);" id="updSummaryTxt">点击「立即检查」可向 GitHub 获取最新正式版与校验信息。</div>
+        <div class="hidden" id="updNotesWrap" style="display:flex;flex-direction:column;gap:5px;">
+          <div class="lbl" style="margin:0;"><span>版本更新日志</span></div>
+          <pre class="upd-notes" id="updNotesBox" data-i18n-skip></pre>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-top:2px;" id="updActionsRow">
+          <button type="button" class="btn btn-sm hidden" id="btnApplyUpdate" style="background:var(--blue);color:#fff;border:none;padding:6px 14px;" onclick="startStudioUpdate()">一键下载并更新重启</button>
+          <button type="button" class="btn btn-sm hidden" id="btnApplyPending" style="background:var(--blue);color:#fff;border:none;padding:6px 14px;" onclick="triggerUpdateRestart()">应用已就绪更新并重启</button>
+          <button type="button" class="btn btn-sm hidden" id="btnSkipUpdate" onclick="skipStudioUpdate()">跳过此版本</button>
+          <button type="button" class="btn btn-sm hidden" id="btnUnskipUpdate" onclick="unskipStudioUpdate()">恢复提醒</button>
+          <a class="btn btn-sm" id="updReleaseLink" href="https://github.com/panxxpan/Tela-H3-Studio/releases" target="_blank" rel="noopener">前往 GitHub Releases ↗</a>
+        </div>
+        <div class="sub" style="line-height:1.45;">安全机制：下载后强制校验 SHA-256 与文件路径白名单，并自动备份旧版，绝不触碰 studio_config.json、bin/、presets/ 与 outputs/。</div>
+      </div>
+
+      <div class="upd-card" id="updTelaCard">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <strong style="font-size:13.5px;">最佳兼容 Tela 引擎</strong>
+            <span class="badge" id="updTelaBadge">检测中</span>
+          </div>
+        </div>
+        <div class="upd-ver-row">
+          <span>当前本机引擎 <code class="mono" id="updTelaLocal">--</code></span>
+          <span>最佳兼容版本 <code class="mono" id="updTelaBest" data-i18n-skip>v0.4.23</code></span>
+          <span>完整功能最低要求 <code class="mono" id="updTelaMin" data-i18n-skip>v0.4.21</code></span>
+        </div>
+        <div style="font-size:12.5px;line-height:1.5;color:var(--ink-2);" id="updTelaSummary">正在核对本机 bin/tela.exe 与最佳兼容版本...</div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-top:2px;">
+          <a class="btn btn-sm" id="updTelaLink" href="https://github.com/sfumato-ai/tela/releases" target="_blank" rel="noopener">前往 Tela 官方 Releases ↗</a>
+          <button type="button" class="btn btn-sm" onclick="closeModal('updateModal');openModal('modelsModal')">打开模型管家</button>
+        </div>
+      </div>
+
+      <div class="upd-card hidden" id="updBackupsWrap">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <strong style="font-size:13px;">本地旧版备份（一键回滚）</strong>
+          <span class="sub">自动保留最近 3 次更新前的程序备份</span>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px;" id="updBackupsList"></div>
+      </div>
+    </div>
+    <div class="modal-f">
+      <span class="sub" id="updModeNote"></span>
+      <button type="button" class="btn btn-sm" onclick="closeModal('updateModal');openModal('settingsModal')">更新设置</button>
+    </div>
+  </div>
+</div>
+
+<!-- Fullscreen Restart Overlay -->
+<div class="restart-overlay hidden" id="restartOverlay">
+  <div class="restart-card">
+    <div class="spinner" id="restartSpin" style="width:28px;height:28px;border-width:3px;"></div>
+    <strong style="font-size:15.5px;" id="restartTitle">正在应用更新并重启 Tela Studio...</strong>
+    <div class="sub" style="font-size:12.5px;line-height:1.6;" id="restartDesc">请勿关闭黑色终端窗口，新版本就绪后页面将自动刷新。</div>
+    <button type="button" class="btn btn-blue hidden" id="btnManualReload" onclick="window.location.reload()">手动刷新页面</button>
   </div>
 </div>
 
@@ -2036,7 +2182,7 @@
 
 <script>
 /* ============================================================================
- * Tela Studio v0.3.5 Frontend State & API Orchestration
+ * Tela Studio v0.3.6 Frontend State & API Orchestration
  * ========================================================================== */
 const VIDEO_SIZES = {
   '0.38': { '16:9':'832x480',  '9:16':'480x832',  '4:3':'704x544',  '3:4':'544x704',  '1:1':'608x608' },
@@ -2125,6 +2271,10 @@ function getImageSize(asp, mp) {
 function openModal(id) {
   if (id === 'modelsModal') renderModelManager();
   if (id === 'settingsModal') fillSettingsModal();
+  if (id === 'updateModal') {
+    renderUpdateModal();
+    if (!updateInfo?.checked_at && !updateChecking) checkStudioUpdate(false, { silent: true });
+  }
   document.getElementById(id).classList.add('open');
 }
 function closeModal(id) {
@@ -2150,7 +2300,7 @@ async function apiJson(url, opts = {}) {
 async function loadStatus() {
   try {
     appStatus = await apiJson('/api/status');
-    document.getElementById('verTag').textContent = 'v' + (appStatus.version || '0.3.5');
+    document.getElementById('verTag').textContent = 'v' + (appStatus.version || '0.3.6');
     const savedUiMode = appStatus.config?.user_ui_mode;
     if (savedUiMode && !window._booted) mode = savedUiMode === 'pro' ? 'pro' : 'beginner';
     if (!window._booted) {
@@ -2171,6 +2321,7 @@ async function loadStatus() {
       window._askedModels = true;
       openModal('modelsModal');
     }
+    syncUpdateMetaFromStatus();
   } catch (e) {
     toast('加载后端状态失败：' + e.message);
   }
@@ -4467,6 +4618,13 @@ function startTaskWatch(resume = false) {
             await loadGallery();
             const found = galleryItems.find(x => x.name === st.last_result.name) || st.last_result;
             selectGalleryItem(found);
+          } else if (st.last_result && st.last_result.kind === 'update') {
+            if (st.last_result.ready_to_restart) {
+              await triggerUpdateRestart(st.last_result);
+            } else {
+              await loadStatus();
+              if (document.getElementById('updateModal')?.classList.contains('open')) renderUpdateModal();
+            }
           } else {
             await loadStatus();
             if (document.getElementById('modelsModal').classList.contains('open')) renderModelManager();
@@ -4824,7 +4982,7 @@ function renderModelManager() {
     const showUpgrade = !!tCaps.needs_upgrade && !!doc.tela_version;
     telaVerBox.classList.toggle('hidden', !showUpgrade);
     if (showUpgrade) {
-      telaVerTxt.textContent = `当前本机引擎为 tela ${doc.tela_version}，建议升级 bin/tela.exe 至 v${tCaps.recommended_version || '0.4.21'} 以解锁 DnA 参考缓存、50系 attn=fp4、无接缝羽化 VAE 与 Viggle Remake。`;
+      telaVerTxt.textContent = `当前本机引擎为 tela ${doc.tela_version}，建议升级 bin/tela.exe 至最佳兼容版 v${tCaps.best_version || tCaps.recommended_version || '0.4.23'} 以解锁 DnA 参考缓存、50系 attn=fp4、无接缝羽化 VAE 与 Viggle Remake。`;
     }
   }
 
@@ -5066,6 +5224,10 @@ function fillSettingsModal() {
   document.getElementById('cfgLlmModel').value = c.llm_model || '';
   document.getElementById('cfgLlmAuto').checked = c.llm_auto_analyze !== false;
   document.getElementById('cfgLlmStatus').textContent = '';
+  const autoUpdEl = document.getElementById('cfgAutoCheckUpdate');
+  if (autoUpdEl) autoUpdEl.checked = c.auto_check_update !== false;
+  const mirrorEl = document.getElementById('cfgUpdateMirror');
+  if (mirrorEl) mirrorEl.value = c.update_mirror || '';
 }
 
 async function fetchLlmModels(btn) {
@@ -5116,7 +5278,9 @@ async function saveSettings() {
         llm_api_base: document.getElementById('cfgLlmBase').value.trim(),
         llm_api_key: keyVal || null,
         llm_model: document.getElementById('cfgLlmModel').value.trim(),
-        llm_auto_analyze: document.getElementById('cfgLlmAuto').checked
+        llm_auto_analyze: document.getElementById('cfgLlmAuto').checked,
+        auto_check_update: document.getElementById('cfgAutoCheckUpdate')?.checked !== false,
+        update_mirror: (document.getElementById('cfgUpdateMirror')?.value || '').trim()
       })
     });
     closeModal('settingsModal');
@@ -5126,6 +5290,306 @@ async function saveSettings() {
   } catch (err) { toast(err.message); }
 }
 
+/* ================= AUTO UPDATE & TELA COMPATIBILITY ================= */
+let updateInfo = null;
+let updateChecking = false;
+
+function syncUpdateMetaFromStatus() {
+  const u = appStatus?.update;
+  if (!u) return;
+  if (!updateInfo) {
+    updateInfo = {
+      ok: null,
+      status: 'idle',
+      current_version: u.current_version || appStatus.version || '0.3.6',
+      latest_version: '',
+      update_available: false,
+      git_managed: !!u.git_managed,
+      supervised: !!u.supervised,
+      pending_apply: !!u.pending_apply,
+      backups: u.backups || [],
+      tela_compat: u.tela_compat || null,
+      release_url: u.releases_url || 'https://github.com/panxxpan/Tela-H3-Studio/releases',
+    };
+  } else {
+    updateInfo.current_version = u.current_version || updateInfo.current_version;
+    updateInfo.git_managed = !!u.git_managed;
+    updateInfo.supervised = !!u.supervised;
+    updateInfo.pending_apply = !!u.pending_apply;
+    updateInfo.backups = u.backups || updateInfo.backups || [];
+    if (!updateInfo.update_available && u.tela_compat) {
+      updateInfo.tela_compat = u.tela_compat;
+    }
+  }
+  renderTopUpdatePill();
+  if (document.getElementById('updateModal')?.classList.contains('open')) renderUpdateModal();
+
+  if (u.unseen_result && !window._updateResultNotified) {
+    window._updateResultNotified = true;
+    const r = u.unseen_result;
+    if (r.ok) {
+      toast(r.action === 'rollback'
+        ? `已成功回滚至 Tela Studio v${r.to_version}`
+        : `已成功更新至 Tela Studio v${r.to_version}`);
+    } else if (r.error) {
+      toast(r.error);
+    }
+    apiJson('/api/update/ack-result', { method: 'POST' }).catch(() => {});
+  }
+}
+
+function renderTopUpdatePill() {
+  const pill = document.getElementById('topUpdPill');
+  if (!pill) return;
+  const avail = !!(updateInfo?.update_available && updateInfo?.latest_version && !updateInfo?.skipped);
+  pill.classList.toggle('hidden', !avail);
+  if (avail) {
+    pill.textContent = `↑ 新版本 v${updateInfo.latest_version}`;
+  }
+}
+
+function renderUpdateModal() {
+  const info = updateInfo || {};
+  const localMeta = appStatus?.update || {};
+  const curVer = info.current_version || localMeta.current_version || appStatus?.version || '0.3.6';
+  const latVer = info.latest_version || '';
+  const avail = !!info.update_available;
+  const skipped = !!info.skipped;
+  const gitManaged = !!(info.git_managed ?? localMeta.git_managed);
+  const supervised = !!(info.supervised ?? localMeta.supervised);
+  const pendingApply = !!(info.pending_apply ?? localMeta.pending_apply);
+
+  document.getElementById('updCurVer').textContent = 'v' + curVer;
+  document.getElementById('updLatVer').textContent = latVer ? ('v' + latVer) : (updateChecking ? '...' : '--');
+  document.getElementById('updCheckTime').textContent = info.checked_at ? `上次检查 ${info.checked_at}` : '';
+
+  const studioCard = document.getElementById('updStudioCard');
+  const badge = document.getElementById('updStatusBadge');
+  const summary = document.getElementById('updSummaryTxt');
+
+  studioCard.className = 'upd-card';
+  if (updateChecking) {
+    badge.className = 'badge b-blue';
+    badge.textContent = '检查中';
+    summary.textContent = '正在向 GitHub 查询最新正式版与官方 SHA-256 校验值...';
+  } else if (info.ok === false) {
+    studioCard.classList.add('warn');
+    badge.className = 'badge b-amber';
+    badge.textContent = '网络暂不可达';
+    summary.textContent = info.error || '暂时无法连接 GitHub，请检查代理或在设置中填写 GitHub 加速前缀。';
+  } else if (avail) {
+    studioCard.classList.add(gitManaged ? 'warn' : 'info');
+    badge.className = 'badge ' + (gitManaged ? 'b-amber' : 'b-blue');
+    badge.textContent = gitManaged ? 'Git 仓库模式' : (skipped ? '已跳过提醒' : '发现新版本');
+    if (info.block_reason) {
+      summary.textContent = info.block_reason;
+    } else {
+      const sz = info.asset_size ? `（约 ${(info.asset_size / 1024).toFixed(0)} KB` : '（';
+      const shaHint = info.expected_sha256 ? ` · SHA-256 ${info.expected_sha256.slice(0, 10)}…）` : '）';
+      summary.textContent = `检测到新版本 Tela Studio v${latVer} ${sz}${shaHint}，可一键校验下载并自动重启生效。`;
+    }
+  } else if (info.ok === true) {
+    studioCard.classList.add('ok');
+    badge.className = 'badge b-green';
+    badge.textContent = '已是最新版本';
+    summary.textContent = `当前 Tela Studio v${curVer} 已是最新正式版本。`;
+  } else {
+    badge.className = 'badge';
+    badge.textContent = '尚未检查';
+    summary.textContent = '点击「立即检查」可向 GitHub 获取最新正式版与校验信息。';
+  }
+
+  const notesWrap = document.getElementById('updNotesWrap');
+  const notesBox = document.getElementById('updNotesBox');
+  const hasNotes = !!(info.release_notes && info.release_notes.trim());
+  notesWrap.classList.toggle('hidden', !hasNotes);
+  if (hasNotes) notesBox.textContent = info.release_notes;
+
+  document.getElementById('btnApplyUpdate').classList.toggle('hidden', !info.can_self_update || pendingApply);
+  document.getElementById('btnApplyPending').classList.toggle('hidden', !pendingApply || gitManaged);
+  document.getElementById('btnSkipUpdate').classList.toggle('hidden', !(avail && !skipped));
+  document.getElementById('btnUnskipUpdate').classList.toggle('hidden', !(avail && skipped));
+  const relLink = document.getElementById('updReleaseLink');
+  if (relLink) relLink.href = info.release_url || localMeta.releases_url || 'https://github.com/panxxpan/Tela-H3-Studio/releases';
+
+  // Best Compatible Tela Engine Card
+  const tc = info.tela_compat || localMeta.tela_compat || {};
+  const telaCard = document.getElementById('updTelaCard');
+  const telaBadge = document.getElementById('updTelaBadge');
+  telaCard.className = 'upd-card';
+  const stMap = {
+    optimal: { cls: 'ok', bcls: 'b-green', lbl: '最佳兼容' },
+    compatible_upgradable: { cls: 'info', bcls: 'b-blue', lbl: '已兼容 · 可选升级' },
+    upgrade_required: { cls: 'warn', bcls: 'b-amber', lbl: '建议升级引擎' },
+    missing: { cls: 'err', bcls: 'b-red', lbl: '未检测到引擎' },
+    unknown: { cls: 'warn', bcls: 'b-amber', lbl: '版本未知' },
+  };
+  const m = stMap[tc.status] || { cls: '', bcls: '', lbl: '状态未知' };
+  if (m.cls) telaCard.classList.add(m.cls);
+  telaBadge.className = 'badge ' + m.bcls;
+  telaBadge.textContent = m.lbl;
+  document.getElementById('updTelaLocal').textContent = tc.tela_exists ? (tc.local_version ? 'v' + tc.local_version : '未知') : '未安装';
+  document.getElementById('updTelaBest').textContent = 'v' + (tc.best_version || '0.4.23');
+  document.getElementById('updTelaMin').textContent = 'v' + (tc.min_version || '0.4.21');
+  document.getElementById('updTelaSummary').textContent = tc.summary || '正在核对本机 Tela 引擎版本...';
+  const tLink = document.getElementById('updTelaLink');
+  if (tLink && tc.releases_url) tLink.href = tc.releases_url;
+
+  // Local Backups for 1-click Rollback
+  const backups = info.backups || localMeta.backups || [];
+  const bakWrap = document.getElementById('updBackupsWrap');
+  const bakList = document.getElementById('updBackupsList');
+  bakWrap.classList.toggle('hidden', backups.length === 0 || gitManaged);
+  if (backups.length && !gitManaged) {
+    bakList.innerHTML = backups.map(b => `
+      <div class="upd-bak-row">
+        <div style="min-width:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="badge b-blue mono" data-i18n-skip>v${esc(b.version || '?')}</span>
+          <span class="sub mono" data-i18n-skip>${esc(b.created_at || b.name)} · ${b.size_kb} KB</span>
+        </div>
+        <button type="button" class="btn btn-sm" data-backup="${esc(b.name)}" onclick="rollbackStudioUpdate(this.dataset.backup)">回滚并重启</button>
+      </div>`).join('');
+  }
+
+  const modeNote = document.getElementById('updModeNote');
+  if (modeNote) {
+    modeNote.textContent = gitManaged
+      ? 'Git 仓库保护模式：已禁用自动覆盖'
+      : (supervised ? '托管重启模式：更新后自动重启并刷新页面' : '独立进程模式：更新写入后请手动重启服务');
+  }
+}
+
+async function checkStudioUpdate(force = false, opts = {}) {
+  if (updateChecking) return;
+  updateChecking = true;
+  const btn = document.getElementById('btnCheckUpdate');
+  if (btn) btn.disabled = true;
+  if (document.getElementById('updateModal')?.classList.contains('open')) renderUpdateModal();
+  try {
+    const res = await apiJson(`/api/update/check?force=${force ? '1' : '0'}`);
+    updateInfo = res;
+    renderTopUpdatePill();
+    if (document.getElementById('updateModal')?.classList.contains('open')) renderUpdateModal();
+    if (!opts.silent) {
+      if (res.ok === false) toast(res.error || '暂时无法连接 GitHub');
+      else if (res.update_available) toast(`发现新版本 Tela Studio v${res.latest_version}`);
+      else toast(`当前已是最新版本 v${res.current_version}`);
+    }
+  } catch (err) {
+    if (!opts.silent) toast('检查更新失败：' + err.message);
+  } finally {
+    updateChecking = false;
+    if (btn) btn.disabled = false;
+    if (document.getElementById('updateModal')?.classList.contains('open')) renderUpdateModal();
+  }
+}
+
+async function startStudioUpdate() {
+  try {
+    await apiJson('/api/update/prepare', { method: 'POST', body: JSON.stringify({}) });
+    closeModal('updateModal');
+    startTaskWatch();
+    toast('开始下载并校验新版本，请勿关闭窗口...');
+  } catch (err) {
+    toast(err.message);
+  }
+}
+
+async function rollbackStudioUpdate(backupName) {
+  if (!backupName) return;
+  try {
+    const res = await apiJson('/api/update/rollback', {
+      method: 'POST',
+      body: JSON.stringify({ backup_name: backupName })
+    });
+    if (res.ready_to_restart) {
+      closeModal('updateModal');
+      await triggerUpdateRestart(res);
+    }
+  } catch (err) {
+    toast(err.message);
+  }
+}
+
+async function skipStudioUpdate() {
+  if (!updateInfo?.latest_version) return;
+  try {
+    await apiJson('/api/update/skip', {
+      method: 'POST',
+      body: JSON.stringify({ version: updateInfo.latest_version })
+    });
+    updateInfo.skipped = true;
+    renderTopUpdatePill();
+    renderUpdateModal();
+    toast(`已跳过 v${updateInfo.latest_version} 的顶栏提醒`);
+  } catch (err) { toast(err.message); }
+}
+
+async function unskipStudioUpdate() {
+  try {
+    await apiJson('/api/update/skip', { method: 'POST', body: JSON.stringify({ version: '' }) });
+    if (updateInfo) updateInfo.skipped = false;
+    renderTopUpdatePill();
+    renderUpdateModal();
+    toast('已恢复新版本提醒');
+  } catch (err) { toast(err.message); }
+}
+
+async function triggerUpdateRestart(prepResult = null) {
+  const overlay = document.getElementById('restartOverlay');
+  const titleEl = document.getElementById('restartTitle');
+  const descEl = document.getElementById('restartDesc');
+  const spinEl = document.getElementById('restartSpin');
+  const reloadBtn = document.getElementById('btnManualReload');
+  const targetVer = prepResult?.to_version ? ` v${prepResult.to_version}` : '';
+  if (overlay) overlay.classList.remove('hidden');
+  if (spinEl) spinEl.classList.remove('hidden');
+  if (reloadBtn) reloadBtn.classList.add('hidden');
+  if (titleEl) titleEl.textContent = `正在应用更新${targetVer}并重启 Tela Studio...`;
+  if (descEl) descEl.textContent = '请勿关闭黑色终端窗口，新版本就绪后页面将自动刷新。';
+
+  try {
+    const res = await apiJson('/api/update/restart', { method: 'POST' });
+    if (!res.supervised) {
+      if (spinEl) spinEl.classList.add('hidden');
+      if (titleEl) titleEl.textContent = '更新文件已安装完成';
+      if (descEl) descEl.textContent = res.message || '请在终端重新启动 Tela Studio 后点击下方刷新页面。';
+      if (reloadBtn) reloadBtn.classList.remove('hidden');
+      return;
+    }
+  } catch (err) {
+    if (overlay) overlay.classList.add('hidden');
+    toast('触发重启失败：' + err.message);
+    return;
+  }
+
+  // Wait for old worker to shut down, then poll until restarted worker responds
+  const deadline = Date.now() + 50000;
+  let sawDown = false;
+  await new Promise(r => setTimeout(r, 1200));
+  while (Date.now() < deadline) {
+    try {
+      const resp = await fetch('/api/status', { cache: 'no-store' });
+      if (resp.ok) {
+        const data = await resp.json().catch(() => null);
+        if (sawDown || (prepResult?.to_version && data?.version === prepResult.to_version)) {
+          window.location.reload();
+          return;
+        }
+      } else {
+        sawDown = true;
+      }
+    } catch {
+      sawDown = true;
+    }
+    await new Promise(r => setTimeout(r, 1000));
+  }
+  if (spinEl) spinEl.classList.add('hidden');
+  if (titleEl) titleEl.textContent = '等待服务重启超时';
+  if (descEl) descEl.textContent = '请检查终端窗口状态；若服务已启动，请点击下方按钮手动刷新。';
+  if (reloadBtn) reloadBtn.classList.remove('hidden');
+}
+
 /* ================= INIT ================= */
 window.addEventListener('DOMContentLoaded', async () => {
   await I18n.ready;
@@ -5133,6 +5597,9 @@ window.addEventListener('DOMContentLoaded', async () => {
   syncImgField('aspect', '9:16');
   syncSwapField('aspect', 'auto');
   await Promise.all([loadStatus(), loadRecipes(), loadGallery()]);
+  if (appStatus?.config?.auto_check_update !== false) {
+    checkStudioUpdate(false, { silent: true });
+  }
 });
 </script>
 </body>
