@@ -23,6 +23,8 @@ ROOT = Path(__file__).resolve().parents[1]
 TOP_LEVEL_FILES = (
     "README.md",
     "README.zh-CN.md",
+    "CHANGELOG.md",
+    "CHANGELOG.zh-CN.md",
     "LICENSE",
     "requirements.txt",
     "run_tela.py",
@@ -37,6 +39,8 @@ DOC_FILES = (
 REQUIRED_IN_ZIP = (
     "README.md",
     "README.zh-CN.md",
+    "CHANGELOG.md",
+    "CHANGELOG.zh-CN.md",
     "LICENSE",
     "requirements.txt",
     "run_tela.py",

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Tela Studio v0.3.6 — Visual Workbench & Production Backend for sfumato-ai/tela."""
+"""Tela Studio v0.3.7 — Visual Workbench & Production Backend for sfumato-ai/tela."""
 
 from __future__ import annotations
 
@@ -69,7 +69,7 @@ from studio.updater import (
     validate_update_archive,
 )
 
-STUDIO_VERSION = "0.3.6"
+STUDIO_VERSION = "0.3.7"
 RECOMMENDED_TELA_VERSION = "0.4.21"
 BEST_TELA_VERSION = "0.4.23"
 _UVICORN_SERVER: Any = None
@@ -88,9 +88,11 @@ for sub in ("images", "videos", "swaps", "uploads", "cache"):
 
 ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[a-zA-Z]|\x1b\].*?(?:\x07|\x1b\\)")
 HUD_UP_RE = re.compile(r"\x1b\[(\d+)A")
+HUD_DOWN_RE = re.compile(r"\x1b\[(\d+)B")
 HUD_HIDE_CURSOR = "\x1b[?25l"
 HUD_SHOW_CURSOR = "\x1b[?25h"
 HUD_EL = "\x1b[K"
+_SEG_TMP_RE = re.compile(r"_seg\d+\.mp4$", re.I)
 
 # Official 32-multiple video resolution ladder (0.38 ~ 2.0 MP, including Viggle Remake 480p & 0.57 MP)
 VIDEO_SIZE_MAP: dict[str, dict[str, str]] = {
@@ -1037,6 +1039,178 @@ def fmt_elapsed(sec: float) -> str:
     return f"{m} 分 {s:02d} 秒"
 
 
+class TelaHudParser:
+    """Stateful virtual-screen ANSI HUD parser for sfumato-ai/tela `--preview on`.
+
+    Handles full-frame redraws (`\\x1b[NA\\r` + N lines), in-place single-row patches
+    (`\\x1b[NA\\r<row>\\x1b[NB\\r` emitted by tela v0.4.x preview.cpp), cursor
+    hide/show delimiters (`\\x1b[?25l` / `\\x1b[?25h`), and pre-HUD single-line
+    status updates (`\\r...\\x1b[K`), without wiping preview frames or dropping
+    blank/border rows inside the HUD.
+    """
+
+    def __init__(
+        self,
+        on_hud: Any,
+        on_status: Any,
+        on_log: Any,
+        *,
+        emit_interval: float = 0.08,
+    ) -> None:
+        self.on_hud = on_hud
+        self.on_status = on_status
+        self.on_log = on_log
+        self.emit_interval = emit_interval
+        self.in_hud = False
+        self.rows: list[str] = []
+        self.cursor = 0
+        self.buf = ""
+        self.last_emit = 0.0
+        self._dirty = False
+
+    def _write_row(self, row: str, *, advance: bool) -> None:
+        if self.cursor < 0:
+            self.cursor = 0
+        while len(self.rows) < self.cursor:
+            self.rows.append("")
+        if self.cursor < len(self.rows):
+            self.rows[self.cursor] = row
+        else:
+            self.rows.append(row)
+        if advance:
+            self.cursor += 1
+        self._dirty = True
+
+    def _maybe_emit(self, *, force: bool = False) -> None:
+        if not self._dirty or not self.rows:
+            return
+        now = time.monotonic()
+        if force or self.cursor >= len(self.rows) or (now - self.last_emit) >= self.emit_interval:
+            self.on_hud(list(self.rows))
+            self.last_emit = now
+            self._dirty = False
+
+    def _enter_hud(self) -> None:
+        self.in_hud = True
+        self.rows = []
+        self.cursor = 0
+        self._dirty = False
+        self.on_status("")
+
+    def _exit_hud(self) -> None:
+        self._maybe_emit(force=True)
+        self.in_hud = False
+        self.on_status("")
+
+    def feed_char(self, ch: str) -> None:
+        if ch == "\n":
+            line = self.buf
+            self.buf = ""
+            if HUD_HIDE_CURSOR in line:
+                self._enter_hud()
+                line = line.replace(HUD_HIDE_CURSOR, "")
+            m_up = HUD_UP_RE.search(line)
+            if m_up:
+                if not self.in_hud:
+                    self.in_hud = True
+                    self.on_status("")
+                self.cursor = max(0, self.cursor - int(m_up.group(1)))
+                line = HUD_UP_RE.sub("", line).lstrip("\r")
+                if not line:
+                    return
+            has_show = HUD_SHOW_CURSOR in line
+            if has_show:
+                line = line.replace(HUD_SHOW_CURSOR, "")
+            if self.in_hud:
+                row = line.replace(HUD_EL, "").rstrip("\r")
+                if row or not has_show:
+                    self._write_row(row, advance=True)
+                self._maybe_emit(force=has_show)
+            else:
+                clean_chunk = line.replace(HUD_EL, "").rstrip("\r")
+                if clean_chunk.strip():
+                    self.on_log(clean_chunk, preserve_ansi=True)
+            if has_show:
+                self._exit_hud()
+            return
+
+        if ch == "\r":
+            seg = self.buf
+            self.buf = ""
+            if HUD_HIDE_CURSOR in seg:
+                self._enter_hud()
+                seg = seg.replace(HUD_HIDE_CURSOR, "")
+            has_show = HUD_SHOW_CURSOR in seg
+            if has_show:
+                seg = seg.replace(HUD_SHOW_CURSOR, "")
+
+            # In-place single-row patch: \x1b[NA\r<content>\x1b[NB\r
+            m_up = HUD_UP_RE.search(seg)
+            m_down = HUD_DOWN_RE.search(seg)
+            if m_up and not m_down:
+                if not self.in_hud:
+                    self.in_hud = True
+                    self.on_status("")
+                self.cursor = max(0, self.cursor - int(m_up.group(1)))
+                rest = HUD_UP_RE.sub("", seg).replace(HUD_EL, "")
+                if rest:
+                    self._write_row(rest, advance=False)
+                    self._maybe_emit(force=True)
+            elif m_down and self.in_hud:
+                if m_up:
+                    self.cursor = max(0, self.cursor - int(m_up.group(1)))
+                    seg = HUD_UP_RE.sub("", seg)
+                    m_down = HUD_DOWN_RE.search(seg)
+                before = seg[: m_down.start()] if m_down else seg
+                row = before.replace(HUD_EL, "")
+                if row:
+                    self._write_row(row, advance=False)
+                if m_down:
+                    self.cursor = min(len(self.rows), self.cursor + int(m_down.group(1)))
+                self._maybe_emit(force=True)
+            elif self.in_hud:
+                row = seg.replace(HUD_EL, "")
+                if row:
+                    self._write_row(row, advance=False)
+                    self._maybe_emit(force=True)
+            elif HUD_EL in seg or seg.strip():
+                status_txt = seg.replace(HUD_EL, "")
+                if HUD_EL in seg:
+                    self.on_status(status_txt if status_txt.strip() else "")
+
+            if has_show:
+                self._exit_hud()
+            return
+
+        self.buf += ch
+        if self.buf.endswith(HUD_HIDE_CURSOR):
+            self.buf = self.buf[: -len(HUD_HIDE_CURSOR)]
+            self._enter_hud()
+        elif self.buf.endswith(HUD_SHOW_CURSOR):
+            prefix = self.buf[: -len(HUD_SHOW_CURSOR)].replace(HUD_EL, "")
+            self.buf = ""
+            if self.in_hud and prefix:
+                self._write_row(prefix, advance=True)
+            self._exit_hud()
+        elif not self.in_hud and self.buf.endswith(HUD_EL):
+            status_txt = self.buf[: -len(HUD_EL)]
+            self.on_status(status_txt if status_txt.strip() else "")
+            self.buf = ""
+
+    def feed(self, text: str) -> None:
+        for ch in text:
+            self.feed_char(ch)
+
+    def flush(self) -> None:
+        if self.buf.strip():
+            if self.in_hud:
+                self._write_row(self.buf.replace(HUD_EL, ""), advance=True)
+            else:
+                self.on_log(self.buf.replace(HUD_EL, ""), preserve_ansi=True)
+        self.buf = ""
+        self._maybe_emit(force=True)
+
+
 class TaskManager:
     def __init__(self) -> None:
         self.lock = threading.Lock()
@@ -1222,106 +1396,26 @@ class TaskManager:
 
         buf = ""
         last_cr_emit = 0.0
-        in_hud = False
-        hud_rows: list[str] = []
-        hud_expected_rows = 0
-        last_hud_emit = 0.0
+        hud_parser = (
+            TelaHudParser(
+                on_hud=self.update_hud,
+                on_status=self.update_hud_status,
+                on_log=self.log,
+            )
+            if capture_tela_hud
+            else None
+        )
         while True:
             ch = stream.read(1)
             if not ch:
-                if hud_rows:
-                    self.update_hud(hud_rows)
-                    hud_rows = []
-                if buf.strip():
-                    self.log(buf, preserve_ansi=capture_tela_hud)
+                if hud_parser is not None:
+                    hud_parser.flush()
+                elif buf.strip():
+                    self.log(buf, preserve_ansi=False)
                 break
 
-            if capture_tela_hud:
-                if ch == "\n":
-                    line = buf
-                    buf = ""
-                    if HUD_HIDE_CURSOR in line:
-                        in_hud = True
-                        hud_rows = []
-                        hud_expected_rows = 0
-                        self.update_hud_status("")
-                        line = line.replace(HUD_HIDE_CURSOR, "")
-                    m_up = HUD_UP_RE.search(line)
-                    if m_up:
-                        if hud_rows:
-                            self.update_hud(hud_rows)
-                        in_hud = True
-                        hud_expected_rows = int(m_up.group(1))
-                        hud_rows = []
-                        line = HUD_UP_RE.sub("", line).lstrip("\r")
-                        if not line:
-                            continue
-                    has_show = HUD_SHOW_CURSOR in line
-                    if has_show:
-                        line = line.replace(HUD_SHOW_CURSOR, "")
-
-                    if in_hud and (HUD_EL in line or "▀" in line):
-                        row = line.replace(HUD_EL, "").rstrip("\r")
-                        hud_rows.append(row)
-                        now = time.monotonic()
-                        if hud_expected_rows > 0:
-                            if len(hud_rows) >= hud_expected_rows:
-                                self.update_hud(hud_rows)
-                                last_hud_emit = now
-                        elif now - last_hud_emit >= 0.08:
-                            self.update_hud(hud_rows)
-                            last_hud_emit = now
-                    else:
-                        if in_hud:
-                            if hud_rows:
-                                self.update_hud(hud_rows)
-                            in_hud = False
-                        clean_chunk = line.replace(HUD_EL, "")
-                        if clean_chunk.strip():
-                            self.log(clean_chunk, preserve_ansi=True)
-
-                    if has_show:
-                        if hud_rows:
-                            self.update_hud(hud_rows)
-                        in_hud = False
-                        self.update_hud_status("")
-                elif ch == "\r":
-                    m_up = HUD_UP_RE.search(buf)
-                    if m_up:
-                        if hud_rows:
-                            self.update_hud(hud_rows)
-                        in_hud = True
-                        hud_expected_rows = int(m_up.group(1))
-                        hud_rows = []
-                        buf = ""
-                    elif HUD_SHOW_CURSOR in buf:
-                        if hud_rows:
-                            self.update_hud(hud_rows)
-                        in_hud = False
-                        self.update_hud_status("")
-                        buf = ""
-                    elif not in_hud and HUD_EL in buf:
-                        status_txt = buf.replace(HUD_EL, "")
-                        self.update_hud_status(status_txt if status_txt.strip() else "")
-                        buf = ""
-                else:
-                    buf += ch
-                    if buf.endswith(HUD_HIDE_CURSOR):
-                        in_hud = True
-                        hud_rows = []
-                        hud_expected_rows = 0
-                        self.update_hud_status("")
-                        buf = buf[: -len(HUD_HIDE_CURSOR)]
-                    elif buf.endswith(HUD_SHOW_CURSOR):
-                        if hud_rows:
-                            self.update_hud(hud_rows)
-                        in_hud = False
-                        self.update_hud_status("")
-                        buf = buf[: -len(HUD_SHOW_CURSOR)]
-                    elif not in_hud and buf.endswith(HUD_EL):
-                        status_txt = buf[: -len(HUD_EL)]
-                        self.update_hud_status(status_txt if status_txt.strip() else "")
-                        buf = ""
+            if hud_parser is not None:
+                hud_parser.feed_char(ch)
             else:
                 if ch == "\n":
                     if buf.strip():
@@ -5837,16 +5931,19 @@ def _write_output_meta(out_path: Path, payload: dict[str, Any]) -> None:
 
 
 @app.get("/api/gallery")
-def api_gallery() -> dict[str, Any]:
+def api_gallery(kind: str = "") -> dict[str, Any]:
+    want = (kind or "").strip().lower()
     items: list[dict[str, Any]] = []
-    for folder, kind in (("swaps", "swap"), ("videos", "video"), ("images", "image")):
+    for folder, item_kind in (("swaps", "swap"), ("videos", "video"), ("images", "image")):
+        if want in ("swap", "video", "image") and item_kind != want:
+            continue
         d = OUTPUT_DIR / folder
         if not d.is_dir():
             continue
         for p in d.iterdir():
             if p.suffix.lower() not in (".png", ".jpg", ".webp", ".mp4"):
                 continue
-            if p.name.endswith("_orig_ref.mp4"):
+            if p.name.endswith("_orig_ref.mp4") or _SEG_TMP_RE.search(p.name):
                 continue
             orig_pair = d / f"{p.stem}_orig_ref.mp4"
             meta_file = p.with_suffix(".meta.json")
@@ -5857,7 +5954,7 @@ def api_gallery() -> dict[str, Any]:
                 except Exception:
                     meta_obj = {}
             items.append({
-                "kind": kind,
+                "kind": item_kind,
                 "name": p.name,
                 "path": str(p),
                 "url": f"/outputs/{folder}/{p.name}",
@@ -6722,7 +6819,7 @@ def _worker_gen_image(req: ImageGenReq, cfg: dict[str, Any], doc: dict[str, Any]
         TASKS.log(f"执行超清生图 ({size}, 命中默认原生 H3-Image 底座: {final_ckpt}, 参考图={len(refs)}) ...")
     else:
         TASKS.log(f"执行超清生图 ({size}, 未检测到 H3-Image 底座，已自动降级使用视频底座出单帧: {final_ckpt}, 参考图={len(refs)}) ...")
-    rc = TASKS.run_cmd(plan["cmd"], env={"TELA_PREVIEW_PROTO": "ansi", "NO_COLOR": ""}, capture_tela_hud=True)
+    rc = TASKS.run_cmd(plan["cmd"], env={"TELA_PREVIEW_PROTO": "ansi", "TERM": "xterm-256color", "NO_COLOR": ""}, capture_tela_hud=True)
     if rc != 0 or not out_path.is_file():
         raise RuntimeError(f"生图失败：{TASKS.last_tela_error() or '请点击上方日志查看详情'}")
 
@@ -6822,7 +6919,7 @@ def _worker_gen_video(req: VideoGenReq, cfg: dict[str, Any], doc: dict[str, Any]
         TASKS.log(f"▶ 启用长视频 Context Window 分窗渲染 (窗口={eff['window_frames']}帧, 重叠={eff['window_overlap']}帧)")
 
     TASKS.log(f"执行视频渲染 (子模式={submode}, 底座={effective_ckpt}, 尺寸={target_size}, 目标={req.seconds:g}秒 → 对齐 {frames}帧/{frames/24.0:.2f}秒) ...")
-    rc = TASKS.run_cmd(plan["cmd"], env={"TELA_PREVIEW_PROTO": "ansi", "NO_COLOR": ""}, capture_tela_hud=True)
+    rc = TASKS.run_cmd(plan["cmd"], env={"TELA_PREVIEW_PROTO": "ansi", "TERM": "xterm-256color", "NO_COLOR": ""}, capture_tela_hud=True)
     if rc != 0 or not out_path.is_file():
         raise RuntimeError(f"视频生成失败：{TASKS.last_tela_error() or '请点击上方日志查看详情'}")
 
@@ -6981,7 +7078,7 @@ def _worker_gen_swap(req: SwapGenReq, cfg: dict[str, Any], doc: dict[str, Any]) 
         TASKS.log(f"▶ 启用长视频分窗换人 (时长={clip_dur:.1f}s, 窗口={eff['window_frames']}帧, 重叠={eff['window_overlap']}帧)")
 
     TASKS.log(f"第 2/2 步：启动 Tela 角色替换 ({target_size}, 片段={clip_dur:.1f}s) ...")
-    rc = TASKS.run_cmd(plan["cmd"], env={"TELA_PREVIEW_PROTO": "ansi", "NO_COLOR": ""}, capture_tela_hud=True)
+    rc = TASKS.run_cmd(plan["cmd"], env={"TELA_PREVIEW_PROTO": "ansi", "TERM": "xterm-256color", "NO_COLOR": ""}, capture_tela_hud=True)
     if rc != 0 or not out_path.is_file():
         raise RuntimeError(f"换人渲染失败：{TASKS.last_tela_error() or '请点击上方日志查看详情'}")
 
