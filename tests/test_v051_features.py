@@ -450,5 +450,119 @@ class FfmpegAndPathInstallerTests(unittest.TestCase):
                 self.assertEqual(store["Path"][0], prev_val)
 
 
+class AntiRepetitionAndReleaseV041Tests(unittest.TestCase):
+    def test_five_ref_15s_20s_locks_single_pass_and_blocks_unsafe_false_ok(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            mdir = Path(tmp) / "models"
+            _write_dit_safetensors(mdir / "diffusion_models" / "minimax-h3-ref2va-int4.safetensors")
+            cfg = _dummy_cfg(mdir)
+            doc_24g = _dummy_doc(vram_total_gb=24.0, vram_free_gb=22.0, gpu_cc=89, is_blackwell=False)
+            doc_16g = _dummy_doc(vram_total_gb=16.0, vram_free_gb=14.0, gpu_cc=89, is_blackwell=False)
+
+            for doc_case, mp_case, sec_list in (
+                (doc_24g, "0.98", (15.0, 20.0)),
+                (doc_16g, "0.5", (15.0, 20.0)),
+                (doc_16g, "0.98", (15.0,)),
+            ):
+                for sec in sec_list:
+                    req = studio_app.VideoGenReq(
+                        video_submode="multiref",
+                        ref_items=[f"ref{i}.png" for i in range(5)],
+                        prompt="Cinematographic tracking shot of <Picture 1> through the rain.",
+                        seconds=sec,
+                        mp=mp_case,
+                        window_mode="auto",
+                    )
+                    plan = studio_app.compile_video_plan(req, cfg, doc_case, is_preview=True)
+                    self.assertFalse(plan["has_errors"], plan["conflicts"])
+                    self.assertFalse(plan["effective"]["use_window"])
+                    self.assertTrue(plan["vram_plan"]["single_pass_locked"], plan["vram_plan"])
+                    cmd = plan["cmd"]
+                    self.assertIn("--vram-budget", cmd)
+                    self.assertIn("--window-frames", cmd)
+                    wf_val = int(cmd[cmd.index("--window-frames") + 1])
+                    self.assertGreaterEqual(wf_val, plan["effective"]["frames"])
+                    self.assertEqual((wf_val - 5) % 17, 0)
+
+            # Heavy 16G 0.98MP 20s / 8G 1.5MP 20s with 5 refs exceeds single-pass stream floor -> never lock & never claim green ok
+            doc_8g = _dummy_doc(vram_total_gb=8.0, vram_free_gb=6.8, commit_avail_gb=48.0, gpu_cc=89, is_blackwell=False)
+            for doc_tight, mp_tight, sec_tight in ((doc_16g, "0.98", 20.0), (doc_8g, "1.5", 20.0)):
+                req_heavy = studio_app.VideoGenReq(
+                    video_submode="multiref",
+                    ref_items=[f"ref{i}.png" for i in range(5)],
+                    prompt="Heavy shot",
+                    seconds=sec_tight,
+                    mp=mp_tight,
+                    window_mode="auto",
+                )
+                heavy_plan = studio_app.compile_video_plan(req_heavy, cfg, doc_tight, is_preview=True)
+                self.assertFalse(heavy_plan["vram_plan"]["single_pass_locked"])
+                self.assertNotIn("--window-frames", heavy_plan["cmd"])
+                self.assertNotEqual(heavy_plan["vram_plan"]["level"], "ok")
+                self.assertTrue(
+                    any(c["id"] in ("small_vram_single_pass_tight", "tela_auto_window_risk") for c in heavy_plan["conflicts"]),
+                    heavy_plan["conflicts"],
+                )
+
+            # Multi-video ref (>=2 videos) MUST never emit --window-frames
+            req_mv = studio_app.VideoGenReq(
+                video_submode="multiref",
+                ref_items=["clip1.mp4", "clip2.mp4"],
+                prompt="Two actors walk",
+                seconds=15.0,
+                window_mode="off",
+            )
+            mv_plan = studio_app.compile_video_plan(req_mv, cfg, doc_16g, is_preview=True)
+            self.assertNotIn("--window-frames", mv_plan["cmd"])
+
+    def test_long_video_30s_60s_120s_auto_beats_and_guards(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            mdir = Path(tmp) / "models"
+            _write_dit_safetensors(mdir / "diffusion_models" / "minimax-h3-ref2va-int4.safetensors")
+            cfg = _dummy_cfg(mdir)
+            doc = _dummy_doc()
+
+            for sec in (30.0, 60.0, 120.0):
+                rec = studio_app.recommend_long_video_beats(sec)
+                self.assertGreaterEqual(rec, 4 if sec == 30.0 else 9)
+                self.assertEqual(studio_app._detect_requested_window_beats("One continuous street shot", sec), rec)
+
+                # Unsplit long video -> L4 error + 1-click AI split fix
+                req_bad = studio_app.VideoGenReq(prompt="One continuous shot", seconds=sec, window_mode="auto")
+                bad_plan = studio_app.compile_video_plan(req_bad, cfg, doc, is_preview=True)
+                self.assertTrue(bad_plan["has_errors"], bad_plan["conflicts"])
+                self.assertTrue(any(c["id"] == "long_video_requires_prompt_beats" and c["hard"] for c in bad_plan["conflicts"]))
+
+                # Properly split with recommended || beats -> valid multi-window with <=209f per window
+                split_prompt = " || ".join(f"Beat {i + 1} progression" for i in range(rec))
+                req_ok = studio_app.VideoGenReq(prompt=split_prompt, seconds=sec, window_mode="auto")
+                ok_plan = studio_app.compile_video_plan(req_ok, cfg, doc, is_preview=True)
+                self.assertFalse(ok_plan["has_errors"], ok_plan["conflicts"])
+                self.assertTrue(ok_plan["effective"]["use_window"])
+                self.assertLessEqual(ok_plan["effective"]["window_frames"], studio_app.MAX_RECOMMENDED_WINDOW_FRAMES)
+
+            # Too few || beats on 60s -> window > 532f -> blocked
+            req_few = studio_app.VideoGenReq(prompt="First half || Second half", seconds=60.0, window_mode="auto")
+            few_plan = studio_app.compile_video_plan(req_few, cfg, doc, is_preview=True)
+            self.assertTrue(any(c["id"] == "window_per_beat_too_long" and c["hard"] for c in few_plan["conflicts"]), few_plan["conflicts"])
+
+    def test_runtime_auto_window_log_warning_and_v041_version_sync(self):
+        tm = studio_app.TaskManager()
+        tm.log("tela: context windowing enabled (single-pass needs ~14.8 GiB > 12.0 GiB VRAM budget; 4 windows of 141f, blend=auto).")
+        tm.log("tela: warning: prompt has 1 beats for 4 context windows (using the full prompt for all 4 windows).")
+        joined = "\n".join(tm.history)
+        self.assertIn("context windowing enabled", joined)
+        self.assertIn("自动切分了时间窗", joined)
+        self.assertIn("多出窗口将复用原提示词", joined)
+
+        root = Path(__file__).resolve().parents[1]
+        self.assertEqual(studio_app.STUDIO_VERSION, "0.4.1")
+        bat_txt = (root / "启动Tela创作中台.bat").read_text(encoding="utf-8")
+        self.assertIn("Tela Studio v0.4.1", bat_txt)
+        for loc in ("en.json", "zh-CN.json", "zh-TW.json"):
+            data = json.loads((root / "studio/static/locales" / loc).read_text(encoding="utf-8"))
+            self.assertIn("v0.4.1", data["bootstrap.title"], loc)
+
+
 if __name__ == "__main__":
     unittest.main()

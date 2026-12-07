@@ -6,6 +6,16 @@
 
 ---
 
+## v0.4.1（2026-12-07）
+
+### 修复与优化
+- **全时长（5s–120s+）多参考图防提示词/剧情重复修复**：
+  - **根因定位**：当「5 张参考图 + 15–20s」等高负载场景叠加 `--vram-budget`（小显存默认预算或防爆流式自动触发）且未显式传入 `--window-frames` 时，`tela.exe` 会在内部静默开启 MultiDiffusion 分窗并打印 `using the full prompt for all N windows`，造成同一个提示词动作在多段内反复重演；超过 22 秒（30s–120s+）时若未写成多段 `||` 同样会重演或触碰时序与显存上限。
+  - **修复（`≤22s`）**：新增 `estimate_tela_single_pass_gb` 与 `resolve_effective_vram_budget_gb` 对齐引擎阈值；在按块流式安全区间内为单段视频自动传入 `--window-frames <ceil_17k+5>` 锁定单窗直出（既保留 `--vram-budget` 流式卸载又彻底杜绝静默切窗，同时自动避开多视频/重绘/故事板）；显存确不足时撤下虚假绿灯并提示降分辨率或拆 `||`。
+  - **修复（`>22s`，覆盖 30s–120s+）**：升级 `_detect_requested_window_beats` 与前端 `aiVideoPrompt`，超 22 秒自动按单窗 ≤8.7s（`recommend_long_video_beats`）规划递进式 `||` 分段；将无 `||` 的长视频与单窗超 22 秒的配置升级为前置 L4 拦截，支持「AI 按时长自动拆 || 分段」一键扩写；并在 `TaskManager.log` 中捕获引擎自动分窗警告实时提醒。
+- **新手模式换人补齐「原片防残留柔化」**：在新手模式换人区补全 `原片防残留柔化` 下拉选择，并与专业模式（`syncSwapField`）、Viggle Remake 自动隐藏、AI 润色及历史作品复用完全同步。
+- **修复全局拖放上传素材直接跳开浏览器问题（[Issue #12](https://github.com/panxxpan/Tela-H3-Studio/issues/12)）**：拦截全局 `dragenter` / `dragover` / `drop` 默认事件避免 Edge/Chrome 直接打开 `file://` 本地文件，并完成虚线上传框与文件类型校验绑定。感谢 **[@eokoo](https://github.com/eokoo)** 提交 Issue #12 反馈。
+
 ## v0.4.0 (2026-12-07)
 
 - **全面接入 `tela v0.4.22–v0.5.1 (ABI v4)` 新特性与 L0–L6 防冲突门禁**：

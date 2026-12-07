@@ -1,14 +1,14 @@
-# Tela Studio v0.4.0
+# Tela Studio v0.4.1
 
 [![多语言支持 / Language Support: English · 简体中文 · 繁體中文](https://img.shields.io/badge/Language-EN%20%7C%20%E7%AE%80%E4%BD%93%20%7C%20%E7%B9%81%E9%AB%94-blue)](#多语言支持--language-support)
-[![Release: v0.4.0](https://img.shields.io/badge/Release-v0.4.0-2563EB)](https://github.com/panxxpan/Tela-H3-Studio/releases)
+[![Release: v0.4.1](https://img.shields.io/badge/Release-v0.4.1-2563EB)](https://github.com/panxxpan/Tela-H3-Studio/releases)
 [![最佳兼容引擎: tela v0.5.1](https://img.shields.io/badge/Best%20Engine-tela%20v0.5.1-10B981)](https://github.com/sfumato-ai/tela/releases)
 
 [English](./README.md) | **简体中文** | [完整更新日志](./CHANGELOG.zh-CN.md)
 
 Tela Studio 是 [sfumato-ai/tela](https://github.com/sfumato-ai/tela) 的第三方图形界面。`tela` 是在本机用 MiniMax-H3（Ref2VA / FL2VA / H3-Image）与 Viggle Remake 系列模型生成视频、人物替换、视频编辑与超清图像的纯 C++/CUDA 引擎，Tela Studio 将它封装为简洁的本地工作台，提供**新手模式**与**专业模式**双工作区、**浅色/暗色主题切换**、**简体 / 繁體 / English 三语切换**以及**多显卡设备选择（`--device`）**。
 
-![Tela Studio v0.4.0 主界面](./docs/screenshots/tela-studio-main.png)
+![Tela Studio v0.4.1 主界面](./docs/screenshots/tela-studio-main.png)
 
 > 本仓库仅包含界面层代码：`studio/` 文件夹、`启动Tela创作中台.bat`、双语词典与构建工具。`tela` 主程序、CUDA 运行库和模型权重都不在里面，请按下方步骤准备。本项目为非官方独立作品，与 Sfumato AI 无隶属关系。
 
@@ -23,10 +23,12 @@ Tela Studio 的**新手模式**和**专业模式**均支持简体中文、繁體
 - 语言切换仅影响界面显示，模型标识、用户提示词、CLI 参数和推理载荷保持完全一致。
 - 了解本地化架构、上游更新后的翻译审计流程及添加新语言的方法，请参阅[本地化文档](./docs/I18N.md)。
 
-## 最新更新（v0.4.0）
+## 最新更新（v0.4.1）
 
-- **暗色模式、分页式全局设置与繁體中文（[PR #11](https://github.com/panxxpan/Tela-H3-Studio/pull/11)）**：新增护眼**深色 / 浅色 / 跟随系统**三态外观与顶栏快捷切换，将冗长的全局设置整理为**模型与显存 / AI 与 FFmpeg / MCP 与外观 / 软件更新** 4 个清晰分页，并完整合入 **繁體中文**界面支持与 `v0.4.0` 全量翻译。
-- **全面适配 `tela v0.4.22–v0.5.1 (ABI v4)` 与完整版 FFmpeg 自动写入 `PATH`**：支持 4-bit Qwen3-VL（`W4A8` / `NVFP4 AWQ`）及文本编码器本地压制、Viggle INT4 / NVFP4 轻量版及 `--refmod` 零散图直跑、多视频参考（`<Video 1..16>`）、视频/静帧局部重绘与 `--facefix`、RefMod 编译、`--shots` 故事板、`warmup` 无缝预热、`--gpu-limit` 温控、BtbN GPL 完整 FFmpeg 一键下载写 `PATH`，以及 [Issue #7](https://github.com/panxxpan/Tela-H3-Studio/issues/7) & [PR #10](https://github.com/panxxpan/Tela-H3-Studio/pull/10) 修复。
+- **全时长（5s–120s+）多参考图防重复修复**：定位并修复「5 张参考图 + 15–20s」在 `--vram-budget` 下触发 `tela.exe` 内部静默切窗导致提示词重复的问题——`≤22s` 在按块流式安全前提下自动锁定单窗 `--window-frames`；`>22s`（`30s–120s+`）自动启用 AI `||` 分段写词、前置 L4/L5 冲突拦截与一键 AI 自动拆段，并增加引擎切窗实时日志提醒。
+- **新手模式换人补齐「原片防残留柔化」**：在新手模式「换人」卡片补全 `原片防残留柔化` 控制项（与专业模式实时同步，按 Ref2VA / Viggle 引擎自动显隐并接入 AI 润色与历史复用）。
+- **修复全局文件拖放上传跳转浏览器（[Issue #12](https://github.com/panxxpan/Tela-H3-Studio/issues/12)）**：拦截桌面文件拖入页面触发 Edge/Chrome 直接打开 `file://` 的默认行为，完整恢复虚线上传区拖放上传与类型校验（感谢 **[@eokoo](https://github.com/eokoo)** 反馈）。
+- **前期 `v0.4.0` 重点更新**：新增护眼暗色模式与 4 分页设置、合并繁體中文（[PR #11](https://github.com/panxxpan/Tela-H3-Studio/pull/11)）、全面支持 `tela v0.5.1 (ABI v4)` 与完整版 FFmpeg 自动写入 `PATH`。
 
 > 更多历史更新：请查看 **[CHANGELOG.zh-CN.md](./CHANGELOG.zh-CN.md)**（[English Changelog](./CHANGELOG.md)）。
 
@@ -41,7 +43,7 @@ Tela Studio 的**新手模式**和**专业模式**均支持简体中文、繁體
 
 ## 安装
 
-1. 前往 [Releases](https://github.com/panxxpan/Tela-H3-Studio/releases) 下载 `Tela-H3-Studio-v0.4.0.zip`（或点 Code → Download ZIP）并解压。
+1. 前往 [Releases](https://github.com/panxxpan/Tela-H3-Studio/releases) 下载 `Tela-H3-Studio-v0.4.1.zip`（或点 Code → Download ZIP）并解压。
 2. 把 `studio/` 文件夹、`run_tela.py` 和 `启动Tela创作中台.bat` 放进 `tela` 解压目录，与 `bin` 同级：
 
    ```text
@@ -77,6 +79,7 @@ Tela Studio 的**新手模式**和**专业模式**均支持简体中文、繁體
 
 感谢社区伙伴与上游项目对 Tela Studio 的贡献与支持：
 
+- **[@eokoo](https://github.com/eokoo)** — 反馈本地素材拖放上传触发浏览器跳转的问题并协助定位，修复合入 `v0.4.1`（[Issue #12](https://github.com/panxxpan/Tela-H3-Studio/issues/12)）。
 - **[@BIGWOO](https://github.com/BIGWOO)** — 贡献繁體中文（`繁體中文`）界面本地化支持（[PR #11](https://github.com/panxxpan/Tela-H3-Studio/pull/11)）。
 - **爱鼓捣的大白（微信一群）** — 贡献多项实测稳定性与交互优化并合入 `v0.3.5` 与 `v0.3.7`：`run_tela.py` 解决 ComfyUI 便携包 `._pth` 启动隔离、日志 SSE 重连与贴底滚动、任务总耗时、自动 LoRA 白名单、`runtime_mixed` 隔离、空描述换人防退回提示词、专业模式顶部横向管线条、`@` 素材引用补全、参考图灯箱预览及分栏作品墙思路。
 - **[@xiyunyun](https://github.com/xiyunyun)** — 贡献 Windows 上传中文/非 ASCII 文件名纯 ASCII 化修复，彻底避免 `ffprobe` 与 `tela` 路径解析报错（[PR #3](https://github.com/panxxpan/Tela-H3-Studio/pull/3)）。

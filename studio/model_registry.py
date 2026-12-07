@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Model registry, safetensors compatibility inspector, and bundle resolver for Tela Studio v0.4.0 (tela v0.5.1 / abi v4)."""
+"""Model registry, safetensors compatibility inspector, and bundle resolver for Tela Studio v0.4.1 (tela v0.5.1 / abi v4)."""
 
 from __future__ import annotations
 

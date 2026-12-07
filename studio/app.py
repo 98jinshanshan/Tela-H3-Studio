@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Tela Studio v0.4.0 — Visual Workbench & Production Backend for sfumato-ai/tela v0.5.1 (abi v4)."""
+"""Tela Studio v0.4.1 — Visual Workbench & Production Backend for sfumato-ai/tela v0.5.1 (abi v4)."""
 
 from __future__ import annotations
 
@@ -88,7 +88,7 @@ from studio.mcp_server import (
     resolve_opaque_media_id,
 )
 
-STUDIO_VERSION = "0.4.0"
+STUDIO_VERSION = "0.4.1"
 RECOMMENDED_TELA_VERSION = "0.5.1"
 BEST_TELA_VERSION = "0.5.1"
 _UVICORN_SERVER: Any = None
@@ -1164,6 +1164,34 @@ def compute_vram_budget_flags(
     return tail
 
 
+def _parse_vram_budget_gb(flag_val: str) -> float:
+    s = (flag_val or "").strip().lower()
+    if s.endswith("mb"):
+        try:
+            return round(float(s[:-2]) / 1024.0, 2)
+        except ValueError:
+            return 0.0
+    if s.endswith("gb"):
+        try:
+            return float(s[:-2])
+        except ValueError:
+            return 0.0
+    return 0.0
+
+
+def resolve_effective_vram_budget_gb(
+    vram_total_gb: float,
+    vram_policy: str,
+    explicit_budget: str = "",
+) -> float:
+    """Returns the effective --vram-budget GiB passed to tela.exe (0.0 when uncapped)."""
+    flags = compute_vram_budget_flags(vram_total_gb, vram_policy, explicit_budget)
+    for idx, tok in enumerate(flags):
+        if tok == "--vram-budget" and idx + 1 < len(flags):
+            return _parse_vram_budget_gb(flags[idx + 1])
+    return 0.0
+
+
 _DOCTOR_CACHE_LOCK = threading.Lock()
 _DOCTOR_CACHE: dict[str, Any] = {"ts": 0.0, "models_dir": "", "device": -1, "data": None}
 
@@ -1679,6 +1707,19 @@ class TaskManager:
             self._record_hud_milestone(plain)
         self._broadcast({"hud_status": self.hud_status})
 
+    def _append_log_line(self, line: str, preserve_ansi: bool = False, raw_msg: str = "") -> None:
+        self.history.append(line)
+        try:
+            with open(DEBUG_LOG_FILE, "a", encoding="utf-8") as lf:
+                lf.write(line + "\n")
+        except OSError:
+            pass
+        payload: dict[str, Any] = {"line": line}
+        if preserve_ansi and "\x1b[" in raw_msg:
+            prefix = line[: len(line) - len(ANSI_RE.sub("", raw_msg).rstrip("\r\n"))]
+            payload["ansi"] = f"{prefix}{raw_msg.rstrip(chr(13) + chr(10))}"
+        self._broadcast(payload)
+
     def log(self, msg: str, is_progress_cr: bool = False, preserve_ansi: bool = False) -> None:
         clean = ANSI_RE.sub("", msg).rstrip("\r\n")
         if not clean.strip():
@@ -1686,18 +1727,18 @@ class TaskManager:
         ts = datetime.datetime.now().strftime("%H:%M:%S")
         prefix = f"[{ts}] [进度] " if is_progress_cr else f"[{ts}] "
         line = f"{prefix}{clean}"
-        self.history.append(line)
         self.progress_text = clean[:140]
         QUEUE_CTRL.update_active_progress(self.progress_text)
-        try:
-            with open(DEBUG_LOG_FILE, "a", encoding="utf-8") as lf:
-                lf.write(line + "\n")
-        except OSError:
-            pass
-        payload: dict[str, Any] = {"line": line}
-        if preserve_ansi and "\x1b[" in msg:
-            payload["ansi"] = f"{prefix}{msg.rstrip(chr(13) + chr(10))}"
-        self._broadcast(payload)
+        self._append_log_line(line, preserve_ansi=preserve_ansi, raw_msg=msg)
+        low = clean.lower()
+        if "context windowing enabled" in low:
+            self._append_log_line(
+                f"{prefix}⚠ 提示：tela 引擎因显存预算上限自动切分了时间窗，建议提高显存预设、减少参考图或降低分辨率，或用 || 分段写作避免重复。"
+            )
+        elif "using the full prompt for all" in low or "last beat will repeat" in low:
+            self._append_log_line(
+                f"{prefix}⚠ 提示：当前时间窗数多于 || 提示词段数，多出窗口将复用原提示词；长视频建议用 || 拆分各段剧情。"
+            )
 
     def _begin_task_runtime(self, task_type: str, title: str) -> None:
         with self.lock:
@@ -2086,6 +2127,49 @@ def count_prompt_window_beats(prompt: str) -> int:
     return max(1, len(parts))
 
 
+MAX_SAFE_SINGLE_PASS_SECONDS = 22.0
+MAX_RECOMMENDED_WINDOW_FRAMES = 209  # 17*12 + 5 (~8.7s per window)
+HARD_SINGLE_WINDOW_FRAMES = 532      # ~22.1s temporal RoPE limit
+
+
+def ceil_h3_window_frames(frames: int) -> int:
+    """Returns smallest valid MiniMax-H3 17k+5 window size >= frames to lock true single-pass mode."""
+    k = max(4, int(math.ceil(max(0, int(frames) - 5) / 17.0)))
+    return 17 * k + 5
+
+
+def recommend_long_video_beats(
+    seconds: float,
+    window_frames: int = MAX_RECOMMENDED_WINDOW_FRAMES,
+    window_overlap: int = 39,
+) -> int:
+    """Recommends non-repeating || beat count so long videos (>22s) fit safe <=8.7s context windows."""
+    sec = float(seconds or 5.0)
+    if sec <= MAX_SAFE_SINGLE_PASS_SECONDS:
+        return 1
+    frames = seconds_to_h3_frames(sec)
+    wf = snap_h3_window_frames(min(MAX_RECOMMENDED_WINDOW_FRAMES, max(141, int(window_frames or MAX_RECOMMENDED_WINDOW_FRAMES))))
+    wo = snap_h3_window_overlap(int(window_overlap or 39), wf)
+    return max(2, count_h3_windows(frames, wf, wo))
+
+
+def estimate_tela_single_pass_gb(
+    mp_val: float,
+    frames: int,
+    ref_img_count: int = 0,
+    has_video_ref: bool = False,
+) -> float:
+    """Mirrors tela.exe's internal context-window threshold estimate (GiB)."""
+    patch_per_step = max(16.0, float(mp_val or 0.98) * 977.0)
+    t_chunks = max(4, (max(73, int(frames)) - 5) // 17)
+    total_t = 5 * t_chunks + 2
+    vid_tok = (total_t + 1) * patch_per_step
+    rcnt = max(0, int(ref_img_count or 0))
+    ref_tok = rcnt * (760 if rcnt <= 1 else 620) + (320 if has_video_ref else 0) + 256
+    eff_tok = vid_tok + 3.0 * ref_tok
+    return round(2.91 + (eff_tok * 79_872.0) / (1024.0 ** 3), 1)
+
+
 def compute_window_for_beats(frames: int, n_beats: int, default_overlap: int = 39) -> tuple[int, int]:
     """Computes MiniMax-H3 17k+5 (window_frames, window_overlap) so Tela creates exactly n_beats unbroken windows."""
     if n_beats <= 1 or frames <= 73:
@@ -2124,7 +2208,7 @@ _SHOT_LABEL_RE = re.compile(
 
 
 def _detect_requested_window_beats(text: str, seconds: float, explicit_beats: int = 1) -> int:
-    """Determines whether the user explicitly asked for multi-window || splits in AI prompt writing."""
+    """Determines whether multi-window || beats are needed (explicit markers or duration > 22s)."""
     if int(explicit_beats or 1) >= 2:
         return int(explicit_beats)
     s = (text or "").strip()
@@ -2133,11 +2217,84 @@ def _detect_requested_window_beats(text: str, seconds: float, explicit_beats: in
     win_hits = {m.group(0).lower().replace(" ", "") for m in _WIN_LABEL_RE.finditer(s)}
     if len(win_hits) >= 2:
         return len(win_hits)
-    if float(seconds or 5.0) > 15.0:
+    sec = float(seconds or 5.0)
+    if sec > 15.0:
         shot_hits = {m.group(0).lower().replace(" ", "") for m in _SHOT_LABEL_RE.finditer(s)}
         if len(shot_hits) >= 2:
             return len(shot_hits)
+    if sec > MAX_SAFE_SINGLE_PASS_SECONDS:
+        return recommend_long_video_beats(sec)
     return 1
+
+
+def _analyze_video_window_safety(
+    req: Any,
+    cfg: dict[str, Any],
+    vplan: dict[str, Any],
+    frames: int,
+    tw: int,
+    th: int,
+    use_window: bool,
+    vram_gb: float,
+) -> dict[str, Any]:
+    """Analyzes multi-ref / long-duration window safety and computes explicit single-pass lock frames."""
+    submode = (getattr(req, "video_submode", "standard") or "standard").strip().lower()
+    is_shots = submode == "shots"
+    is_inpaint = submode == "inpaint" or bool((getattr(req, "canvas_path", "") or "").strip())
+    ref_items = [str(it).strip() for it in (getattr(req, "ref_items", None) or []) if str(it).strip()]
+    vid_cnt = sum(1 for it in ref_items if it.lower().endswith((".mp4", ".mov", ".mkv", ".webm", ".avi")))
+    if submode == "multiref":
+        img_cnt = max(0, len(ref_items) - vid_cnt)
+    elif submode == "fl2va":
+        img_cnt = int(bool((getattr(req, "first_frame", "") or "").strip())) + int(bool((getattr(req, "last_frame", "") or "").strip()))
+    elif submode == "standard":
+        img_cnt = 1 if ((getattr(req, "ref_image", "") or "").strip() or (getattr(req, "first_frame", "") or "").strip()) else 0
+    else:
+        img_cnt = 0
+    has_multi_video = submode == "multiref" and vid_cnt >= 2
+    prompt_beats = count_prompt_window_beats(getattr(req, "prompt", "") or "")
+    dur = frames / 24.0
+    policy = str(cfg.get("vram_policy", "auto") or "auto")
+    eff_cli_budget_gb = resolve_effective_vram_budget_gb(vram_gb, policy, vplan.get("vram_budget", ""))
+    extra_tokens = parse_extra_cli_args(getattr(req, "extra_args", "") or "")
+    has_explicit_wf_flag = any(tok == "--window-frames" for tok in extra_tokens)
+    has_explicit_budget_flag = any(tok == "--vram-budget" for tok in extra_tokens)
+    mp_val = (tw * th) / 1_000_000.0
+    est_tela_sp_gb = estimate_tela_single_pass_gb(mp_val, frames, img_cnt, vid_cnt > 0)
+    tela_would_auto_window = bool(eff_cli_budget_gb > 0 and est_tela_sp_gb > eff_cli_budget_gb + 0.1)
+    can_lock_single_pass = bool(
+        not use_window
+        and not is_shots
+        and not is_inpaint
+        and not has_multi_video
+        and not has_explicit_wf_flag
+        and frames > 22
+        and dur <= MAX_SAFE_SINGLE_PASS_SECONDS
+        and prompt_beats <= 1
+        and not vplan.get("stream_floor_tight")
+        and not vplan.get("commit_tight")
+    )
+    single_pass_lock_wf = (
+        ceil_h3_window_frames(frames)
+        if (can_lock_single_pass and (eff_cli_budget_gb > 0 or has_explicit_budget_flag))
+        else 0
+    )
+    return {
+        "submode": submode,
+        "is_shots": is_shots,
+        "is_inpaint": is_inpaint,
+        "vid_cnt": vid_cnt,
+        "img_cnt": img_cnt,
+        "has_multi_video": has_multi_video,
+        "prompt_beats": prompt_beats,
+        "dur": dur,
+        "eff_cli_budget_gb": eff_cli_budget_gb,
+        "est_tela_sp_gb": est_tela_sp_gb,
+        "tela_would_auto_window": tela_would_auto_window,
+        "has_explicit_wf_flag": has_explicit_wf_flag,
+        "can_lock_single_pass": can_lock_single_pass,
+        "single_pass_lock_wf": single_pass_lock_wf,
+    }
 
 
 PIKA_6STEP_KNOTS = "1.0,0.972973,0.923077,0.8,0.571429,0.333333,0.0"
@@ -2819,7 +2976,11 @@ def evaluate_vram_and_window(
         mp_sec = mp_val * max(1.0, seg_dur)
         dense_m = 1.45 if (spark_off or (spark_warmup is not None and spark_warmup >= 0.1 and mp_sec >= 5.0)) else 1.0
         cfg_m = 1.65 if cfg > 1.0 else 1.0
-        ref_m = 1.25 if (is_swap or has_video_ref or ref_img_count >= 3) else (1.10 if ref_img_count >= 1 else 1.0)
+        ref_m = (
+            (1.25 + 0.04 * min(6, max(0, ref_img_count - 3)))
+            if (is_swap or has_video_ref or ref_img_count >= 3)
+            else (1.10 if ref_img_count >= 1 else 1.0)
+        )
         return round((0.75 + 0.42 * mp_sec) * dense_m * cfg_m * ref_m, 2)
 
     est_single_act_gb = _est_act_gb(dur)
@@ -2910,9 +3071,9 @@ def evaluate_vram_and_window(
         b_note = f" + 按块流式 --vram-budget {vram_budget}({mode_cn})" if vram_budget else ""
         summary = f"按 || 提示词自动分窗：检测到 {n_beats} 段剧情，对齐 {actual_windows} 窗（每窗 {wf}f≈{win_dur:.1f}s，重叠 {wo}f）{b_note}。"
     elif anti_wddm_triggered:
-        if not use_window and not is_swap and dur <= 22.0:
+        if not use_window and not is_swap and dur <= 22.0 and not stream_floor_tight:
             level = "ok"
-            summary = f"单次整段直出 + 按块流式护航：预计峰值 ~{est_active_gb}G，已按「{mode_cn}」注入 --vram-budget {vram_budget}（不分窗、剧情不重复）。"
+            summary = f"单次整段直出 + 按块流式护航：预计峰值 ~{est_active_gb}G，已按「{mode_cn}」注入 --vram-budget {vram_budget}（已锁定单窗直出、剧情不重复）。"
         elif use_window:
             level = "warn"
             summary = f"防击穿流式保护：单窗峰值约 {est_active_gb}G > 安全显存 {safe_vram_gb}G，已启用滑窗 ({wf}/{wo}帧·{actual_windows}窗) + --vram-budget {vram_budget}。"
@@ -4175,15 +4336,86 @@ def compile_video_plan(
                 hard=False,
                 message=f"当前时长 {frames}f（{frames/24.0:.1f}s）最多拆出 {actual_windows} 个窗口（单窗下限 73f），但提示词写了 {prompt_beats} 段 ||，请拉长视频时长或合并部分 || 分段。",
             )
-    elif not use_window and frames / 24.0 > 22.0:
-        _add_conflict(
-            conflicts,
-            cid="long_single_pass_advisory",
-            layer="L4",
-            severity="warn",
-            hard=False,
-            message=f"当前 {frames/24.0:.1f}s 未包含 || 分窗符，将按单次整段直出；超 22 秒整段对显存与注意力压力较大，如需分段接力可在提示词中用 || 隔开各段。",
-        )
+    elif not use_window and frames / 24.0 > MAX_SAFE_SINGLE_PASS_SECONDS:
+        pass  # Evaluated uniformly via _analyze_video_window_safety guards below
+
+    wsafe = _analyze_video_window_safety(req, cfg, vplan, frames, tw, th, use_window, vram_gb)
+    dur_s = wsafe["dur"]
+    rec_beats = recommend_long_video_beats(dur_s)
+    vplan["est_tela_single_pass_gb"] = wsafe["est_tela_sp_gb"]
+    vplan["effective_cli_budget_gb"] = wsafe["eff_cli_budget_gb"]
+    vplan["single_pass_locked"] = bool(wsafe["single_pass_lock_wf"] > 0)
+    vplan["single_pass_lock_wf"] = wsafe["single_pass_lock_wf"]
+    vplan["recommended_beats"] = rec_beats
+
+    if not wsafe["is_shots"] and not wsafe["is_inpaint"]:
+        if dur_s > MAX_SAFE_SINGLE_PASS_SECONDS:
+            if wsafe["has_multi_video"]:
+                _add_conflict(
+                    conflicts,
+                    cid="multi_video_long_duration_risk",
+                    layer="L4",
+                    severity="warn",
+                    hard=False,
+                    message=f"当前为多视频参考且时长达 {dur_s:.1f}s，底层禁止多视频滑窗，超过 22 秒极易爆显存或重演，建议降至 20 秒以内或改用故事板。",
+                    fix_label="降回 20s 安全时长",
+                    fix_patch={"seconds": 20},
+                )
+            elif wsafe["prompt_beats"] <= 1 and not wsafe["has_explicit_wf_flag"]:
+                _add_conflict(
+                    conflicts,
+                    cid="long_video_requires_prompt_beats",
+                    layer="L4",
+                    severity="error",
+                    hard=True,
+                    message=f"当前时长 {dur_s:.1f}s 已超 22 秒单段上限且未用 || 分段，直接生成会触发重复动作或爆显存！请至少拆为 {rec_beats} 段 || 或切换故事板。",
+                    fix_label="AI 按时长自动拆 || 分段",
+                    fix_patch={"ai_split_beats": rec_beats},
+                )
+                vplan["level"] = "err"
+                vplan["summary"] = f"长视频（{dur_s:.1f}s）需先用 || 拆分为多段剧情，避免触发引擎重复执行单句提示词。"
+            elif use_window and wf > HARD_SINGLE_WINDOW_FRAMES:
+                _add_conflict(
+                    conflicts,
+                    cid="window_per_beat_too_long",
+                    layer="L4",
+                    severity="error",
+                    hard=True,
+                    message=f"当前 {dur_s:.1f}s 仅拆了 {wsafe['prompt_beats']} 段 ||，单窗长达 {wf/24.0:.1f}s（超过 22 秒上限），仍会重演或爆显存。请扩写为至少 {rec_beats} 段 ||。",
+                    fix_label="AI 按时长自动拆 || 分段",
+                    fix_patch={"ai_split_beats": rec_beats},
+                )
+                vplan["level"] = "err"
+                vplan["summary"] = f"当前 || 分段过少导致单窗达 {wf/24.0:.1f}s，请增加分段避免重演或爆显存。"
+            elif use_window and wf > 362:
+                _add_conflict(
+                    conflicts,
+                    cid="window_per_beat_advisory",
+                    layer="L4",
+                    severity="warn",
+                    hard=False,
+                    message=f"当前单窗时长约 {wf/24.0:.1f}s（最佳为 6~10 秒），建议扩写到 {rec_beats} 段 || 以获得更连贯的动作演变与更低显存占用。",
+                    fix_label="AI 按时长自动拆 || 分段",
+                    fix_patch={"ai_split_beats": rec_beats},
+                )
+        elif not use_window and not wsafe["can_lock_single_pass"] and wsafe["tela_would_auto_window"] and not vplan.get("stream_floor_tight"):
+            auto_beats = max(2, count_h3_windows(frames, 141, 39))
+            _add_conflict(
+                conflicts,
+                cid="tela_auto_window_risk",
+                layer="L5",
+                severity="warn",
+                hard=False,
+                message=(
+                    f"当前 {dur_s:.1f}s（含 {wsafe['img_cnt']} 张参考图）引擎负载约 {wsafe['est_tela_sp_gb']}G，"
+                    f"已高于 {wsafe['eff_cli_budget_gb']:g}G 预算，直接单句运行会触发内部切窗导致剧情重复！请先降分辨率或改用 || 分段。"
+                ),
+                fix_label="AI 按时长自动拆 || 分段",
+                fix_patch={"ai_split_beats": auto_beats},
+            )
+            if vplan.get("level") == "ok":
+                vplan["level"] = "warn"
+                vplan["summary"] = f"单次负载（~{wsafe['est_tela_sp_gb']}G）超出 {wsafe['eff_cli_budget_gb']:g}G 预算，可能触发自动分窗导致剧情重复，建议降分辨率或拆 ||。"
 
     # Spark warmup / dense high-load warning
     mp_sec = (tw * th / 1_000_000.0) * (frames / 24.0)
@@ -4313,6 +4545,8 @@ def compile_video_plan(
     if use_window:
         w_rope = req.window_rope if req.window_rope in ("local", "global") else "local"
         cmd += ["--window-frames", str(wf), "--window-overlap", str(wo), "--window-rope", w_rope, "--window-blend", valid_w_blend]
+    elif wsafe.get("single_pass_lock_wf", 0) > 0:
+        cmd += ["--window-frames", str(wsafe["single_pass_lock_wf"])]
 
     for rm in refmod_entries:
         cmd += ["--refmod", rm["spec"]]
@@ -4863,6 +5097,16 @@ def compile_swap_plan(
     if use_window:
         w_rope = req.window_rope if req.window_rope in ("local", "global") else "local"
         cmd += ["--window-frames", str(wf), "--window-overlap", str(wo), "--window-rope", w_rope, "--window-blend", valid_w_blend]
+    elif (
+        (req.window_mode or "auto").strip().lower() == "off"
+        and frames > 22
+        and (frames / 24.0) <= MAX_SAFE_SINGLE_PASS_SECONDS
+        and not vplan.get("stream_floor_tight")
+        and not vplan.get("commit_tight")
+        and not any(tok == "--window-frames" for tok in parse_extra_cli_args(req.extra_args))
+        and resolve_effective_vram_budget_gb(vram_gb, policy, vplan.get("vram_budget", "")) > 0
+    ):
+        cmd += ["--window-frames", str(ceil_h3_window_frames(frames))]
 
     extra_tokens = parse_extra_cli_args(req.extra_args)
     conflicts.extend(_audit_extra_cli_args(extra_tokens, gpu_cc, tela_version=tela_ver))

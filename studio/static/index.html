@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Tela Studio v0.4.0</title>
+<title>Tela Studio v0.4.1</title>
 <script data-theme-init>
 (() => {
   try {
@@ -266,6 +266,7 @@
     position: relative; overflow: hidden;
   }
   .drop:hover, .drop.dragover { border-color: var(--blue); background: var(--blue-s); }
+  .drop.dragover * { pointer-events: none; }
   .drop.filled { border-style: solid; border-color: var(--blue-l); background: #fff; padding: 8px 10px; }
   .drop-thumb { width: 100%; height: 84px; object-fit: cover; border-radius: 8px; background: #0F172A; cursor: zoom-in; }
   .drop-replace {
@@ -914,7 +915,7 @@
 <header class="topbar">
   <div class="top-l">
     <div class="logo">T</div>
-    <span class="brand">Tela Studio <button type="button" class="ver-tag mono" id="verTag" title="检查版本更新与最佳兼容 Tela 引擎" onclick="openModal('updateModal')">v0.4.0</button></span>
+    <span class="brand">Tela Studio <button type="button" class="ver-tag mono" id="verTag" title="检查版本更新与最佳兼容 Tela 引擎" onclick="openModal('updateModal')">v0.4.1</button></span>
     <button type="button" class="upd-pill hidden" id="topUpdPill" title="查看新版本更新详情" onclick="openModal('updateModal')"></button>
     <button class="gpu-chip" onclick="openModal('modelsModal')">
       <span class="dot" id="topDot"></span>
@@ -1106,11 +1107,21 @@
             <input type="number" class="mono" id="bSwapStart" value="4.0" step="0.5" min="0" oninput="syncSwapField('start', this.value)" />
           </div>
         </div>
-        <div id="bSwapLoraWrap">
-          <div class="lbl">切换 LoRA（加速 / 风格）</div>
-          <div style="display:flex;gap:8px;align-items:center;">
-            <select id="bSwapLora" onchange="syncSwapField('lora', this.value)" style="flex:1;"></select>
-            <input type="number" id="bSwapLoraStr" class="mono" value="1.0" step="0.1" min="0" max="2.0" style="width:66px;" title="LoRA 强度" oninput="syncSwapField('loraStr', this.value)" />
+        <div class="g2" id="bSwapOptsRow">
+          <div id="bSwapBlurWrap">
+            <div class="lbl">原片防残留柔化</div>
+            <select id="bSwapBlur" title="不柔化时只编码一次" onchange="syncSwapField('blur', this.value)">
+              <option value="none">不柔化 (推荐，单次编码)</option>
+              <option value="head_only">仅头部柔化</option>
+              <option value="full_body">全身柔化</option>
+            </select>
+          </div>
+          <div id="bSwapLoraWrap">
+            <div class="lbl">切换 LoRA（加速 / 风格）</div>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <select id="bSwapLora" onchange="syncSwapField('lora', this.value)" style="flex:1;"></select>
+              <input type="number" id="bSwapLoraStr" class="mono" value="1.0" step="0.1" min="0" max="2.0" style="width:66px;" title="LoRA 强度" oninput="syncSwapField('loraStr', this.value)" />
+            </div>
           </div>
         </div>
       </div>
@@ -2042,7 +2053,7 @@
             </div>
             <div>
               <div class="lbl">原片防残留柔化</div>
-              <select id="psBlur" title="不柔化时只编码一次" onchange="updateCli()">
+              <select id="psBlur" title="不柔化时只编码一次" onchange="syncSwapField('blur', this.value)">
                 <option value="none">不柔化 (推荐，单次编码)</option>
                 <option value="head_only">仅头部柔化</option>
                 <option value="full_body">全身柔化</option>
@@ -2888,7 +2899,7 @@
           <button type="button" class="btn btn-sm" id="btnCheckUpdate" onclick="checkStudioUpdate(true)">立即检查</button>
         </div>
         <div class="upd-ver-row">
-          <span>当前版本 <code class="mono" id="updCurVer" data-i18n-skip>v0.4.0</code></span>
+          <span>当前版本 <code class="mono" id="updCurVer" data-i18n-skip>v0.4.1</code></span>
           <span>最新版本 <code class="mono" id="updLatVer" data-i18n-skip>--</code></span>
           <span class="sub mono" id="updCheckTime"></span>
         </div>
@@ -3035,7 +3046,7 @@
 
 <script>
 /* ============================================================================
- * Tela Studio v0.4.0 Frontend State & API Orchestration (tela v0.5.1 / abi v4)
+ * Tela Studio v0.4.1 Frontend State & API Orchestration (tela v0.5.1 / abi v4)
  * ========================================================================== */
 const VIDEO_SIZES = {
   '0.38': { '16:9':'832x480',  '9:16':'480x832',  '4:3':'704x544',  '3:4':'544x704',  '1:1':'608x608' },
@@ -3083,7 +3094,7 @@ const state = {
     vidPath: '', vidUrl: '', vidName: '', vidMeta: null,
     extraRefs: [], refmods: [], maskPath: '', maskName: '',
     pins: '', keyframeUntil: 0.9,
-    target: '', roleDesc: '', charType: 'realistic', isTurnaround: false,
+    target: '', roleDesc: '', charType: 'realistic', isTurnaround: false, blurMode: 'none',
     aspect: 'auto', mp: '0.98', durMode: 'preview_5s', startSec: 4.0,
     lora: 'auto', loraStr: 1.0, customPrompt: '',
     outName: '', batchCount: 1, batchSeedMode: 'random'
@@ -3182,7 +3193,7 @@ async function apiJson(url, opts = {}) {
 async function loadStatus() {
   try {
     appStatus = await apiJson('/api/status');
-    document.getElementById('verTag').textContent = 'v' + (appStatus.version || '0.4.0');
+    document.getElementById('verTag').textContent = 'v' + (appStatus.version || '0.4.1');
     const savedUiMode = appStatus.config?.user_ui_mode;
     if (savedUiMode && !window._booted) mode = savedUiMode === 'pro' ? 'pro' : 'beginner';
     if (!window._booted) {
@@ -3916,7 +3927,11 @@ function setSwapEngine(eng, opts = {}) {
   toggleEl('bSwapEditFields', !isEdit);
   toggleEl('bSwapPinsRow', !isRemake);
   toggleEl('psPinsRow', !isRemake);
+  toggleEl('bSwapBlurWrap', isEdit);
   toggleEl('bSwapLoraWrap', isRemake);
+  toggleEl('bSwapOptsRow', isEdit);
+  const bOptsRow = document.getElementById('bSwapOptsRow');
+  if (bOptsRow) bOptsRow.className = isRemake ? '' : 'g2';
   toggleEl('psLoraWrap', isRemake);
   toggleEl('psRefTokensWrap', isRemake);
   const ckRow = document.getElementById('psCkptLoraRow');
@@ -4037,6 +4052,14 @@ function syncSwapField(field, val) {
     document.getElementById('bSwapLoraStr').classList.toggle('hidden', val === 'none');
   }
   if (field === 'loraStr') { state.swap.loraStr = numOr(val, 1.0); document.getElementById('bSwapLoraStr').value = val; document.getElementById('psLoraStr').value = val; }
+  if (field === 'blur') {
+    const bm = ['none', 'head_only', 'full_body'].includes(val) ? val : 'none';
+    state.swap.blurMode = bm;
+    const bB = document.getElementById('bSwapBlur');
+    const pB = document.getElementById('psBlur');
+    if (bB && bB.value !== bm) bB.value = bm;
+    if (pB && pB.value !== bm) pB.value = bm;
+  }
 
   const aspShow = state.swap.aspect === 'auto' ? (state.swap.vidMeta?.suggested_aspect || '9:16') : state.swap.aspect;
   const px = getVideoSize(aspShow, state.swap.mp);
@@ -4775,24 +4798,109 @@ function pickFile(target) {
 async function onFileInputChange(e) {
   const files = Array.from(e.target.files || []);
   if (!files.length) return;
-  if (filePickTarget === 'comfyJson') {
-    const txt = await files[0].text();
+  await uploadFilesToTarget(filePickTarget, files);
+}
+
+function classifyDroppedFile(f) {
+  const mime = (f?.type || '').toLowerCase();
+  const name = (f?.name || '').toLowerCase();
+  if (name.endsWith('.json') || mime === 'application/json') return 'json';
+  if (mime.startsWith('video/') || /\.(mp4|mov|mkv|webm|avi)$/.test(name)) return 'video';
+  if (mime.startsWith('audio/') || /\.(wav|mp3|m4a|flac|ogg|aac)$/.test(name)) return 'audio';
+  if (mime.startsWith('image/') || /\.(png|jpe?g|webp|bmp|gif|tiff?|avif)$/.test(name)) return 'image';
+  return 'other';
+}
+
+function acceptDroppedFile(target, f) {
+  const kind = classifyDroppedFile(f);
+  if (target === 'comfyJson') return kind === 'json' ? '' : '请拖入工作流配置文件';
+  if (target === 'swapVid' || target === 'vidCanvas') return kind === 'video' ? '' : '该上传框仅支持视频文件';
+  if (target === 'vidAudio') return kind === 'audio' ? '' : '该上传框仅支持音频文件';
+  if (target === 'vidMask') return (kind === 'image' || kind === 'video') ? '' : '该上传框仅支持图片或视频文件';
+  if (target === 'vidMulti' || target === 'refmodSrc') return (kind === 'image' || kind === 'video' || kind === 'audio') ? '' : '请拖入图片或音视频文件';
+  return kind === 'image' ? '' : '该上传框仅支持图片文件';
+}
+
+async function uploadFilesToTarget(target, fileList) {
+  const raw = Array.from(fileList || []);
+  if (!target || !raw.length) return;
+  if (target === 'comfyJson') {
+    const err = acceptDroppedFile(target, raw[0]);
+    if (err) { toast(err); return; }
+    const txt = await raw[0].text();
     document.getElementById('comfyJsonInput').value = txt;
     parseComfyJson();
     return;
   }
+  const allowMulti = ['vidMulti', 'imgRef', 'swapExtra', 'refmodSrc'].includes(target);
+  const files = allowMulti ? raw : [raw[0]];
   for (const f of files) {
+    const typeErr = acceptDroppedFile(target, f);
+    if (typeErr) { toast(typeErr); continue; }
     try {
       const fd = new FormData();
       fd.append('file', f);
       const resp = await fetch('/api/upload', { method: 'POST', body: fd });
       const data = await resp.json();
       if (!resp.ok) throw new Error(data.detail || '上传失败');
-      applyUploadedFile(filePickTarget, data);
+      applyUploadedFile(target, data);
     } catch (err) {
       toast(err.message);
     }
   }
+}
+
+function bindDropZones() {
+  if (window._dropZonesBound) return;
+  window._dropZonesBound = true;
+  let activeDrop = null;
+  const clearDrop = () => {
+    if (activeDrop) { activeDrop.classList.remove('dragover'); activeDrop = null; }
+  };
+  const findDropTarget = (node) => {
+    const drop = node?.closest?.('.drop[onclick*="pickFile("]');
+    if (!drop) return null;
+    const m = (drop.getAttribute('onclick') || '').match(/pickFile\('([^']+)'\)/);
+    return m ? { drop, target: m[1] } : null;
+  };
+  const hasFiles = (dt) => !!dt && Array.from(dt.types || []).includes('Files');
+
+  document.addEventListener('dragenter', (e) => {
+    if (!hasFiles(e.dataTransfer)) return;
+    e.preventDefault();
+    const hit = findDropTarget(e.target);
+    if (activeDrop && activeDrop !== hit?.drop) clearDrop();
+    if (hit) { activeDrop = hit.drop; activeDrop.classList.add('dragover'); }
+  });
+  document.addEventListener('dragover', (e) => {
+    if (!hasFiles(e.dataTransfer)) return;
+    e.preventDefault();
+    const hit = findDropTarget(e.target);
+    if (activeDrop && activeDrop !== hit?.drop) clearDrop();
+    if (hit) {
+      e.dataTransfer.dropEffect = 'copy';
+      activeDrop = hit.drop;
+      activeDrop.classList.add('dragover');
+    } else {
+      e.dataTransfer.dropEffect = 'none';
+    }
+  });
+  document.addEventListener('dragleave', (e) => {
+    if (!e.relatedTarget || (activeDrop && !activeDrop.contains(e.relatedTarget))) {
+      clearDrop();
+    }
+  });
+  document.addEventListener('drop', (e) => {
+    const hit = findDropTarget(e.target);
+    clearDrop();
+    if (!hasFiles(e.dataTransfer)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const files = e.dataTransfer?.files;
+    if (!files?.length) return;
+    if (!hit) { toast('请将文件拖入虚线上传框内'); return; }
+    uploadFilesToTarget(hit.target, files);
+  });
 }
 
 function applyUploadedFile(target, d) {
@@ -5280,7 +5388,7 @@ async function aiPolishSwap(btn) {
         prompt_style: document.getElementById('pSwapStyle').value,
         is_turnaround: state.swap.isTurnaround,
         keep_bg: document.getElementById('psKeepBg').checked,
-        blur_mode: document.getElementById('psBlur').value,
+        blur_mode: (isEdit && mode !== 'pro') ? 'none' : (state.swap.blurMode || 'none'),
         extra_ref_count: state.swap.extraRefs.length
       })
     });
@@ -5291,9 +5399,10 @@ async function aiPolishSwap(btn) {
   finally { btn.disabled = false; btn.textContent = orig; }
 }
 
-async function aiVideoPrompt(btn) {
-  const orig = I18n.sourceText(btn);
-  btn.disabled = true; btn.textContent = '生成中...';
+async function aiVideoPrompt(btn, opts = {}) {
+  const btnEl = btn || [...document.querySelectorAll('button[onclick*="aiVideoPrompt"]')].find(b => b.offsetParent !== null) || null;
+  const orig = btnEl ? I18n.sourceText(btnEl) : '';
+  if (btnEl) { btnEl.disabled = true; btnEl.textContent = '生成中...'; }
   try {
     let imgs = [], otherRefs = [], frameRole = '';
     if (state.video.submode === 'multiref') {
@@ -5309,15 +5418,24 @@ async function aiVideoPrompt(btn) {
     }
 
     const rawPrompt = state.video.prompt || '';
-    let windowBeats = 1;
-    if (rawPrompt.includes('||')) {
-      windowBeats = Math.max(1, rawPrompt.split('||').map(s => s.trim()).filter(Boolean).length);
-    } else if (mode === 'pro' && document.getElementById('pvWinMode')?.value === 'manual') {
-      const totalF = secToFrames(state.video.seconds || 5);
-      const wf = Number(document.getElementById('pvWinF')?.value || 141);
-      const wo = Number(document.getElementById('pvWinO')?.value || 39);
-      if (totalF > wf) {
-        windowBeats = 1 + Math.ceil((totalF - wf) / Math.max(17, wf - wo));
+    const targetSec = Number(state.video.seconds || 5);
+    const vidRefsCount = state.video.submode === 'multiref'
+      ? state.video.multiItems.filter(x => x.media_type === 'video').length
+      : 0;
+    let windowBeats = Math.max(0, Number(opts.forceBeats || 0)) || 1;
+    if (windowBeats <= 1) {
+      if (rawPrompt.includes('||')) {
+        windowBeats = Math.max(1, rawPrompt.split('||').map(s => s.trim()).filter(Boolean).length);
+      } else if (mode === 'pro' && document.getElementById('pvWinMode')?.value === 'manual') {
+        const totalF = secToFrames(targetSec);
+        const wf = Number(document.getElementById('pvWinF')?.value || 141);
+        const wo = Number(document.getElementById('pvWinO')?.value || 39);
+        if (totalF > wf) {
+          windowBeats = 1 + Math.ceil((totalF - wf) / Math.max(17, wf - wo));
+        }
+      } else if (targetSec > 22 && !['inpaint', 'shots'].includes(state.video.submode) && vidRefsCount < 2) {
+        const totalF = secToFrames(targetSec);
+        windowBeats = Math.max(2, 1 + Math.ceil(Math.max(0, totalF - 209) / 170));
       }
     }
 
@@ -5328,7 +5446,7 @@ async function aiVideoPrompt(btn) {
         body: JSON.stringify({
           mode: state.video.submode === 'multiref' ? 'video_multiref' : (state.video.submode === 'fl2va' ? 'video_fl2va' : 'video_standard'),
           images: imgs, frame_role: frameRole, other_refs: otherRefs, user_text: rawPrompt,
-          seconds: state.video.seconds || 5, window_beats: windowBeats
+          seconds: targetSec, window_beats: windowBeats
         })
       });
     } else {
@@ -5336,18 +5454,22 @@ async function aiVideoPrompt(btn) {
         method: 'POST',
         body: JSON.stringify({
           mode: state.video.submode === 'multiref' ? 'video_multiref' : 'video_base',
-          raw_text: rawPrompt, seconds: state.video.seconds || 5, window_beats: windowBeats
+          raw_text: rawPrompt, seconds: targetSec, window_beats: windowBeats
         })
       });
     }
     syncVidField('prompt', res.prompt);
     captureDraftPrompt('video', res.prompt);
     const outBeats = Number(res.window_beats || 1);
+    if (outBeats >= 2 && document.getElementById('pvWinMode')?.value === 'off') {
+      document.getElementById('pvWinMode').value = 'auto';
+      schedulePreview(true);
+    }
     toast(outBeats >= 2
       ? `AI 已按 ${outBeats} 段 || 分窗写入提示词`
-      : `AI 提示词已写入（${state.video.seconds || 5}s 单次整段节奏）`);
+      : `AI 提示词已写入（${targetSec}s 单次整段节奏）`);
   } catch (err) { toast(err.message); }
-  finally { btn.disabled = false; btn.textContent = orig; }
+  finally { if (btnEl) { btnEl.disabled = false; btnEl.textContent = orig; } }
 }
 
 async function aiImagePrompt(btn) {
@@ -5687,7 +5809,7 @@ function buildTaskPayload(forSubmit = false) {
       prompt_style: isPro ? document.getElementById('pSwapStyle').value : 'concise',
       is_turnaround: state.swap.isTurnaround,
       keep_bg: isPro ? document.getElementById('psKeepBg').checked : true,
-      blur_mode: isPro ? document.getElementById('psBlur').value : 'none',
+      blur_mode: (!isPro && state.swap.engine === 'viggle_edit') ? 'none' : (state.swap.blurMode || 'none'),
       guide_mp: isPro ? document.getElementById('psGuideMp').value : 'auto',
       duration_mode: state.swap.durMode,
       start_sec: state.swap.startSec,
@@ -5864,6 +5986,11 @@ function applyFixPatch(patch) {
     if (patch.window_blend != null) document.getElementById('pvWinBlend').value = patch.window_blend;
     if (patch.denoise != null) syncInpaintField('video', 'denoise', patch.denoise);
     if (patch.mp != null) syncVidField('mp', patch.mp);
+    if (patch.seconds != null) syncVidField('seconds', patch.seconds);
+    if (patch.video_submode != null) setVidSubmode(patch.video_submode);
+    if (patch.ai_split_beats != null) {
+      aiVideoPrompt(null, { forceBeats: Number(patch.ai_split_beats) });
+    }
     if (patch.extra_args != null) document.getElementById('pvExtra').value = patch.extra_args;
     drawSig();
   } else if (task === 'swap') {
@@ -6683,7 +6810,7 @@ function applyMetaParamsToWorkspace(kind, p) {
     if (p.char_type) setSwapCharType(p.char_type);
     setIfOpt('pSwapStyle', p.prompt_style || 'concise', 'concise');
     if (p.keep_bg != null) document.getElementById('psKeepBg').checked = !!p.keep_bg;
-    setIfOpt('psBlur', p.blur_mode || 'none', 'none');
+    syncSwapField('blur', p.blur_mode || 'none');
     setIfOpt('psAudio', p.audio_mode || 'auto', 'auto');
     setIfOpt('psSpark', p.spark_mode || 'auto', 'auto');
     setIfOpt('psCkpt', p.checkpoint || 'auto', 'auto');
@@ -7727,7 +7854,7 @@ function syncUpdateMetaFromStatus() {
     updateInfo = {
       ok: null,
       status: 'idle',
-      current_version: u.current_version || appStatus.version || '0.4.0',
+      current_version: u.current_version || appStatus.version || '0.4.1',
       latest_version: '',
       update_available: false,
       git_managed: !!u.git_managed,
@@ -7777,7 +7904,7 @@ function renderTopUpdatePill() {
 function renderUpdateModal() {
   const info = updateInfo || {};
   const localMeta = appStatus?.update || {};
-  const curVer = info.current_version || localMeta.current_version || appStatus?.version || '0.4.0';
+  const curVer = info.current_version || localMeta.current_version || appStatus?.version || '0.4.1';
   const latVer = info.latest_version || '';
   const avail = !!info.update_available;
   const skipped = !!info.skipped;
@@ -8031,6 +8158,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   ['bVidPrompt', 'pVidPrompt', 'bSwapEditPrompt', 'pSwapCustomPrompt', 'bImgPrompt', 'pImgPrompt'].forEach(id => {
     bindRefAutocomplete(document.getElementById(id));
   });
+  bindDropZones();
   await Promise.all([loadStatus(), loadRecipes(), loadPromptBank(), loadGallery()]);
   if (appStatus?.config?.auto_check_update !== false) {
     checkStudioUpdate(false, { silent: true });

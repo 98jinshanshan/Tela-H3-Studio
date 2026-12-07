@@ -150,3 +150,48 @@ test('Traditional Chinese labels and data survive language changes',async()=>{
   const load=locale=>JSON.parse(read('studio/static/locales/'+locale+'.json'));
   assert.deepEqual(Object.keys(load('zh-TW')).sort(),Object.keys(load('zh-CN')).sort());
 });
+
+test('Beginner swap blur_mode syncs and drag-drop prevents navigation while uploading',async()=>{
+  const f=await fixture(); const forms=new Map(); const listeners={}; const uploaded=[];
+  f.context.document.getElementById=id=>{
+    if(!forms.has(id)) forms.set(id,{value:id==='psBlur'||id==='bSwapBlur'?'none':'auto',checked:true,classList:{toggle(){},add(){},remove(){}},querySelector:()=>null,appendChild(){},textContent:''});
+    return forms.get(id);
+  };
+  f.context.document.addEventListener=(type,fn)=>{(listeners[type]=listeners[type]||[]).push(fn);};
+  f.context.document.querySelectorAll=()=>[];
+  f.context.window.addEventListener=()=>{};
+  f.context.setTimeout=()=>{}; f.context.clearTimeout=()=>{};
+  f.context.FormData=class{constructor(){this.entries=[];} append(k,v){this.entries.push([k,v]);}};
+  f.context.fetch=async(url,opts)=>{
+    if(url==='/api/upload'){uploaded.push(opts);return{ok:true,json:async()=>({path:'/up/r.png',url:'/outputs/uploads/r.png',orig_name:'r.png',media_type:'image',meta:{}})};}
+    return{ok:true,json:async()=>({})};
+  };
+  const script=read('studio/static/index.html').match(/<script>([\s\S]*?)<\/script>/)[1];
+  f.context.I18n=f.i18n; vm.runInContext(script,f.context);
+
+  // 1. Beginner blur_mode sync & payload parity
+  vm.runInContext("mode='beginner';task='swap';syncSwapField('blur','head_only')",f.context);
+  assert.equal(forms.get('bSwapBlur').value,'head_only');
+  assert.equal(forms.get('psBlur').value,'head_only');
+  assert.equal(vm.runInContext("buildTaskPayload(true).blur_mode",f.context),'head_only');
+
+  // 2. Global drag-drop handler binds & blocks browser default navigation
+  vm.runInContext("bindDropZones()",f.context);
+  assert.ok(listeners.dragover?.length && listeners.drop?.length);
+  const dropEl={classes:new Set(),classList:{add:c=>dropEl.classes.add(c),remove:c=>dropEl.classes.delete(c)},contains:()=>false,getAttribute:a=>a==='onclick'?"pickFile('swapRole')":null};
+  const targetNode={closest:sel=>sel.includes('.drop')?dropEl:null};
+  let prevented=0,stopped=0;
+  const dt={types:['Files'],dropEffect:'',files:[{name:'role.png',type:'image/png'}]};
+  listeners.dragover[0]({target:targetNode,dataTransfer:dt,preventDefault:()=>{prevented++;}});
+  assert.equal(prevented,1); assert.equal(dt.dropEffect,'copy'); assert.ok(dropEl.classes.has('dragover'));
+  await listeners.drop[0]({target:targetNode,dataTransfer:dt,preventDefault:()=>{prevented++;},stopPropagation:()=>{stopped++;}});
+  assert.equal(prevented,2); assert.equal(stopped,1); assert.ok(!dropEl.classes.has('dragover'));
+  await new Promise(r=>setTimeout(r,20));
+  assert.equal(uploaded.length,1);
+  assert.equal(vm.runInContext("state.swap.rolePath",f.context),'/up/r.png');
+
+  // 3. Dropping outside a drop zone still prevents browser file:// navigation
+  let outerPrevented=0;
+  listeners.drop[0]({target:{closest:()=>null},dataTransfer:{types:['Files'],files:[{name:'x.png',type:'image/png'}]},preventDefault:()=>{outerPrevented++;},stopPropagation:()=>{}});
+  assert.equal(outerPrevented,1);
+});
