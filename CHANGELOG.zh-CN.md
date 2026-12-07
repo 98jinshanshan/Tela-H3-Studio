@@ -6,6 +6,19 @@
 
 ---
 
+## v0.4.0 (2026-12-07)
+
+- **全面接入 `tela v0.4.22–v0.5.1 (ABI v4)` 新特性与 L0–L6 防冲突门禁**：
+  - **4-bit Qwen3-VL 文本编码器与本地量化**：在「模型管家」收录 `W4A8`（14.73 GB 全通用）与 Blackwell 专属 `NVFP4 AWQ`（15.69 GB），头文件校验同步放行并拦截非 50 系 NVFP4；「设置」新增文本编码精度开关（`auto / w4a8 / int4 / int8 / nvfp4a8`），「本机量化压制」新增 `text_encoders` 支持。
+  - **Viggle Remake 轻量版与零散图 RefMod 直出**：新增 `INT4`（11.78 GB）与 `NVFP4`（12.83 GB）换人/编辑底座与对应一键下载组包，并支持挂载视觉 RefMod 后零角色图直跑（同时校验 `--pins` 帧号与原始图数量对应）。
+  - **多视频参考（`<Video 1..16>`）、视频/静帧局部重绘 + `--facefix` 与 `--shots` 故事板**：视频区扩展 5 模式、生图区扩展 2 模式；视频重绘自动保留底板音轨并拦截超 16 路视频与分窗互斥；静帧局部重绘自动切回 `Ref2VA` + `Pika` 底座；长视频滑窗新增 `warmup` 无缝预热策略。
+  - **RefMod 潜空间模块编译器与 ComfyUI 多目录复用**：新增 `POST /api/refmod` 可复用模块预编码弹窗、`refmods/*.safetensors` 扫描、`--gpu-limit` 算力温控档位、ABI v4 `doctor --json` 解析及 MCP 裸模块名安全透传。
+- **升级最新完整版 FFmpeg 并自动写入 Windows 系统用户 `PATH`**：改用 `BtbN/FFmpeg-Builds` 最新 `win64-gpl` 完整静态版（校验 `ffmpeg` / `ffprobe` / `libx264` / `libx265` / `aac`），并在模型管家与设置页提供状态检测与一键下载写入 `HKCU\Environment\Path`（同步广播环境变量更新）。
+- **暗色模式、分页式全局设置与繁體中文界面（[PR #11](https://github.com/panxxpan/Tela-H3-Studio/pull/11)）**：新增高对比深色 / 浅色 / 跟随系统三态主题系统与顶栏快捷切换图标（`tela.ui.theme`）；将全局设置弹窗精简归类为「模型与显存」「AI 与 FFmpeg」「MCP 与外观」「软件更新」四个分页标签；并合并 PR #11 新增**繁體中文**支持，补齐 `v0.4.0` 全量词典（`简体 | 繁體 | EN`）。
+- **社区 Issue 与 PR 修复（[Issue #7](https://github.com/panxxpan/Tela-H3-Studio/issues/7)、[PR #10](https://github.com/panxxpan/Tela-H3-Studio/pull/10)、[PR #11](https://github.com/panxxpan/Tela-H3-Studio/pull/11)）**：修正 8 步 FL2VA 加速 LoRA 默认主文件名（`_v1.0_comfyui_bf16`）；4 处 LLM 对话补全接口支持推理模型 `max_completion_tokens` 与 `temperature` 受限回退；合并繁體中文多语言支持（`@BIGWOO`）。
+
+---
+
 ## v0.3.9 (2026-12-06)
 
 - **任务中心双列表（批量任务队列 + 持久化历史）、多策略连跑抽卡与自定义输出路径**：新增独立模块 `studio/task_queue.py` 与顶栏右侧滑出式「任务中心」抽屉，清晰拆分为**批量任务队列**（单 GPU 串行排单、上移/下移、暂停/恢复后续排队、停止当前、清空待跑、`+ 加入队列`、`×1~×10` 连跑配合**随机抽卡 / 递增种子 / 固定同种子**三种策略，以及安全清洗的 `out_name` 自定义子目录文件名与重名 `_1/_2` 顺延）和**历史任务列表**（原子落盘 `studio_task_history.json` 最多 500 条，支持筛选搜索、一键重跑、统一回填工作台修改与批量删除/清空）；系统维护任务与创作渲染严格互斥，`studio_task_history.json` 已加入 `.gitignore`、自动更新保护白名单与打包防泄漏检查。

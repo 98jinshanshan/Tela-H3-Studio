@@ -6,6 +6,19 @@ All notable changes to **Tela Studio** are documented in this file.
 
 ---
 
+## v0.4.0 (2026-12-07)
+
+- **Full `tela v0.4.22–v0.5.1 (ABI v4)` Feature Integration & Conflict Guards**:
+  - **4-bit Qwen3-VL Text Encoders & Local Quantization**: Added `qwen3vl_int4` (14.73 GB W4A8, RTX 30/40/50) and `qwen3vl_nvfp4_awq` (15.69 GB, Blackwell) to **Models**, header inspection (`w4a8`, `nvfp4`, `nvfp4_awq` with `sm_120+` gate), Settings `text_quant` selector (`auto | w4a8 | int4 | int8 | nvfp4a8`), and `text_encoders` support in local INT4/NVFP4 quantization.
+  - **Viggle Remake Light Weights & Zero-PNG RefMod**: Added `dit_viggle_remake_swap/edit` `INT4` (`11.78 GB`) and `NVFP4` (`12.83 GB`) checkpoints with automatic precision-matched bundling, and allowed running RefMod (`--refmod`) on Viggle Swap/Edit without raw PNG uploads while enforcing raw-PNG `--pins` count alignment.
+  - **Multi-Video Co-Star (`<Video 1..16>`), Video/Still Inpaint + `--facefix` & `--shots` Storyboard**: Added 5-mode Video switcher (`Text/Single`, `Multi-Ref`, `FL2VA`, `Storyboard --shots`, `Inpaint`), 2-mode Image switcher (`Text/Multi-Ref`, `Inpaint / FaceFix`), automatic canvas audio preservation on Video Inpaint, automatic `Ref2VA` + `Pika` routing for Still Inpaint, `warmup[:steps[:carry]]` window blending, and L0–L4 mutual-exclusion checks.
+  - **RefMod Module Compiler & ComfyUI Multi-Root Discovery**: Added `POST /api/refmod` modal compiler, `refmods/*.safetensors` scanning, `--gpu-limit` power duty selector, `tela doctor --json` ABI v4 parsing, and MCP schema extensions with bare-name security guards.
+- **Latest Full GPL FFmpeg Upgrade & Persistent Windows `PATH`**: Replaced older FFmpeg binaries with the latest `BtbN/FFmpeg-Builds` `win64-gpl` static archive (`ffmpeg`, `ffprobe`, `libx264`, `libx265`, `aac`) via mirrored multi-source streaming extraction and automatic `HKCU\Environment\Path` registration + `WM_SETTINGCHANGE` broadcast.
+- **Dark Mode, Tabbed Settings & Traditional Chinese UI ([PR #11](https://github.com/panxxpan/Tela-H3-Studio/pull/11))**: Added an accessible **Light / Dark / Follow System** theme engine with top-bar toggle (`tela.ui.theme`), reorganized the long Global Settings dialog into 4 focused tabs (**Models & VRAM**, **AI & FFmpeg**, **MCP & Theme**, **Updates**), and merged **繁體中文** localization expanded to full `v0.4.0` coverage (`简体 | 繁體 | EN`).
+- **Upstream Community Fixes ([Issue #7](https://github.com/panxxpan/Tela-H3-Studio/issues/7), [PR #10](https://github.com/panxxpan/Tela-H3-Studio/pull/10), [PR #11](https://github.com/panxxpan/Tela-H3-Studio/pull/11))**: Fixed `lora_lightx2v_fl2va_8step` primary filename (`minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors`), added `max_completion_tokens` / `temperature` compatibility across all 4 LLM endpoints, ensured Swap AI prompt expansion placement and video autoplay controls, and added Traditional Chinese localization support (`@BIGWOO`).
+
+---
+
 ## v0.3.9 (2026-12-06)
 
 - **Two-List Task Center (`Batch Queue` + `History`), Multi-Draw Seed Modes & Custom Output Subfolders**: Added modular `studio/task_queue.py` and a slide-over **Task Center** drawer (`Queue` pill in the top bar) separating active/queued renders (**Batch Queue**: serial single-GPU worker, move up/down, pause/resume subsequent items, stop active, clear pending, `+ Queue` button, `×1..×10` batch draw with **Random / Incremental / Locked Same Seed** strategies, and optional sanitized `out_name` subfolder naming with `_1/_2` auto-increment) from persisted **History** (`studio_task_history.json`, up to 500 atomic records, filter/search, 1-click rerun, unified parameter refill into workspace, batch delete/clear). System maintenance tasks (`download`, `env_fix`, `quantize`, `update`) stay strictly mutually exclusive from renders, and `studio_task_history.json` is protected in `.gitignore`, `studio/updater.py`, and `tools/build_release.py`.
