@@ -7727,7 +7727,7 @@ function syncUpdateMetaFromStatus() {
     updateInfo = {
       ok: null,
       status: 'idle',
-      current_version: u.current_version || appStatus.version || '0.3.8',
+      current_version: u.current_version || appStatus.version || '0.4.0',
       latest_version: '',
       update_available: false,
       git_managed: !!u.git_managed,
@@ -7777,7 +7777,7 @@ function renderTopUpdatePill() {
 function renderUpdateModal() {
   const info = updateInfo || {};
   const localMeta = appStatus?.update || {};
-  const curVer = info.current_version || localMeta.current_version || appStatus?.version || '0.3.8';
+  const curVer = info.current_version || localMeta.current_version || appStatus?.version || '0.4.0';
   const latVer = info.latest_version || '';
   const avail = !!info.update_available;
   const skipped = !!info.skipped;
