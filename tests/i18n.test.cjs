@@ -195,3 +195,65 @@ test('Beginner swap blur_mode syncs and drag-drop prevents navigation while uplo
   listeners.drop[0]({target:{closest:()=>null},dataTransfer:{types:['Files'],files:[{name:'x.png',type:'image/png'}]},preventDefault:()=>{outerPrevented++;},stopPropagation:()=>{}});
   assert.equal(outerPrevented,1);
 });
+
+test('Storyboard Dual-Mode cleanly separates Frame+Text cuts and RefMod Pack mode plus v0.4.3 UI controls',async()=>{
+  const html=read('studio/static/index.html');
+  assert.ok(html.includes('<title>Tela Studio v0.4.3</title>'));
+  assert.ok(html.includes('id="bShotFirstDrop"')&&html.includes('id="bShotLastDrop"'));
+  assert.ok(html.includes('id="pShotFirstDrop"')&&html.includes('id="pShotLastDrop"'));
+  assert.ok(html.includes('id="bShotsModeSeg"')&&html.includes('id="pShotsModeSeg"'));
+  for(const smp of ['euler_ancestral','res_multistep','dpmpp_2m','dpmpp_2m_sde','er_sde','dpmpp_3m_sde']){
+    assert.ok(html.includes(`value="${smp}"`),`missing sampler option ${smp}`);
+  }
+
+  const vm=require('vm');
+  const f=await fixture(); const forms=new Map();
+  const makeCls=()=>({set:new Set(),toggle(c,force){const on=force===undefined?!this.set.has(c):!!force;if(on)this.set.add(c);else this.set.delete(c);return on;},add(...cs){cs.forEach(c=>this.set.add(c));},remove(...cs){cs.forEach(c=>this.set.delete(c));},contains(c){return this.set.has(c);}});
+  f.context.document.getElementById=id=>{
+    if(!forms.has(id)) forms.set(id,{id,value:'auto',checked:true,innerHTML:'',textContent:'',options:[],selectedOptions:[],dataset:{},classList:makeCls(),querySelector:()=>null,appendChild(){},getAttribute:()=>''});
+    return forms.get(id);
+  };
+  f.context.document.querySelectorAll=()=>[];
+  f.context.window.addEventListener=()=>{};
+  f.context.setTimeout=()=>{}; f.context.clearTimeout=()=>{};
+  f.context.FormData=class{};
+  f.context.fetch=async()=>({ok:true,json:async()=>({})});
+  f.context.I18n=f.i18n;
+  vm.runInContext(html.match(/<script>([\s\S]*?)<\/script>/)[1],f.context);
+
+  // Mode 1: Start/End Frames + Text Cuts (hides per-shot & global RefMod clutter)
+  vm.runInContext("appStatus={models:{available_refmods:[{name:'alice',concept:'character'}]}};setVidSubmode('shots');setShotsMode('frames');",f.context);
+  vm.runInContext("applyUploadedFile('vidFirst',{path:'/up/open.png',url:'/outputs/uploads/open.png',orig_name:'open.png',media_type:'image'});",f.context);
+  assert.ok(forms.get('bShotFirstDrop').innerHTML.includes('open.png'));
+  assert.ok(forms.get('pShotFirstDrop').innerHTML.includes('open.png'));
+
+  vm.runInContext("applyUploadedFile('shotFirst:1',{path:'/up/shot2.png',url:'/outputs/uploads/shot2.png',orig_name:'shot2.png',media_type:'image'});",f.context);
+  assert.equal(vm.runInContext("state.video.shots[1].first_frame",f.context),'/up/shot2.png');
+  assert.equal(vm.runInContext("state.video.shots[1].chain",f.context),false);
+  assert.ok(forms.get('pVidShotsList').innerHTML.includes("pickFile('shotFirst:0')"));
+  assert.ok(forms.get('pVidShotsList').innerHTML.includes('class="shot-mini-name"'));
+  assert.ok(!forms.get('bVidShotsList').innerHTML.includes("addShotRefmod"));
+  assert.ok(forms.get('bVidRefmodWrap').classList.contains('hidden'));
+  assert.ok(!forms.get('bShotsTopFrames').classList.contains('hidden'));
+
+  // Mode 2: Multi-Image Pack (RefMod) (hides per-shot frames & surfaces direct RefMod workflow)
+  vm.runInContext("setShotsMode('refmod');addShotRefmod(0,'alice');setShotRefmodStrength(0,0,0.8);",f.context);
+  assert.equal(vm.runInContext("state.video.shots[0].refmod[0]",f.context),'alice:0.8');
+  assert.ok(forms.get('bVidShotsList').innerHTML.includes("pickFile('shotRefmod:0')"));
+  assert.ok(forms.get('bVidShotsList').innerHTML.includes("addShotRefmod(0,this.value)"));
+  assert.ok(!forms.get('bVidShotsList').innerHTML.includes("pickFile('shotFirst:0')"));
+  assert.ok(forms.get('bShotsTopFrames').classList.contains('hidden'));
+  assert.ok(!forms.get('bVidRefmodWrap').classList.contains('hidden'));
+
+  // Ensure fixed renderRefmodLists() runs without ReferenceError and renders pills
+  vm.runInContext("state.video.refmods=[{name:'alice',strength:1.0,copies:1}];renderRefmodLists('video');",f.context);
+  assert.ok(forms.get('bvRefmodList').innerHTML.includes('alice'));
+
+  // Verify openRefmodModal target shot attachment tracking
+  vm.runInContext("openRefmodModal('video',{shotIdx:1,prefillRefs:[{path:'/up/a.png',url:'/up/a.png',name:'a.png',media_type:'image'}]});",f.context);
+  assert.equal(vm.runInContext("pendingShotRefmodAttach.shotIdx",f.context),1);
+  assert.equal(vm.runInContext("refmodDraftRefs.length",f.context),1);
+  assert.ok(!forms.get('rmAutoTargetNote').classList.contains('hidden'));
+
+  assert.ok(html.indexOf('.drop.shot-mini-drop') > html.indexOf('.drop.filled'));
+});

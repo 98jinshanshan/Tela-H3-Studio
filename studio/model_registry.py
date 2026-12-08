@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Model registry, safetensors compatibility inspector, and bundle resolver for Tela Studio v0.4.1 (tela v0.5.1 / abi v4)."""
+"""Model registry, safetensors compatibility inspector, and bundle resolver for Tela Studio v0.4.3 (tela v0.5.8 / abi v5)."""
 
 from __future__ import annotations
 
@@ -278,6 +278,23 @@ MODEL_CATALOG: list[dict[str, Any]] = [
         "hf_repo": "Comfy-Org/MiniMax-H3",
         "hf_path": "diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors",
     },
+    {
+        "id": "dit_fasth3_omni_int8",
+        "name": "FastH3 Omni 8步 PDD 全能底座 (INT8)",
+        "category": "diffusion_models",
+        "filename": "fasth3_omniref_8step_pruned_int8_convrot.safetensors",
+        "alt_filenames": [],
+        "size_gb": 20.69,
+        "group": "dit_int8",
+        "role": "ref2va",
+        "precision": "int8",
+        "badge": "Omni 8步PDD",
+        "desc": "内置 32-bin PDD 音视频双头蒸馏底座（tela v0.5.4+ 自动识别为 euler + 8步 + CFG=1.0，免挂 LoRA）。",
+        "ms_repo": None,
+        "ms_path": None,
+        "hf_repo": "FastVideo/FastH3-Omni-Comfy",
+        "hf_path": "diffusion_models/fasth3_omniref_8step_pruned_int8_convrot.safetensors",
+    },
     # ---------- VIGGLE REMAKE DIT (tela v0.4.19+ INT8 & v0.5.1+ INT4/NVFP4) ----------
     {
         "id": "dit_viggle_remake_swap_int4",
@@ -431,6 +448,38 @@ MODEL_CATALOG: list[dict[str, Any]] = [
         "hf_path": "loras/pika_h3_flex_fl2va_v1_bf16.safetensors",
     },
     {
+        "id": "lora_anyflow2_ref2va_4step",
+        "name": "AnyFlow 2.0 4步连续轨 LoRA (Ref2VA · Apache-2.0)",
+        "category": "loras",
+        "filename": "anyflow2_h3_ref2va_33b_4step_bf16.safetensors",
+        "alt_filenames": [],
+        "size_gb": 2.59,
+        "group": "lora",
+        "role": "ref2va",
+        "badge": "AnyFlow2 4步",
+        "desc": "NVIDIA AnyFlow 2.0 官方 Apache-2.0 4步 Ref2VA 蒸馏基座（euler + 4/6/8步 + shift 12/3，tela v0.5.6+）。",
+        "ms_repo": None,
+        "ms_path": None,
+        "hf_repo": "sfumato-ai/AnyFlow2-H3-safetensors",
+        "hf_path": "anyflow2_h3_ref2va_33b_4step_bf16.safetensors",
+    },
+    {
+        "id": "lora_anyflow2_t2va_4step",
+        "name": "AnyFlow 2.0 4步连续轨 LoRA (T2VA · Apache-2.0)",
+        "category": "loras",
+        "filename": "anyflow2_h3_t2va_33b_4step_bf16.safetensors",
+        "alt_filenames": [],
+        "size_gb": 2.59,
+        "group": "lora",
+        "role": "fl2va",
+        "badge": "AnyFlow2 4步",
+        "desc": "NVIDIA AnyFlow 2.0 官方 Apache-2.0 4步纯文生/T2VA 蒸馏基座（euler + 4/6/8步 + shift 12/3，tela v0.5.6+）。",
+        "ms_repo": None,
+        "ms_path": None,
+        "hf_repo": "sfumato-ai/AnyFlow2-H3-safetensors",
+        "hf_path": "anyflow2_h3_t2va_33b_4step_bf16.safetensors",
+    },
+    {
         "id": "lora_codecopsd",
         "name": "CodecOPSD 换人参考 Token 裁剪加速器",
         "category": "loras",
@@ -505,6 +554,9 @@ H3_FILENAME_HINTS = (
     "pi_h3",
     "viggle",
     "remake",
+    "anyflow",
+    "fasth3",
+    "omniref",
 )
 
 LEGAL_TELA_LORA_SUFFIXES = (
@@ -512,6 +564,8 @@ LEGAL_TELA_LORA_SUFFIXES = (
     ".lora_B.weight",
     ".lora_down.weight",
     ".lora_up.weight",
+    ".lokr_w1",
+    ".lokr_w2",
     ".alpha",
 )
 
@@ -626,7 +680,7 @@ def inspect_h3_lora_header(file_path: Path) -> dict[str, Any]:
 
     if "codecopsd" in name_low:
         res["role"] = "codecopsd"
-    elif "fl2v" in name_low:
+    elif "fl2v" in name_low or ("anyflow" in name_low and "t2v" in name_low):
         res["role"] = "fl2va"
     elif "ref2v" in name_low:
         res["role"] = "ref2va"
@@ -951,7 +1005,7 @@ def scan_models_directory(
             seen_dit.add(key_name)
             if "viggle" in key_name or "remake" in key_name:
                 role = "remake_edit" if "edit" in key_name else "remake_swap"
-            elif "ref2va" in key_name or "singularity" in key_name:
+            elif "ref2va" in key_name or "singularity" in key_name or "omniref" in key_name or "fasth3" in key_name:
                 role = "ref2va"
             elif "fl2va" in key_name:
                 role = "fl2va"
@@ -1023,7 +1077,11 @@ def scan_models_directory(
                 })
     result["available_loras"].sort(
         key=lambda x: (
-            0 if "pika_h3_flex" in x["filename"].lower() else (1 if "fl2v_turbo_8step" in x["filename"].lower() else 2),
+            0 if "pika_h3_flex" in x["filename"].lower() else (
+                1 if "fl2v_turbo_8step" in x["filename"].lower() else (
+                    2 if "anyflow2" in x["filename"].lower() else 3
+                )
+            ),
             x["filename"].lower(),
         )
     )

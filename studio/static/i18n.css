@@ -26,7 +26,7 @@ html[lang="en"] .g2:has(> div > select), html[lang="en"] .g3:has(> div > select)
   align-items: end;
 }
 html[lang="en"] :is(.g2, .g3):has(> div > .field-hint:not(.hidden)) { align-items: start; }
-html[lang="en"] :is(select, input[type="text"], input[type="password"], input[type="number"]) {
+html[lang="en"] :is(select, input[type="text"], input[type="password"], input[type="number"]):not(.shot-rm-sel):not(.shot-sec-inp):not(.rm-str-inp) {
   min-width: 0;
   min-height: 35px;
 }
@@ -52,4 +52,6 @@ html[lang="en"] .task-row #taskTitle { white-space: normal !important; overflow-
 html[lang="en"] .modal-b { min-height: 0; }
 html[lang="en"] .modal .term-box { max-height: min(260px, 24vh); }
 html[lang="en"] .cat-row .btn { flex-shrink: 0; }
+html[lang="en"] .shot-rm-sel { max-width: 240px; }
+html[lang="en"] .drop.shot-refmod-build { height: auto; min-height: 28px; white-space: normal; text-align: center; }
 html[lang="en"] code.mono { margin: 0 3px; }

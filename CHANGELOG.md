@@ -6,6 +6,19 @@ All notable changes to **Tela Studio** are documented in this file.
 
 ---
 
+## v0.4.3 (2026-12-08)
+
+### Added & Upgraded
+- **Storyboard Dual-Mode Redesign (`Start/End + Text Cuts` vs `Multi-Image Pack (RefMod)`)**:
+  - Split Storyboard across Beginner and Pro workspaces into two clean sub-modes (`state.video.shotsMode`: `frames` vs `refmod`) with zero conflicting UI clutter.
+  - **Mode 1 (`Start/End + Text Cuts`)**: Shows clean top opening/closing frames plus per-shot prompt, duration, `chain`, and `+ First Frame` / `+ Last Frame` mini drop-zones while hiding RefMod noise.
+  - **Mode 2 (`Multi-Image Pack (RefMod)`)**: Hides frame-lock slots and puts a direct multi-file **`+ Pick Photos → RefMod`** click/drag-and-drop workflow inside every shot card, opening the RefMod compiler pre-loaded with those images and auto-mounting the finished `.safetensors` directly back onto that target shot (while keeping legacy JSON `--shots` imports backward-compatible and fixing a latent `renderRefmodLists` HTML variable bug).
+- **Full `tela v0.5.2–v0.5.8 (ABI v5)` Integration (`cu134` / `cu128`)**:
+  - **CUDA 13.4 + L2 Cache Hints**: Updated runtime checks (`check_cuda_runtime_details`, `_worker_fix_cublas`) to natively validate and auto-install either `cu13` (`cudart64_13.dll`, `cublasLt64_13.dll`) or `cu12` (`cudart64_12.dll`, `cublas64_12.dll`, `cublasLt64_12.dll`), and parsed `tela doctor --json` ABI v5 `build.cuda_toolkit` and `build.l2_hints`.
+  - **9 Flow-Matching Samplers + Multistep Window Guard**: Added `res_multistep` (`v0.5.3+`) and `euler_ancestral`, `dpmpp_2m`, `dpmpp_2m_sde`, `er_sde`, `dpmpp_3m_sde` (`v0.5.5+`) across `VALID_SAMPLERS`, Pro Video UI selector, L0 version gates, ComfyUI `KSamplerSelect` extraction, and hard L4 enforcement of `--window-blend pin` for multistep solvers under context windowing.
+  - **NVIDIA AnyFlow 2.0 & FastH3 Omni**: Added `anyflow2_h3_ref2va_33b_4step_bf16.safetensors`, `anyflow2_h3_t2va_33b_4step_bf16.safetensors` (`sfumato-ai/AnyFlow2-H3-safetensors`), and `fasth3_omniref_8step_pruned_int8_convrot.safetensors` (`FastVideo/FastH3-Omni-Comfy`) to `MODEL_CATALOG`, added the **AnyFlow2 4-Step** built-in recipe card in a clean 3×2 grid, and added LyCORIS LoKr (`.lokr_w1`, `.lokr_w2`) inspection support.
+  - **Multi-Speaker Audio (`<Audio 1..16>`), Multi-Video Windowing, `:w<spec>`, `--pins none,0` & `3 GB` VRAM Floor**: Lifted `multiref` audio cap from `1` to `16` (auto-switching `--audio forced` → `generate`), enabled windowed multi-video + `:w<spec>` per-window ref scoping on `tela >= 0.5.5`, added `none`/`off`/`-`/`x` token support to `parse_and_validate_pins`, and lowered Settings custom `--vram-budget` floor to `3.0 GB` on `tela >= 0.5.7`.
+
 ## v0.4.1 (2026-12-07)
 
 ### Fixed & Improved

@@ -6,6 +6,19 @@
 
 ---
 
+## v0.4.3（2026-12-08）
+
+### 新增与升级
+- **故事板双模式重构（`首尾帧 + 文字切镜` vs `场景多图打包 (RefMod)`）**：
+  - 在新手与专业工作区统一将故事板拆分为互斥清晰的两种子模式（`state.video.shotsMode`：`frames` / `refmod`），彻底消除“一镜只能添两张图”的误解。
+  - **模式一（`首尾帧 + 文字切镜`）**：保留顶部全局开场/收尾帧与每镜文字切镜框、`承接上一镜` 和单镜 `+ 首帧` / `+ 尾帧`，隐藏多余 RefMod 控件。
+  - **模式二（`场景多图打包 (RefMod)`）**：隐藏首尾帧占位格子，在每张分镜卡内直接突出「**+ 选多张图做成 RefMod**」（支持点击多选与直接拖入多张图片），预填素材打开 RefMod 编译器并在编译完成后**自动挂入目标镜头**（同时顺带修复 `renderRefmodLists` 变量引用隐患并兼容导入旧版 `--shots` JSON）。
+- **全面集成 `tela v0.5.2–v0.5.8 (ABI v5)`（`cu134` / `cu128`）**：
+  - **CUDA 13.4 + L2 Cache Hints 支持**：升级 `check_cuda_runtime_details` 与 `_worker_fix_cublas`，原生兼容校验并自动补齐 CUDA 13（`cudart64_13.dll`、`cublasLt64_13.dll`）与 CUDA 12 运行库；解析 `tela doctor --json` ABI v5 中的 `build.cuda_toolkit` 与 `build.l2_hints`。
+  - **9 种流匹配采样器 + 多步求解滑窗护栏**：全面接入 `res_multistep`（`v0.5.3+`）及 `euler_ancestral`、`dpmpp_2m`、`dpmpp_2m_sde`、`er_sde`、`dpmpp_3m_sde`（`v0.5.5+`），补全专业视频采样器选择、L0 版本门禁、ComfyUI `KSamplerSelect` 原生映射以及多步求解器在分窗下的 `--window-blend pin` 强校验。
+  - **NVIDIA AnyFlow 2.0 与 FastH3 Omni 收录**：在 `MODEL_CATALOG` 收录 `anyflow2_h3_ref2va_33b_4step_bf16.safetensors`、`anyflow2_h3_t2va_33b_4step_bf16.safetensors` 与 `fasth3_omniref_8step_pruned_int8_convrot.safetensors`，新增对称 3×2 流派网格内的 **AnyFlow2 4步** 卡片，并扩展 LyCORIS LoKr（`.lokr_w1`/`.lokr_w2`）头文件识别。
+  - **多路人声（`<Audio 1..16>`）、多视频滑窗、`:w<spec>`、`--pins none,0` 与 `3 GB` 预算下限**：`tela >= 0.5.5` 下放开 `multiref` 最多 16 路独立音频并自动避开 `--audio forced`、放行多视频 Context Window 分窗与 `:w<spec>` 按窗限域、支持 `--pins none,0` 跳过单图锁帧，`tela >= 0.5.7` 下设置自定义显存安全线放宽至 `3.0 GB`。
+
 ## v0.4.1（2026-12-07）
 
 ### 修复与优化

@@ -46,6 +46,13 @@ def _write_dit_safetensors(path: Path, *, audio: bool = True, pdd_steps: int = 0
         f.truncate(12 * 1024 * 1024)
 
 
+def _write_lora_safetensors(path: Path, tensors: dict | None = None) -> None:
+    _write_dummy_safetensors(path, tensors=tensors)
+    # scan_models_directory ignores <=1MB stubs in loras/
+    with open(path, "r+b") as f:
+        f.truncate(2 * 1024 * 1024)
+
+
 def _dummy_doc(**overrides) -> dict:
     doc = {
         "tela_exists": True,
@@ -556,12 +563,251 @@ class AntiRepetitionAndReleaseV041Tests(unittest.TestCase):
         self.assertIn("多出窗口将复用原提示词", joined)
 
         root = Path(__file__).resolve().parents[1]
-        self.assertEqual(studio_app.STUDIO_VERSION, "0.4.1")
+        self.assertEqual(studio_app.STUDIO_VERSION, "0.4.3")
+        self.assertEqual(studio_app.RECOMMENDED_TELA_VERSION, "0.5.1")
+        self.assertEqual(studio_app.BEST_TELA_VERSION, "0.5.8")
         bat_txt = (root / "启动Tela创作中台.bat").read_text(encoding="utf-8")
-        self.assertIn("Tela Studio v0.4.1", bat_txt)
+        self.assertIn("Tela Studio v0.4.3", bat_txt)
         for loc in ("en.json", "zh-CN.json", "zh-TW.json"):
             data = json.loads((root / "studio/static/locales" / loc).read_text(encoding="utf-8"))
-            self.assertIn("v0.4.1", data["bootstrap.title"], loc)
+            self.assertIn("v0.4.3", data["bootstrap.title"], loc)
+
+    def test_storyboard_shots_first_last_frame_refmod_and_ref_mutex(self):
+        norm, errs = studio_app._normalize_shots_payload([
+            {
+                "prompt": "Shot 1 open",
+                "seconds": 4.0,
+                "chain": False,
+                "first_frame": "s1_first.png",
+                "refmod": ["alice:0.9", {"name": "park_scene", "strength": 0.75}],
+            },
+            {
+                "prompt": "Shot 2 close",
+                "seconds": 5.0,
+                "chain": True,
+                "last_frame": "s2_last.png",
+            },
+        ])
+        self.assertEqual(errs, [])
+        self.assertEqual(norm[0]["first_frame"], "s1_first.png")
+        self.assertEqual(norm[0]["refmod"], ["alice:0.9", "park_scene:0.75"])
+        self.assertEqual(norm[1]["last_frame"], "s2_last.png")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            mdir = Path(tmp) / "models"
+            _write_dit_safetensors(mdir / "diffusion_models" / "minimax-h3-fl2va-int4.safetensors")
+            cfg = _dummy_cfg(mdir)
+            doc = _dummy_doc()
+            req = studio_app.VideoGenReq(
+                video_submode="shots",
+                first_frame="open.png",
+                last_frame="close.png",
+                refmods=["alice:0.9"],
+                shots=norm,
+                window_mode="off",
+            )
+            plan = studio_app.compile_video_plan(req, cfg, doc, shots_arg="@shots.json", is_preview=True)
+            self.assertFalse(plan["has_errors"], plan["conflicts"])
+            cmd = plan["cmd"]
+            self.assertIn("--first-frame", cmd)
+            self.assertIn("open.png", cmd)
+            self.assertIn("--last-frame", cmd)
+            self.assertIn("close.png", cmd)
+            self.assertIn("--refmod", cmd)
+            self.assertIn("--shots", cmd)
+
+            bad_req = studio_app.VideoGenReq(
+                video_submode="shots",
+                first_frame="open.png",
+                shots=[{"prompt": "Conflicting shot", "seconds": 4.0, "ref": ["ref1.png"]}],
+                window_mode="off",
+            )
+            bad_plan = studio_app.compile_video_plan(bad_req, cfg, doc, is_preview=True)
+            self.assertTrue(
+                any(c["id"] == "shot_ref_frame_mutex" and c["hard"] for c in bad_plan["conflicts"]),
+                bad_plan["conflicts"],
+            )
+
+
+class ReleaseV043AndTela058Tests(unittest.TestCase):
+    def test_v058_capabilities_doctor_build_and_cuda13_detection(self):
+        caps_058 = studio_app.compute_tela_capabilities("0.5.8")
+        for key in (
+            "res_multistep",
+            "multistep_samplers",
+            "multi_audio_ref",
+            "multi_video_window",
+            "pins_none",
+            "window_ref_scope",
+            "anyflow2",
+            "sub4gb_vram",
+            "doctor_abi_v5",
+        ):
+            self.assertTrue(caps_058[key], key)
+        self.assertFalse(caps_058["needs_upgrade"])
+        self.assertFalse(caps_058["recommend_upgrade_best"])
+
+        caps_051 = studio_app.compute_tela_capabilities("0.5.1")
+        self.assertFalse(caps_051["needs_upgrade"])
+        self.assertTrue(caps_051["recommend_upgrade_best"])
+        self.assertFalse(caps_051["multistep_samplers"])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_bin = Path(tmp) / "bin"
+            fake_bin.mkdir()
+            (fake_bin / "cudart64_13.dll").write_bytes(b"MZ")
+            (fake_bin / "cublasLt64_13.dll").write_bytes(b"MZ")
+            with patch.object(studio_app, "BIN_DIR", fake_bin), \
+                 patch.object(studio_app, "inject_nvidia_cuda_paths", return_value=[]):
+                details = studio_app.check_cuda_runtime_details()
+            self.assertTrue(details["ok"], details)
+            self.assertEqual(details["toolkit"], "cu13")
+            self.assertEqual(details["missing_dlls"], [])
+
+    def test_v058_model_catalog_anyflow2_fasth3_omni_and_lokr_headers(self):
+        by_id = {m["id"]: m for m in model_registry.MODEL_CATALOG}
+        for mid in ("dit_fasth3_omni_int8", "lora_anyflow2_ref2va_4step", "lora_anyflow2_t2va_4step"):
+            self.assertIn(mid, by_id, mid)
+
+        self.assertEqual(studio_app.infer_ckpt_role("fasth3_omniref_8step_pruned_int8_convrot.safetensors"), "ref2va")
+        self.assertEqual(studio_app.infer_lora_family("anyflow2_h3_t2va_33b_4step_bf16.safetensors"), "anyflow2")
+        self.assertEqual(studio_app.infer_lora_role("anyflow2_h3_t2va_33b_4step_bf16.safetensors"), "fl2va")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            lokr_p = Path(tmp) / "h3_style_lokr.safetensors"
+            _write_dummy_safetensors(
+                lokr_p,
+                tensors={
+                    "blocks.0.attn.qkv.lokr_w1": {"dtype": "BF16", "shape": [2, 2], "data_offsets": [0, 8]},
+                    "blocks.0.attn.qkv.lokr_w2": {"dtype": "BF16", "shape": [2, 2], "data_offsets": [0, 8]},
+                },
+            )
+            res = model_registry.inspect_h3_lora_header(lokr_p)
+            self.assertTrue(res["valid_tela_lora"], res)
+
+            mdir = Path(tmp) / "models"
+            _write_dit_safetensors(mdir / "diffusion_models" / "fasth3_omniref_8step_pruned_int8_convrot.safetensors", pdd_steps=8)
+            _write_lora_safetensors(
+                mdir / "loras" / "anyflow2_h3_t2va_33b_4step_bf16.safetensors",
+                tensors={"blocks.0.attn.lora_A.weight": {"dtype": "BF16", "shape": [2, 2], "data_offsets": [0, 8]}},
+            )
+            scan = model_registry.scan_models_directory(mdir, gpu_cc=120)
+            self.assertTrue(any(d["filename"] == "fasth3_omniref_8step_pruned_int8_convrot.safetensors" and d["role"] == "ref2va" for d in scan["available_dit"]))
+            self.assertTrue(any(l["filename"] == "anyflow2_h3_t2va_33b_4step_bf16.safetensors" and l["role"] == "fl2va" for l in scan["available_loras"]))
+
+    def test_v058_samplers_multistep_blend_and_anyflow2_plan(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            mdir = Path(tmp) / "models"
+            _write_dit_safetensors(mdir / "diffusion_models" / "minimax-h3-fl2va-int4.safetensors")
+            _write_dit_safetensors(mdir / "diffusion_models" / "fasth3_omniref_8step_pruned_int8_convrot.safetensors", pdd_steps=8)
+            _write_lora_safetensors(
+                mdir / "loras" / "anyflow2_h3_t2va_33b_4step_bf16.safetensors",
+                tensors={"blocks.0.attn.lora_A.weight": {"dtype": "BF16", "shape": [2, 2], "data_offsets": [0, 8]}},
+            )
+            cfg = _dummy_cfg(mdir)
+            doc_058 = _dummy_doc(tela_version="0.5.8", abi_version=5)
+            doc_051 = _dummy_doc(tela_version="0.5.1", abi_version=4)
+
+            # er_sde blocked on 0.5.1, allowed on 0.5.8 in single-pass or pin blend, blocked on average/warmup blend
+            req_er_old = studio_app.VideoGenReq(lora="none", sampler="er_sde", steps=25, prompt="Sunset")
+            old_plan = studio_app.compile_video_plan(req_er_old, cfg, doc_051, is_preview=True)
+            self.assertTrue(any(c["id"] == "sampler_requires_055" and c["hard"] for c in old_plan["conflicts"]))
+
+            req_er_bad_blend = studio_app.VideoGenReq(
+                lora="none",
+                sampler="er_sde",
+                steps=25,
+                window_mode="manual",
+                window_blend="average",
+                seconds=10.0,
+                prompt="Beat 1 || Beat 2",
+            )
+            bad_blend = studio_app.compile_video_plan(req_er_bad_blend, cfg, doc_058, is_preview=True)
+            self.assertTrue(any(c["id"] == "multistep_window_blend_pin_only" and c["hard"] for c in bad_blend["conflicts"]))
+
+            req_er_pin = req_er_bad_blend.model_copy(update={"window_blend": "pin"})
+            ok_pin = studio_app.compile_video_plan(req_er_pin, cfg, doc_058, is_preview=True)
+            self.assertFalse(ok_pin["has_errors"], ok_pin["conflicts"])
+            self.assertIn("er_sde", ok_pin["cmd"])
+
+            # FastH3 Omni 8-step native should NOT trigger native_too_few_steps at 8 steps
+            req_omni = studio_app.VideoGenReq(
+                checkpoint="fasth3_omniref_8step_pruned_int8_convrot.safetensors",
+                lora="none",
+                sampler="euler",
+                steps=8,
+                prompt="Portrait speaking cleanly",
+            )
+            omni_plan = studio_app.compile_video_plan(req_omni, cfg, doc_058, is_preview=True)
+            self.assertFalse(omni_plan["has_errors"], omni_plan["conflicts"])
+
+            # AnyFlow 2.0 4-step recipe
+            req_af = studio_app.VideoGenReq(lora="auto_anyflow2", prompt="Calm ocean wave")
+            af_plan = studio_app.compile_video_plan(req_af, cfg, doc_058, is_preview=True)
+            self.assertFalse(af_plan["has_errors"], af_plan["conflicts"])
+            self.assertIn("12/3", af_plan["cmd"])
+            self.assertIn("4", af_plan["cmd"])
+
+            # ComfyUI KSamplerSelect preserves res_multistep on 0.4.3+
+            wf_json = json.dumps({
+                "1": {"class_type": "KSamplerSelect", "inputs": {"sampler_name": "res_multistep"}},
+            })
+            parsed_cf = studio_app._parse_comfy_workflow_json(wf_json, str(mdir))
+            self.assertEqual(parsed_cf["params"]["sampler"], "res_multistep")
+
+    def test_v058_multi_audio_multi_video_window_ref_scope_pins_none_and_3gb_vram(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            mdir = Path(tmp) / "models"
+            _write_dit_safetensors(mdir / "diffusion_models" / "minimax-h3-ref2va-int4.safetensors")
+            _write_dit_safetensors(mdir / "diffusion_models" / "viggle-remake-swap-int4.safetensors")
+            cfg = _dummy_cfg(mdir)
+            doc_058 = _dummy_doc(tela_version="0.5.8", abi_version=5)
+            doc_051 = _dummy_doc(tela_version="0.5.1", abi_version=4)
+
+            # Multi-audio (<Audio 1..2>) + multi-video windowing + :w0 scoping allowed on 0.5.8
+            req_ma = studio_app.VideoGenReq(
+                video_submode="multiref",
+                ref_items=["speaker1.png:w0-2", "clip1.mp4:0.23mp:w0", "clip2.mp4", "v1.wav", "v2.wav"],
+                prompt="Two speakers talking <Video 1> || Continuation <Picture 1> <Audio 1> <Audio 2>",
+                audio_mode="forced",
+                window_mode="manual",
+                window_blend="warmup:4:5",
+                seconds=10.0,
+            )
+            ma_plan = studio_app.compile_video_plan(req_ma, cfg, doc_058, is_preview=True)
+            self.assertFalse(ma_plan["has_errors"], ma_plan["conflicts"])
+            cmd = ma_plan["cmd"]
+            self.assertIn("speaker1.png:0.5mp:w0-2" if False else "speaker1.png:0.92mp:w0-2", cmd)
+            self.assertIn("clip1.mp4:0.23mp:w0", cmd)
+            self.assertIn("v1.wav", cmd)
+            self.assertIn("v2.wav", cmd)
+            self.assertEqual(ma_plan["effective"]["audio_arg"], "generate")
+            self.assertTrue(any(c["id"] == "multi_audio_forced_conflict" for c in ma_plan["conflicts"]))
+
+            # Same :w0 scope on 0.5.1 is blocked at L0
+            old_scope_plan = studio_app.compile_video_plan(req_ma, cfg, doc_051, is_preview=True)
+            self.assertTrue(any(c["id"] == "ref_window_scope_requires_055" and c["hard"] for c in old_scope_plan["conflicts"]))
+
+            # --pins none,0 allowed on 0.5.8, blocked on 0.5.1
+            req_pins = studio_app.SwapGenReq(
+                swap_engine="viggle_swap",
+                role_image="sheet.png",
+                extra_ref_images=["pin0.png"],
+                guide_video="guide.mp4",
+                pins="none,0",
+            )
+            pins_ok = studio_app.compile_swap_plan(req_pins, cfg, doc_058, is_preview=True)
+            self.assertFalse(pins_ok["has_errors"], pins_ok["conflicts"])
+            self.assertIn("--pins", pins_ok["cmd"])
+            self.assertIn("none,0", pins_ok["cmd"])
+
+            pins_old = studio_app.compile_swap_plan(req_pins, cfg, doc_051, is_preview=True)
+            self.assertTrue(any(c["id"] == "pins_none_requires_055" and c["hard"] for c in pins_old["conflicts"]))
+
+            # 3 GB VRAM floor unlocked for tela >= 0.5.7
+            vp_058 = studio_app.compute_vram_budget_presets(6.0, 4.5, tela_version="0.5.8")
+            self.assertEqual(vp_058["min_custom_gb"], 3.0)
+            self.assertEqual(vp_058["low_flag"], "3gb")
 
 
 if __name__ == "__main__":
