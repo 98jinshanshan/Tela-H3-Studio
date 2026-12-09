@@ -1,8 +1,8 @@
-# Tela Studio v0.4.3
+# Tela Studio v0.4.5
 
 [![多语言支持 / Language Support: English · 简体中文 · 繁體中文](https://img.shields.io/badge/Language-EN%20%7C%20%E7%AE%80%E4%BD%93%20%7C%20%E7%B9%81%E9%AB%94-blue)](#多语言支持--language-support)
-[![Release: v0.4.3](https://img.shields.io/badge/Release-v0.4.3-2563EB)](https://github.com/panxxpan/Tela-H3-Studio/releases)
-[![最佳兼容引擎: tela v0.5.8](https://img.shields.io/badge/Best%20Engine-tela%20v0.5.8-10B981)](https://github.com/sfumato-ai/tela/releases)
+[![Release: v0.4.5](https://img.shields.io/badge/Release-v0.4.5-2563EB)](https://github.com/panxxpan/Tela-H3-Studio/releases)
+[![最佳兼容引擎: tela v0.5.18](https://img.shields.io/badge/Best%20Engine-tela%20v0.5.18-10B981)](https://github.com/sfumato-ai/tela/releases)
 
 [English](./README.md) | **简体中文** | [完整更新日志](./CHANGELOG.zh-CN.md)
 
@@ -23,11 +23,21 @@ Tela Studio 的**新手模式**和**专业模式**均支持简体中文、繁體
 - 语言切换仅影响界面显示，模型标识、用户提示词、CLI 参数和推理载荷保持完全一致。
 - 了解本地化架构、上游更新后的翻译审计流程及添加新语言的方法，请参阅[本地化文档](./docs/I18N.md)。
 
-## 最新更新（v0.4.3）
+## 最新更新（v0.4.5）
 
-- **故事板双模式清晰拆分（`首尾帧 + 文字切镜` vs `场景多图打包 (RefMod)`）**：彻底消除“每镜只能传两张图”的误解。切到「首尾帧 + 文字切镜」专注文字切镜与每镜首尾帧；切到「场景多图打包 (RefMod)」可在任意分镜卡直接点击或拖入「+ 选多张图做成 RefMod」多选图片，编译完成后自动挂回当前镜头。
-- **全面对齐 `tela v0.5.8 (ABI v5)`（`cu134` / `cu128`）**：支持 CUDA 13.4（`cudart64_13.dll` / `cublasLt64_13.dll` 与 `L2::cache_hint`）及 CUDA 12 运行库检测；收录 **NVIDIA AnyFlow 2.0** 4 步 LoRA 与一键流派卡、**FastH3 Omni** 8 步 PDD 底座；开放全部 **9 种流匹配采样器**（`res_multistep`、`euler_ancestral`、`dpmpp_2m`、`dpmpp_2m_sde`、`er_sde`、`dpmpp_3m_sde`）与多步 `--window-blend pin` 护栏；解锁 **16 路独立音频（`<Audio 1..16>`）**、**多视频滑窗 + `:w<spec>` 窗口作用域**、**`--pins none,0`**、**LyCORIS LoKr** 与 **3 GB 极低显存预算**。
-- **前期亮点（`v0.4.0–v0.4.1`）**：多参考图 `5s–120s+` 单窗锁与 `||` 自动分段护栏、新手换人原片防残留柔化、暗色模式、分页设置、繁體中文及完整 GPL FFmpeg 自动写入 `PATH`。
+- **全面跟进 `tela v0.5.18` 上游能力（`v0.5.9–v0.5.18`）**：
+  - `tela >= 0.5.11` 下解锁 RTX 30 / 40 系（`sm_86`/`sm_89`）运行 **NVFP4-AWQ Qwen3-VL** 文本编码器（`text=nvfp4` 走 bf16-dequant，`nvfp4a8` 保留 50 系 Blackwell 专属）。
+  - `tela >= 0.5.13` 下解锁故事板分镜同时传入首尾帧与 `--ref` 参考图。
+- **多参考图鼠标拖动排序（[Issue #22](https://github.com/panxxpan/Tela-H3-Studio/issues/22)）**：在「超清生图多参考」「视频多参参考」「换人追加参考图」「RefMod 编译器素材」四处均支持鼠标拖动（`⋮⋮` 手柄 + `↑`/`↓` 微调按钮）实时调整顺序并刷新 `<Picture N>` 编号，感谢 **[@vstone2024](https://github.com/vstone2024)**。
+- **故事板 Pika 跟随第一镜与 RefMod 磁盘删除**：
+  - 修复故事板模式二（RefMod）路由及切模式时 Pika/AnyFlow LoRA 丢失问题，新增「**后续镜头统一跟随第 1 镜采样设置**」锁，防止第 2 镜起退回 25 步原生去噪。
+  - 新增 `DELETE /api/refmods/{name}` 后端接口与前端 RefMod 删除按钮及管理列表，并修复导入 JSON 字符串格式 `sh.refmod` 无法删除/改权重的 Bug。
+- **修复社区反馈问题（#14 / #16 / #18 / #19 / #20 / #21）**：
+  - **[#19](https://github.com/panxxpan/Tela-H3-Studio/issues/19)**（**[@yishiqwq](https://github.com/yishiqwq)**）：全链路注入 `CUDA_DEVICE_ORDER=PCI_BUS_ID`，多卡序号严格对齐 `nvidia-smi`。
+  - **[#18](https://github.com/panxxpan/Tela-H3-Studio/issues/18)**（**[@yishiqwq](https://github.com/yishiqwq)**）& **[#21](https://github.com/panxxpan/Tela-H3-Studio/issues/21)**（**[@madisonTc](https://github.com/madisonTc)**）：下载引擎 SDK 安装支持清华源 -> 官方 PyPI 回退，模型下载在 `hf-mirror.com` 失败后自动回退 `huggingface.co` 直连并提供 SSL/代理排查提示。
+  - **[#16](https://github.com/panxxpan/Tela-H3-Studio/issues/16)**（**[@eokoo](https://github.com/eokoo)**）：取消 ComfyUI 目录硬链接展平写盘，改为纯只读递归扫描并直接透传子目录路径给 `tela`。
+  - **[#20](https://github.com/panxxpan/Tela-H3-Studio/issues/20)**（**[@yishiqwq](https://github.com/yishiqwq)**）：上传图片及作品库自动探测像素宽高与 EXIF 方向，自动匹配视频生成比例并按竖屏/横屏等比例展示缩略图。
+  - **[#14](https://github.com/panxxpan/Tela-H3-Studio/issues/14)**（**[@dj1394](https://github.com/dj1394)**）：模型管家将当前所选玩法必需模型置顶高亮并自动展开明细显示子目录路径。
 
 > 更多历史更新：请查看 **[CHANGELOG.zh-CN.md](./CHANGELOG.zh-CN.md)**（[English Changelog](./CHANGELOG.md)）。
 
@@ -38,11 +48,11 @@ Tela Studio 的**新手模式**和**专业模式**均支持简体中文、繁體
 - **磁盘空间**：预留 40GB 以上空间放模型（4-bit Qwen3-VL 与 Viggle INT4 体积均减半，且支持只读复用 ComfyUI 目录已有模型）。
 - **系统内存**：物理内存不超过 32GB 的电脑，建议把 Windows 虚拟内存设为 45GB–65GB（放在固态硬盘上），界面会自动读取本机真实可用提交内存给出防爆提醒。
 - **Python**：Python 3.9 以上。没装也没关系，首次启动会自动下载免安装版 Python 3.12。
-- **Tela 引擎**：到 [tela Releases](https://github.com/sfumato-ai/tela/releases) 下载 `tela-windows-x86_64-cu134.zip`（CUDA 13+ 驱动）或 `tela-windows-x86_64-cu128.zip` 并解压。最佳兼容 **tela v0.5.8**（通过严格 L0 版本门禁向后兼容 `v0.5.1+`）。
+- **Tela 引擎**：到 [tela Releases](https://github.com/sfumato-ai/tela/releases) 下载 `tela-windows-x86_64-cu134.zip`（CUDA 13+ 驱动）或 `tela-windows-x86_64-cu128.zip` 并解压。最佳兼容 **tela v0.5.18**（通过严格 L0 版本门禁向后兼容 `v0.5.1+`）。
 
 ## 安装
 
-1. 前往 [Releases](https://github.com/panxxpan/Tela-H3-Studio/releases) 下载 `Tela-H3-Studio-v0.4.3.zip`（或点 Code → Download ZIP）并解压。
+1. 前往 [Releases](https://github.com/panxxpan/Tela-H3-Studio/releases) 下载 `Tela-H3-Studio-v0.4.5.zip`（或点 Code → Download ZIP）并解压。
 2. 把 `studio/` 文件夹、`run_tela.py` 和 `启动Tela创作中台.bat` 放进 `tela` 解压目录，与 `bin` 同级：
 
    ```text
@@ -78,7 +88,11 @@ Tela Studio 的**新手模式**和**专业模式**均支持简体中文、繁體
 
 感谢社区伙伴与上游项目对 Tela Studio 的贡献与支持：
 
-- **[@eokoo](https://github.com/eokoo)** — 反馈本地素材拖放上传触发浏览器跳转的问题并协助定位，修复合入 `v0.4.1`（[Issue #12](https://github.com/panxxpan/Tela-H3-Studio/issues/12)）。
+- **[@yishiqwq](https://github.com/yishiqwq)** — 提交详尽的复现环境、根因分析与验收标准，协助完成 `v0.4.5` 多卡 `CUDA_DEVICE_ORDER=PCI_BUS_ID` 对齐、pip 官方 PyPI 回退及竖屏图片/作品库画幅适配（[Issues #18](https://github.com/panxxpan/Tela-H3-Studio/issues/18)、[#19](https://github.com/panxxpan/Tela-H3-Studio/issues/19)、[#20](https://github.com/panxxpan/Tela-H3-Studio/issues/20)）。
+- **[@vstone2024](https://github.com/vstone2024)** — 提出多参考图鼠标拖动排序需求建议，修复合入 `v0.4.5`（[Issue #22](https://github.com/panxxpan/Tela-H3-Studio/issues/22)）。
+- **[@madisonTc](https://github.com/madisonTc)** — 提供 `hf-mirror.com` 下载异常完整日志，推动加入 HuggingFace 官方直连回退与代理/SSL 排查提示（[Issue #21](https://github.com/panxxpan/Tela-H3-Studio/issues/21)）。
+- **[@dj1394](https://github.com/dj1394)** — 提出模型管家高亮并自动展开所需模型列表的需求建议，合入 `v0.4.5`（[Issue #14](https://github.com/panxxpan/Tela-H3-Studio/issues/14)）。
+- **[@eokoo](https://github.com/eokoo)** — 反馈本地素材拖放上传触发浏览器跳转（[Issue #12](https://github.com/panxxpan/Tela-H3-Studio/issues/12) 合入 `v0.4.1`）以及关联 ComfyUI 目录在根目录冗余写入硬链接的问题（[Issue #16](https://github.com/panxxpan/Tela-H3-Studio/issues/16) 修复合入 `v0.4.5`）。
 - **[@BIGWOO](https://github.com/BIGWOO)** — 贡献繁體中文（`繁體中文`）界面本地化支持（[PR #11](https://github.com/panxxpan/Tela-H3-Studio/pull/11)）。
 - **爱鼓捣的大白（微信一群）** — 贡献多项实测稳定性与交互优化并合入 `v0.3.5` 与 `v0.3.7`：`run_tela.py` 解决 ComfyUI 便携包 `._pth` 启动隔离、日志 SSE 重连与贴底滚动、任务总耗时、自动 LoRA 白名单、`runtime_mixed` 隔离、空描述换人防退回提示词、专业模式顶部横向管线条、`@` 素材引用补全、参考图灯箱预览及分栏作品墙思路。
 - **[@xiyunyun](https://github.com/xiyunyun)** — 贡献 Windows 上传中文/非 ASCII 文件名纯 ASCII 化修复，彻底避免 `ffprobe` 与 `tela` 路径解析报错（[PR #3](https://github.com/panxxpan/Tela-H3-Studio/pull/3)）。

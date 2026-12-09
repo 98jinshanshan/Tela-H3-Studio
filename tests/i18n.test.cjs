@@ -196,9 +196,9 @@ test('Beginner swap blur_mode syncs and drag-drop prevents navigation while uplo
   assert.equal(outerPrevented,1);
 });
 
-test('Storyboard Dual-Mode cleanly separates Frame+Text cuts and RefMod Pack mode plus v0.4.3 UI controls',async()=>{
+test('Storyboard Dual-Mode cleanly separates Frame+Text cuts and RefMod Pack mode plus v0.4.5 UI controls',async()=>{
   const html=read('studio/static/index.html');
-  assert.ok(html.includes('<title>Tela Studio v0.4.3</title>'));
+  assert.ok(html.includes('<title>Tela Studio v0.4.5</title>'));
   assert.ok(html.includes('id="bShotFirstDrop"')&&html.includes('id="bShotLastDrop"'));
   assert.ok(html.includes('id="pShotFirstDrop"')&&html.includes('id="pShotLastDrop"'));
   assert.ok(html.includes('id="bShotsModeSeg"')&&html.includes('id="pShotsModeSeg"'));
@@ -256,4 +256,86 @@ test('Storyboard Dual-Mode cleanly separates Frame+Text cuts and RefMod Pack mod
   assert.ok(!forms.get('rmAutoTargetNote').classList.contains('hidden'));
 
   assert.ok(html.indexOf('.drop.shot-mini-drop') > html.indexOf('.drop.filled'));
+});
+
+test('v0.4.5 multi-ref drag-reorder, Pika follow-shot-1 preservation, RefMod management, and Model Manager sorting',async()=>{
+  const html=read('studio/static/index.html');
+  const f=await fixture(); const forms=new Map();
+  const makeCls=()=>({set:new Set(),toggle(c,force){const on=force===undefined?!this.set.has(c):!!force;if(on)this.set.add(c);else this.set.delete(c);return on;},add(...cs){cs.forEach(c=>this.set.add(c));},remove(...cs){cs.forEach(c=>this.set.delete(c));},contains(c){return this.set.has(c);}});
+  const getEl=id=>{
+    if(!forms.has(id)) forms.set(id,{id,value:'auto',checked:true,open:false,innerHTML:'',textContent:'',options:[],selectedOptions:[],dataset:{},classList:makeCls(),listeners:{},addEventListener(n,fn){(this.listeners[n]=this.listeners[n]||[]).push(fn);},querySelector:()=>null,querySelectorAll:()=>[],appendChild(){},getAttribute:()=>''});
+    return forms.get(id);
+  };
+  f.context.document.getElementById=getEl;
+  f.context.document.querySelectorAll=()=>[];
+  f.context.window.addEventListener=()=>{};
+  f.context.setTimeout=()=>{}; f.context.clearTimeout=()=>{};
+  f.context.confirm=()=>true;
+  f.context.FormData=class{};
+  const calls=[];
+  f.context.fetch=async(url,opts)=>{calls.push({url,method:opts?.method||'GET'});return {ok:true,json:async()=>({ok:true,models:{available_refmods:[]},env:{doctor:{}}})};};
+  f.context.I18n=f.i18n;
+  vm.runInContext(html.match(/<script>([\s\S]*?)<\/script>/)[1],f.context);
+
+  // 1. Multi-ref mouse drag-to-reorder + <Picture N> renumbering across all 4 lists
+  vm.runInContext(`
+    state.image.refs=[{path:'/a.png',url:'/a.png',name:'first.png'},{path:'/b.png',url:'/b.png',name:'second.png'},{path:'/c.png',url:'/c.png',name:'third.png'}];
+    renderImgRefList();
+    reorderRefList('imgRef', 2, 0);
+    state.video.multiItems=[{path:'/v1.png',url:'/v1.png',name:'p1.png',media_type:'image'},{path:'/v2.png',url:'/v2.png',name:'p2.png',media_type:'image'}];
+    renderVidMultiList();
+    reorderRefList('vidMulti', 0, 1);
+    state.swap.extraRefs=[{path:'/s1.png',url:'/s1.png',name:'s1.png'},{path:'/s2.png',url:'/s2.png',name:'s2.png'}];
+    renderSwapExtraList();
+    reorderRefList('swapExtra', 1, 0);
+    refmodDraftRefs=[{path:'/r1.png',url:'/r1.png',name:'r1.png',media_type:'image'},{path:'/r2.png',url:'/r2.png',name:'r2.png',media_type:'image'}];
+    renderRefmodDraftList();
+    reorderRefList('refmodDraft', 0, 1);
+  `,f.context);
+  assert.equal(vm.runInContext("state.image.refs.map(x=>x.name).join(',')",f.context),'third.png,first.png,second.png');
+  assert.equal(vm.runInContext("state.video.multiItems.map(x=>x.name).join(',')",f.context),'p2.png,p1.png');
+  assert.equal(vm.runInContext("state.swap.extraRefs.map(x=>x.name).join(',')",f.context),'s2.png,s1.png');
+  assert.equal(vm.runInContext("refmodDraftRefs.map(x=>x.name).join(',')",f.context),'r2.png,r1.png');
+  assert.ok(forms.get('bImgRefList').innerHTML.includes('draggable="true" data-ref-group="imgRef"'));
+  assert.ok(forms.get('bImgRefList').innerHTML.includes('Picture 1'));
+
+  // 2. Bug 1: Pika role mapping across fl2va <-> ref2va + shots_follow_first payload
+  vm.runInContext(`
+    appStatus={models:{available_loras:[
+      {filename:'pika_fl2va.safetensors',role:'fl2va',size_gb:0.2},
+      {filename:'pika_ref2va.safetensors',role:'ref2va',size_gb:0.2}
+    ],available_dit:[],available_text_encoders:[],available_image_vaes:[],available_dwd_adapters:[],available_refmods:[]}};
+    task='video'; mode='pro';
+    state.video.submode='fl2va';
+    state.video.lora='pika_fl2va.safetensors';
+    setVidSubmode('shots');
+    setShotsMode('refmod');
+  `,f.context);
+  assert.equal(vm.runInContext("inferVideoTargetRoleJs()",f.context),'ref2va');
+  assert.equal(vm.runInContext("_findSameFamilyLoraForRole('pika_fl2va.safetensors','ref2va')",f.context),'pika_ref2va.safetensors');
+  assert.equal(vm.runInContext("buildTaskPayload(true).shots_follow_first",f.context),true);
+  vm.runInContext("syncShotsFollowFirst(false);",f.context);
+  assert.equal(vm.runInContext("buildTaskPayload(true).shots_follow_first",f.context),false);
+
+  // 3. Bug 2: string sh.refmod normalization + DELETE /api/refmods/{name}
+  vm.runInContext("state.video.shots=[{prompt:'test',seconds:5,refmod:'hero:0.7, side:0.5'}]; setShotRefmodStrength(0,1,0.9); removeShotRefmod(0,0);",f.context);
+  assert.equal(vm.runInContext("state.video.shots[0].refmod.join(',')",f.context),'side:0.9');
+  await vm.runInContext("deleteRefmodByName('hero')",f.context);
+  assert.ok(calls.some(c=>c.url==='/api/refmods/hero'&&c.method==='DELETE'));
+
+  // 4. Issue #14: Model Manager highlights missing required bundle items at top & opens details fold
+  vm.runInContext(`
+    appStatus={env:{ram_total_gb:64,ram_avail_gb:40,commit_total_gb:80,commit_avail_gb:50,ffmpeg_ok:true,cublas_ok:true,
+      doctor:{gpu_cc:89,is_blackwell:false,cc_supported:true,vram_total_gb:24,tela_version:'0.5.18',tela_caps:{text_nvfp4_ampere:true,best_version:'0.5.18'}}},
+      models:{catalog:[
+        {id:'optional_lora',name:'Optional',category:'loras',filename:'opt.safetensors',size_gb:0.2,installed:false,badge:'opt'},
+        {id:'video_vae_int8',name:'Video VAE',category:'vae',filename:'vvae.safetensors',size_gb:1.2,installed:false,badge:'core'}
+      ],available_dit:[],available_text_encoders:[]}};
+    mgrPkgs=new Set(['video']);
+    renderModelManager();
+  `,f.context);
+  assert.equal(forms.get('mgrDetailsFold').open,true);
+  const catHtml=forms.get('mgrCatalogList').innerHTML;
+  assert.ok(catHtml.includes('cat-row cat-req'));
+  assert.ok(catHtml.indexOf('Video VAE')<catHtml.indexOf('Optional'));
 });

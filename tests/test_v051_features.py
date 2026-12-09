@@ -563,14 +563,14 @@ class AntiRepetitionAndReleaseV041Tests(unittest.TestCase):
         self.assertIn("多出窗口将复用原提示词", joined)
 
         root = Path(__file__).resolve().parents[1]
-        self.assertEqual(studio_app.STUDIO_VERSION, "0.4.3")
+        self.assertEqual(studio_app.STUDIO_VERSION, "0.4.5")
         self.assertEqual(studio_app.RECOMMENDED_TELA_VERSION, "0.5.1")
-        self.assertEqual(studio_app.BEST_TELA_VERSION, "0.5.8")
+        self.assertEqual(studio_app.BEST_TELA_VERSION, "0.5.18")
         bat_txt = (root / "启动Tela创作中台.bat").read_text(encoding="utf-8")
-        self.assertIn("Tela Studio v0.4.3", bat_txt)
+        self.assertIn("Tela Studio v0.4.5", bat_txt)
         for loc in ("en.json", "zh-CN.json", "zh-TW.json"):
             data = json.loads((root / "studio/static/locales" / loc).read_text(encoding="utf-8"))
-            self.assertIn("v0.4.3", data["bootstrap.title"], loc)
+            self.assertIn("v0.4.5", data["bootstrap.title"], loc)
 
     def test_storyboard_shots_first_last_frame_refmod_and_ref_mutex(self):
         norm, errs = studio_app._normalize_shots_payload([
@@ -645,7 +645,12 @@ class ReleaseV043AndTela058Tests(unittest.TestCase):
         ):
             self.assertTrue(caps_058[key], key)
         self.assertFalse(caps_058["needs_upgrade"])
-        self.assertFalse(caps_058["recommend_upgrade_best"])
+        self.assertTrue(caps_058["recommend_upgrade_best"])
+
+        caps_0518 = studio_app.compute_tela_capabilities("0.5.18")
+        for key in ("text_nvfp4_ampere", "shot_ref_with_frames", "vae_audio_auto"):
+            self.assertTrue(caps_0518[key], key)
+        self.assertFalse(caps_0518["recommend_upgrade_best"])
 
         caps_051 = studio_app.compute_tela_capabilities("0.5.1")
         self.assertFalse(caps_051["needs_upgrade"])
@@ -808,6 +813,191 @@ class ReleaseV043AndTela058Tests(unittest.TestCase):
             vp_058 = studio_app.compute_vram_budget_presets(6.0, 4.5, tela_version="0.5.8")
             self.assertEqual(vp_058["min_custom_gb"], 3.0)
             self.assertEqual(vp_058["low_flag"], "3gb")
+
+
+class ReleaseV045AndTela0518Tests(unittest.TestCase):
+    def test_v0518_ampere_nvfp4_awq_and_shot_ref_with_frames(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            mdir = Path(tmp) / "models"
+            _write_dit_safetensors(mdir / "diffusion_models" / "minimax_h3_fl2va_pruned_int8_convrot.safetensors")
+            te_path = mdir / "text_encoders" / "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors"
+            _write_dummy_safetensors(te_path, tensors={"model.layers.0.weight_scale_2": [1]})
+
+            old_res = model_registry.inspect_text_encoder_header(te_path, gpu_cc=86, allow_ampere_nvfp4=False)
+            self.assertFalse(old_res["valid"])
+            new_res = model_registry.inspect_text_encoder_header(te_path, gpu_cc=86, allow_ampere_nvfp4=True)
+            self.assertTrue(new_res["valid"], new_res)
+
+            cfg_nv = _dummy_cfg(mdir, text_quant="nvfp4")
+            doc_ada_0518 = _dummy_doc(tela_version="0.5.18", abi_version=5, gpu_cc=89, gpu_name="RTX 4090", is_blackwell=False)
+            plan_te = studio_app.compile_video_plan(studio_app.VideoGenReq(prompt="hello"), cfg_nv, doc_ada_0518, is_preview=True)
+            self.assertFalse(any(c["id"] == "text_nvfp4_requires_blackwell" for c in plan_te["conflicts"]), plan_te["conflicts"])
+
+            cfg_a8 = _dummy_cfg(mdir, text_quant="nvfp4a8")
+            plan_a8 = studio_app.compile_video_plan(studio_app.VideoGenReq(prompt="hello"), cfg_a8, doc_ada_0518, is_preview=True)
+            self.assertTrue(any(c["id"] == "text_nvfp4_requires_blackwell" and c["hard"] for c in plan_a8["conflicts"]))
+
+            # tela >= 0.5.13 unlocks combining first_frame + ref in Storyboard shots (#163)
+            req_mix = studio_app.VideoGenReq(
+                video_submode="shots",
+                first_frame="open.png",
+                shots=[{"prompt": "Mixed shot", "seconds": 4.0, "ref": ["ref1.png"]}],
+                window_mode="off",
+            )
+            plan_0518 = studio_app.compile_video_plan(req_mix, _dummy_cfg(mdir), _dummy_doc(tela_version="0.5.18"), is_preview=True)
+            self.assertFalse(any(c["id"] == "shot_ref_frame_mutex" for c in plan_0518["conflicts"]), plan_0518["conflicts"])
+
+    def test_bug1_storyboard_pika_follow_shot1_and_refmod_routing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            mdir = Path(tmp) / "models"
+            _write_dit_safetensors(mdir / "diffusion_models" / "minimax_h3_fl2va_pruned_int8_convrot.safetensors")
+            _write_dit_safetensors(mdir / "diffusion_models" / "minimax_h3_ref2va_pruned_int8_convrot.safetensors")
+            _write_lora_safetensors(mdir / "loras" / "pika_h3_flex_fl2v_lora.safetensors", {"blocks.0.attn.lora_down.weight": {"dtype": "BF16", "shape": [2, 2], "data_offsets": [0, 8]}})
+            _write_lora_safetensors(mdir / "loras" / "pika_h3_flex_ref2v_lora.safetensors", {"blocks.0.attn.lora_down.weight": {"dtype": "BF16", "shape": [2, 2], "data_offsets": [0, 8]}})
+            _write_dummy_safetensors(mdir / "refmods" / "scene_a.safetensors", meta={"concept": "scene"}, tensors={"image_latent": [1]})
+
+            cfg = _dummy_cfg(mdir)
+            doc = _dummy_doc(tela_version="0.5.18")
+
+            # Mode 2 (RefMod storyboard) routes to Ref2VA + Pika Ref2VA LoRA
+            req_m2 = studio_app.VideoGenReq(
+                video_submode="shots",
+                lora="pika_h3_flex_fl2v_lora.safetensors",
+                shots=[
+                    {"prompt": "Shot 1 wide", "seconds": 4.0, "refmod": ["scene_a"]},
+                    {"prompt": "Shot 2 closeup", "seconds": 4.0, "refmod": ["scene_a"]},
+                ],
+                window_mode="off",
+            )
+            plan_m2 = studio_app.compile_video_plan(req_m2, cfg, doc, is_preview=True)
+            self.assertEqual(plan_m2["effective"]["ckpt_role"], "ref2va")
+            self.assertEqual(plan_m2["effective"]["lora"], "pika_h3_flex_ref2v_lora.safetensors")
+            self.assertIn(studio_app.PIKA_6STEP_KNOTS, plan_m2["cmd"])
+
+            # Shot 2+ cfg follows Shot 1 cfg when shots_follow_first=True
+            norm, errs = studio_app._normalize_shots_payload(
+                [
+                    {"prompt": "One", "seconds": 4.0, "cfg": 1.0},
+                    {"prompt": "Two", "seconds": 4.0, "cfg": 7.5},
+                ],
+                shots_follow_first=True,
+            )
+            self.assertEqual(errs, [])
+            self.assertEqual(norm[0]["cfg"], 1.0)
+            self.assertEqual(norm[1]["cfg"], 1.0)
+
+    def test_bug2_refmod_delete_endpoint_and_guards(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            mdir = Path(tmp) / "models"
+            rm_file = mdir / "refmods" / "hero.safetensors"
+            _write_dummy_safetensors(rm_file, meta={"concept": "character"}, tensors={"image_latent": [1]})
+            cfg = {"models_dir": str(mdir), "comfyui_fallback": True}
+
+            res = studio_app._delete_refmod_file("hero", cfg)
+            self.assertTrue(res["ok"])
+            self.assertFalse(rm_file.exists())
+
+            with self.assertRaises(studio_app.HTTPException) as ctx404:
+                studio_app._delete_refmod_file("hero", cfg)
+            self.assertEqual(ctx404.exception.status_code, 404)
+
+            with self.assertRaises(studio_app.HTTPException) as ctx400:
+                studio_app._delete_refmod_file("../escape", cfg)
+            self.assertEqual(ctx400.exception.status_code, 400)
+
+            # Read-only external fallback RefMod must NOT be deleted
+            fb_dir = Path(tmp) / "comfy_models"
+            fb_rm = fb_dir / "refmods" / "external_rm.safetensors"
+            _write_dummy_safetensors(fb_rm, meta={"concept": "character"}, tensors={"image_latent": [1]})
+            with patch.object(studio_app, "get_cached_doctor", return_value={"gpu_cc": 120, "tela_version": "0.5.18"}), \
+                 patch.object(studio_app, "_fallback_model_roots", return_value=[fb_dir]):
+                with self.assertRaises(studio_app.HTTPException) as ctx_fb:
+                    studio_app._delete_refmod_file("external_rm", cfg)
+                self.assertEqual(ctx_fb.exception.status_code, 400)
+                self.assertTrue(fb_rm.is_file())
+
+    def test_issues_16_18_19_20_fixes(self):
+        # #19: CUDA_DEVICE_ORDER=PCI_BUS_ID in runtime env
+        env = studio_app._tela_runtime_env({"comfyui_fallback": True})
+        self.assertEqual(env.get("CUDA_DEVICE_ORDER"), "PCI_BUS_ID")
+
+        # #18: Tsinghua -> official PyPI fallback
+        calls: list[list[str]] = []
+
+        def fake_run_cmd(cmd, **kw):
+            calls.append(list(cmd))
+            return 1 if len(calls) == 1 else 0
+
+        with patch.object(studio_app.TASKS, "run_cmd", side_effect=fake_run_cmd), \
+             patch.object(studio_app.TASKS, "log"):
+            rc = studio_app._pip_install_with_pypi_fallback(["modelscope"], desc="SDK", upgrade=True)
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(calls), 2)
+        self.assertIn("https://pypi.tuna.tsinghua.edu.cn/simple", calls[0])
+        self.assertIn("https://pypi.org/simple", calls[1])
+
+        # #16: Recursive subfolder scan without hardlink writes + CLI nested path pass-through
+        with tempfile.TemporaryDirectory() as tmp:
+            comfy = Path(tmp) / "ComfyUI" / "models"
+            nested_ckpt = comfy / "diffusion_models" / "H3" / "minimax_h3_fl2va_pruned_int8_convrot.safetensors"
+            nested_lora = comfy / "loras" / "H3" / "pika_h3_flex_fl2v_lora.safetensors"
+            nested_te = comfy / "text_encoders" / "H3" / "qwen3vl_32b_minimax_h3_int4.safetensors"
+            _write_dit_safetensors(nested_ckpt)
+            _write_lora_safetensors(nested_lora, {"blocks.0.attn.lora_down.weight": {"dtype": "BF16", "shape": [2, 2], "data_offsets": [0, 8]}})
+            _write_dummy_safetensors(nested_te, tensors={"model.q_weight": {"dtype": "I8", "shape": [2], "data_offsets": [0, 2]}})
+            _write_dummy_safetensors(comfy / "vae" / "minimax_h3_video_vae_int8_convrot.safetensors")
+            _write_dummy_safetensors(comfy / "vae" / "minimax_h3_audio_vae_fp32.safetensors")
+
+            with patch.object(studio_app, "CONFIG_FILE", Path(tmp) / "config.json"), \
+                 patch.object(studio_app, "set_persistent_env_models"), \
+                 patch.object(studio_app, "inject_nvidia_cuda_paths"), \
+                 patch.object(studio_app, "run_tela_doctor", return_value=_dummy_doc(tela_version="0.5.18")):
+                setup_res = studio_app.api_setup_comfyui(studio_app.ComfySetupReq(path=str(comfy)))
+            self.assertTrue(setup_res["ok"])
+            self.assertEqual(setup_res["linked_count"], 0)
+            self.assertFalse((comfy / "diffusion_models" / nested_ckpt.name).exists())
+            self.assertFalse((comfy / "loras" / nested_lora.name).exists())
+
+            plan = studio_app.compile_video_plan(
+                studio_app.VideoGenReq(prompt="hello", checkpoint="H3/minimax_h3_fl2va_pruned_int8_convrot.safetensors", lora="H3/pika_h3_flex_fl2v_lora.safetensors"),
+                _dummy_cfg(comfy),
+                _dummy_doc(tela_version="0.5.18"),
+                is_preview=True,
+            )
+            self.assertEqual(plan["cmd"][plan["cmd"].index("--checkpoint") + 1], str(nested_ckpt))
+            lora_arg = plan["cmd"][plan["cmd"].index("--lora") + 1]
+            self.assertTrue(lora_arg.startswith(str(nested_lora).replace("\\", "/")), lora_arg)
+
+            # #20: PNG dimensions + JPEG EXIF portrait rotation + gallery dimensions
+            import struct
+            png_p = Path(tmp) / "portrait_img.png"
+            png_bytes = b"\x89PNG\r\n\x1a\n" + struct.pack(">I", 13) + b"IHDR" + struct.pack(">II", 720, 1280) + b"\x08\x02\x00\x00\x00"
+            png_p.write_bytes(png_bytes)
+            m_png = studio_app.probe_media_file(png_p)
+            self.assertTrue(m_png["probed"])
+            self.assertEqual((m_png["width"], m_png["height"]), (720, 1280))
+            self.assertEqual(m_png["suggested_aspect"], "9:16")
+            self.assertEqual(m_png["orientation"], "portrait")
+
+            # Minimal JPEG with EXIF Orientation=6 (rotated 90 deg portrait from 1920x1080 raw sensor)
+            exif_body = b"Exif\x00\x00II*\x00\x08\x00\x00\x00\x01\x00\x12\x01\x03\x00\x01\x00\x00\x00\x06\x00\x00\x00\x00\x00\x00\x00"
+            app1 = b"\xff\xe1" + struct.pack(">H", len(exif_body) + 2) + exif_body
+            sof0_data = b"\x08" + struct.pack(">HH", 1080, 1920) + b"\x03\x01\x11\x00"
+            sof0 = b"\xff\xc0" + struct.pack(">H", len(sof0_data) + 2) + sof0_data
+            jpg_p = Path(tmp) / "rotated.jpg"
+            jpg_p.write_bytes(b"\xff\xd8" + app1 + sof0 + b"\xff\xda\xff\xd9")
+            m_jpg = studio_app.probe_media_file(jpg_p)
+            self.assertEqual((m_jpg["width"], m_jpg["height"], m_jpg["rotation"]), (1080, 1920, 90))
+            self.assertEqual(m_jpg["suggested_aspect"], "9:16")
+
+            out_dir = Path(tmp) / "outputs"
+            (out_dir / "images").mkdir(parents=True)
+            (out_dir / "images" / "p_sample.png").write_bytes(png_bytes)
+            with patch.object(studio_app, "OUTPUT_DIR", out_dir):
+                gal = studio_app.api_gallery("image")["items"]
+            self.assertEqual(gal[0]["width"], 720)
+            self.assertEqual(gal[0]["height"], 1280)
+            self.assertEqual(gal[0]["orientation"], "portrait")
 
 
 if __name__ == "__main__":

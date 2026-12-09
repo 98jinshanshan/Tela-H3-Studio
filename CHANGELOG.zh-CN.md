@@ -6,6 +6,36 @@
 
 ---
 
+## v0.4.5（2026-12-09）
+
+### 新增与升级
+- **全面跟进 `tela v0.5.9–v0.5.18` 上游特性**：
+  - **RTX 30 / 40 系运行 NVFP4-AWQ Qwen3-VL（`#164`，`tela >= 0.5.11`）**：同步在头文件识别、模型管家组包及 L0/L6 校验中解锁 RTX 30/40 系（`sm_86`/`sm_89`）运行 `text=nvfp4`（走 bf16-dequant），同时保留 `text=nvfp4a8` 为 RTX 50 系 Blackwell 专属。
+  - **故事板单镜首尾帧与 `--ref` 混用解锁（`#163`，`tela >= 0.5.13`）**：当检测到 `tela >= 0.5.13` 时放行单镜内首尾帧与 `--ref` 并用，对旧版引擎仍维持严格门禁保护。
+- **多参考图鼠标拖动排序（[Issue #22](https://github.com/panxxpan/Tela-H3-Studio/issues/22)）**：
+  - 在超清生图参考区、视频多参素材区、换人追加参考图、RefMod 编译器素材清单统一接入轻量原生 HTML5 拖拽排序（`⋮⋮` 拖动手柄 + `↑`/`↓` 快捷键式微调按钮，内部 MIME 与桌面拖入上传完全隔离），实时重写 `<Picture 1..9>` 序号并刷新命令行预览。
+
+### 修复与优化
+- **修复故事板第一镜 Pika 后第 2 镜起退回 25 步原版的问题**：
+  - 修正故事板模式二（RefMod）默认底座指向 `ref2va`，并在切换子模式或「尾帧 → 续拍首帧」时自动映射同流派 LoRA（如 `pika_ref2va` ↔ `pika_fl2va`）；新增「**后续镜头统一跟随第 1 镜采样设置**」（`shots_follow_first=True`）开关，统一将第 1 镜的 Pika 6步 / LoRA / CFG 锁定应用到后续全部镜头。
+- **修复 RefMod 编译后无法删除的问题**：
+  - 新增 `DELETE /api/refmods/{name}` 与 `POST /api/refmods/delete` 磁盘安全删除接口（带路径穿越校验与只读外部目录保护）；在各处 RefMod 控制栏与编译弹窗内提供直接删除入口及已编译模块列表，并修复导入 JSON 字符串型 `sh.refmod` 时无法删除或改权重的 bug。
+- **社区反馈问题一并修复（#14 / #16 / #18 / #19 / #20 / #21 / #22）**：
+  - **[Issue #19](https://github.com/panxxpan/Tela-H3-Studio/issues/19)**：全链路统一注入 `CUDA_DEVICE_ORDER=PCI_BUS_ID`，解决多卡环境 CUDA 序号与 `nvidia-smi` 不一致导致的选卡偏移。
+  - **[Issue #18](https://github.com/panxxpan/Tela-H3-Studio/issues/18) & [Issue #21](https://github.com/panxxpan/Tela-H3-Studio/issues/21)**：抽取共用 PyPI 镜像回退函数（清华源 → 官方 PyPI）用于下载组件安装；模型下载在 HF-Mirror 失败后自动回退 `huggingface.co` 官方直连并给出 SSL/代理排查建议。
+  - **[Issue #16](https://github.com/panxxpan/Tela-H3-Studio/issues/16)**：移除关联 ComfyUI 目录及设置保存后的 `flatten_subfolders_with_hardlinks()` 自动硬链接写盘，改为纯只读递归扫描子目录并将嵌套相对/绝对路径直接传给 `tela` 执行。
+  - **[Issue #20](https://github.com/panxxpan/Tela-H3-Studio/issues/20)**：基于纯标准库解析上传图片尺寸与 EXIF 竖屏旋转信息，传图及作品投喂后自动匹配对应视频画面比例；移除 `.drop-thumb` 与 `.gal-th` 强制横屏裁切，按竖屏/方形/横屏完整自适应预览。
+  - **[Issue #14](https://github.com/panxxpan/Tela-H3-Studio/issues/14)**：模型管家将当前所选组合必需的底座/VAE/编码器/LoRA 置顶高亮（带「本组合必需」标签及 `分类/文件名` 目标路径），并在存在缺口时自动展开明细列表。
+
+### 贡献者与致谢（Contributors）
+衷心感谢各位社区开发者与用户在本版本中提供的问题定位、日志排查、功能建议与验收标准：
+- **[@yishiqwq](https://github.com/yishiqwq)**（[Issue #18](https://github.com/panxxpan/Tela-H3-Studio/issues/18)、[#19](https://github.com/panxxpan/Tela-H3-Studio/issues/19)、[#20](https://github.com/panxxpan/Tela-H3-Studio/issues/20)）
+- **[@vstone2024](https://github.com/vstone2024)**（[Issue #22](https://github.com/panxxpan/Tela-H3-Studio/issues/22)）
+- **[@madisonTc](https://github.com/madisonTc)**（[Issue #21](https://github.com/panxxpan/Tela-H3-Studio/issues/21)）
+- **[@eokoo](https://github.com/eokoo)**（[Issue #16](https://github.com/panxxpan/Tela-H3-Studio/issues/16)）
+- **[@dj1394](https://github.com/dj1394)**（[Issue #14](https://github.com/panxxpan/Tela-H3-Studio/issues/14)）
+- 同时感谢 **[sfumato-ai/tela](https://github.com/sfumato-ai/tela)** 上游团队持续推进 `v0.5.9–v0.5.18` 引擎能力。
+
 ## v0.4.3（2026-12-08）
 
 ### 新增与升级

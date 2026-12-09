@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Tela Studio v0.4.3</title>
+<title>Tela Studio v0.4.5</title>
 <script data-theme-init>
 (() => {
   try {
@@ -266,7 +266,8 @@
   .drop:hover, .drop.dragover { border-color: var(--blue); background: var(--blue-s); }
   .drop.dragover * { pointer-events: none; }
   .drop.filled { border-style: solid; border-color: var(--blue-l); background: #fff; padding: 8px 10px; }
-  .drop-thumb { width: 100%; height: 84px; object-fit: cover; border-radius: 8px; background: #0F172A; cursor: zoom-in; }
+  .drop-thumb { max-width: 100%; width: auto; max-height: 180px; height: auto; object-fit: contain; border-radius: 8px; background: #0F172A; cursor: zoom-in; display: block; margin: 0 auto; }
+  .drop-meta-pill { font-size: 11px; color: var(--ink-3); font-family: var(--mono); }
   .drop-replace {
     position: absolute; top: 12px; right: 12px; z-index: 2;
     padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 600;
@@ -278,8 +279,15 @@
   .ref-chip {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
     padding: 6px 9px; border-radius: 9px; background: var(--soft); border: 1px solid var(--line);
-    font-size: 12px;
+    font-size: 12px; transition: border-color 0.12s, background 0.12s, opacity 0.12s;
   }
+  .ref-chip[draggable="true"] { cursor: grab; }
+  .ref-chip[draggable="true"]:active { cursor: grabbing; }
+  .ref-chip.dragging { opacity: 0.45; border-style: dashed; border-color: var(--blue); }
+  .ref-chip.drag-over { border-color: var(--blue); background: var(--blue-s); box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.14); }
+  .ref-drag-handle { color: var(--ink-3); font-size: 13px; letter-spacing: -1px; user-select: none; padding: 0 2px; flex-shrink: 0; cursor: grab; }
+  .ref-chip:hover .ref-drag-handle { color: var(--blue); }
+  .ref-ord-btns { display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; }
   .ref-chip img { width: 34px; height: 34px; object-fit: cover; border-radius: 6px; flex-shrink: 0; cursor: zoom-in; }
   .swatch {
     min-width: 34px; height: 34px; padding: 0 7px; border-radius: 8px; flex-shrink: 0;
@@ -291,7 +299,12 @@
     border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px;
   }
   .shots-top-frames .drop { min-height: 74px; padding: 9px 10px; }
-  .shots-top-frames .drop-thumb { height: 68px; }
+  .shots-top-frames .drop-thumb { max-height: 112px; width: auto; max-width: 100%; height: auto; }
+  .cat-row.cat-req { background: var(--blue-s); border-color: var(--blue-l); border-radius: 8px; padding: 7px 9px; margin-bottom: 4px; }
+  .rm-mgr-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 6px 9px; border-radius: 8px; background: var(--soft); border: 1px solid var(--line); font-size: 12px;
+  }
   .shot-card { border: 1px solid var(--line); border-radius: 10px; padding: 10px; background: var(--soft); display: flex; flex-direction: column; gap: 7px; }
   .shot-card-hd { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 700; color: var(--ink); }
   .shot-idx { display: inline-flex; align-items: center; gap: 4px; }
@@ -659,8 +672,11 @@
     background: var(--soft); cursor: pointer; transition: 0.15s; position: relative;
   }
   .gal-card:hover, .gal-card.active { border-color: var(--blue); }
-  .gal-th { height: 74px; background: #1E293B; position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; }
-  .gal-th img, .gal-th video { width: 100%; height: 100%; object-fit: cover; }
+  .gal-th { min-height: 76px; max-height: 148px; aspect-ratio: 16 / 9; background: #0F172A; position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+  .gal-th.gal-portrait { aspect-ratio: 3 / 4; max-height: 164px; }
+  .gal-th.gal-square { aspect-ratio: 1 / 1; max-height: 144px; }
+  .gal-th.gal-landscape { aspect-ratio: 16 / 9; }
+  .gal-th img, .gal-th video { width: 100%; height: 100%; object-fit: contain; }
   .gal-t { position: absolute; bottom: 4px; left: 5px; background: rgba(17,24,39,0.78); color: #fff; padding: 1px 6px; border-radius: 99px; font-size: 10px; font-weight: 600; }
   .gal-x {
     position: absolute; top: 4px; right: 4px; width: 20px; height: 20px; border-radius: 50%;
@@ -968,7 +984,7 @@
 <header class="topbar">
   <div class="top-l">
     <div class="logo">T</div>
-    <span class="brand">Tela Studio <button type="button" class="ver-tag mono" id="verTag" title="检查版本更新与最佳兼容 Tela 引擎" onclick="openModal('updateModal')">v0.4.3</button></span>
+    <span class="brand">Tela Studio <button type="button" class="ver-tag mono" id="verTag" title="检查版本更新与最佳兼容 Tela 引擎" onclick="openModal('updateModal')">v0.4.5</button></span>
     <button type="button" class="upd-pill hidden" id="topUpdPill" title="查看新版本更新详情" onclick="openModal('updateModal')"></button>
     <button class="gpu-chip" onclick="openModal('modelsModal')">
       <span class="dot" id="topDot"></span>
@@ -1072,6 +1088,7 @@
             <select id="bsRefmodSel" style="flex:1;background:var(--surface);padding:5px 8px;font-size:12px;"></select>
             <button type="button" class="btn btn-sm" onclick="addRefmodFromSelect('swap','bsRefmodSel')">+ 挂载</button>
             <button type="button" class="btn btn-sm btn-blue" onclick="openRefmodModal('swap')">新建</button>
+            <button type="button" class="btn btn-sm" onclick="deleteSelectedRefmod('bsRefmodSel')" title="从磁盘永久删除当前选中的 RefMod 文件">删除</button>
           </div>
           <div class="pill-row" id="bsRefmodList" style="margin-top:6px;"></div>
         </div>
@@ -1232,6 +1249,10 @@
             <div class="drop" id="bShotLastDrop" onclick="pickFile('vidLast')"><div style="font-weight:600;">最终收尾尾帧</div><div class="sub">可选 · 末镜收尾图</div></div>
           </div>
           <div id="bVidShotsList" class="stack" style="gap:7px;"></div>
+          <label style="font-size:12px;color:var(--ink-2);display:flex;align-items:center;gap:6px;cursor:pointer;">
+            <input type="checkbox" id="bShotsFollowFirst" checked onchange="syncShotsFollowFirst(this.checked)" />
+            <span>后续镜头统一跟随第 1 镜采样设置（避免第 2 镜起退回 25 步原生去噪）</span>
+          </label>
           <div style="display:flex;gap:6px;">
             <button type="button" class="btn btn-sm btn-blue" onclick="addShotCard()">+ 添加一镜</button>
             <button type="button" class="btn btn-sm" onclick="importShotsJsonDialog()">导入 JSON</button>
@@ -1243,6 +1264,7 @@
             <select id="bvRefmodSel" style="flex:1;background:var(--surface);padding:5px 8px;font-size:12px;"></select>
             <button type="button" class="btn btn-sm" onclick="addRefmodFromSelect('video','bvRefmodSel')">+ 挂载</button>
             <button type="button" class="btn btn-sm btn-blue" onclick="openRefmodModal('video')">新建</button>
+            <button type="button" class="btn btn-sm" onclick="deleteSelectedRefmod('bvRefmodSel')" title="从磁盘永久删除当前选中的 RefMod 文件">删除</button>
           </div>
           <div class="pill-row" id="bvRefmodList" style="margin-top:6px;"></div>
         </div>
@@ -1389,6 +1411,7 @@
             <select id="biRefmodSel" style="flex:1;background:var(--surface);padding:5px 8px;font-size:12px;"></select>
             <button type="button" class="btn btn-sm" onclick="addRefmodFromSelect('image','biRefmodSel')">+ 挂载</button>
             <button type="button" class="btn btn-sm btn-blue" onclick="openRefmodModal('image')">新建</button>
+            <button type="button" class="btn btn-sm" onclick="deleteSelectedRefmod('biRefmodSel')" title="从磁盘永久删除当前选中的 RefMod 文件">删除</button>
           </div>
           <div class="pill-row" id="biRefmodList" style="margin-top:6px;"></div>
         </div>
@@ -1649,6 +1672,10 @@
               <div class="drop" id="pShotLastDrop" onclick="pickFile('vidLast')"><div style="font-weight:600;">最终收尾尾帧</div><div class="sub">可选 · 末镜收尾图</div></div>
             </div>
             <div id="pVidShotsList" class="stack" style="gap:7px;"></div>
+            <label style="font-size:12px;color:var(--ink-2);display:flex;align-items:center;gap:6px;cursor:pointer;">
+              <input type="checkbox" id="pShotsFollowFirst" checked onchange="syncShotsFollowFirst(this.checked)" />
+              <span>后续镜头统一跟随第 1 镜采样设置（避免第 2 镜起退回 25 步原生去噪）</span>
+            </label>
             <div style="display:flex;gap:6px;">
               <button type="button" class="btn btn-sm btn-blue" onclick="addShotCard()">+ 添加一镜</button>
               <button type="button" class="btn btn-sm" onclick="importShotsJsonDialog()">导入 JSON</button>
@@ -1660,6 +1687,7 @@
               <select id="pvRefmodSel" style="flex:1;background:var(--surface);padding:5px 8px;font-size:12px;"></select>
               <button type="button" class="btn btn-sm" onclick="addRefmodFromSelect('video','pvRefmodSel')">+ 挂载</button>
               <button type="button" class="btn btn-sm btn-blue" onclick="openRefmodModal('video')">编译新模块</button>
+              <button type="button" class="btn btn-sm" onclick="deleteSelectedRefmod('pvRefmodSel')" title="从磁盘永久删除当前选中的 RefMod 文件">删除</button>
             </div>
             <div class="pill-row" id="pvRefmodList" style="margin-top:6px;"></div>
           </div>
@@ -2019,6 +2047,7 @@
               <select id="psRefmodSel" style="flex:1;background:var(--surface);padding:5px 8px;font-size:12px;"></select>
               <button type="button" class="btn btn-sm" onclick="addRefmodFromSelect('swap','psRefmodSel')">+ 挂载</button>
               <button type="button" class="btn btn-sm btn-blue" onclick="openRefmodModal('swap')">新建</button>
+              <button type="button" class="btn btn-sm" onclick="deleteSelectedRefmod('psRefmodSel')" title="从磁盘永久删除当前选中的 RefMod 文件">删除</button>
             </div>
             <div class="pill-row" id="psRefmodList" style="margin-top:6px;"></div>
           </div>
@@ -2314,6 +2343,7 @@
               <select id="piRefmodSel" style="flex:1;background:var(--surface);padding:5px 8px;font-size:12px;"></select>
               <button type="button" class="btn btn-sm" onclick="addRefmodFromSelect('image','piRefmodSel')">+ 挂载</button>
               <button type="button" class="btn btn-sm btn-blue" onclick="openRefmodModal('image')">新建</button>
+              <button type="button" class="btn btn-sm" onclick="deleteSelectedRefmod('piRefmodSel')" title="从磁盘永久删除当前选中的 RefMod 文件">删除</button>
             </div>
             <div class="pill-row" id="piRefmodList" style="margin-top:6px;"></div>
           </div>
@@ -2571,7 +2601,7 @@
       <div style="border:1px solid var(--line);border-radius:11px;padding:12px 14px;background:var(--soft);display:flex;flex-direction:column;gap:8px;">
         <div class="lbl" style="margin:0;">
           <span>模型存放目录 (TELA_MODELS)</span>
-          <span class="sub">关联 ComfyUI 目录仅硬链接 MiniMax-H3 文件，零空间占用且不污染其他模型</span>
+          <span class="sub">只读扫描 ComfyUI 子目录内 MiniMax-H3 文件，不复制、不建硬链接、不改原目录结构</span>
         </div>
         <div style="display:flex;gap:7px;">
           <input type="text" id="mgrDirInput" placeholder="如 D:\Tela_Models 或 C:\ComfyUI\models" style="flex:1;background:var(--surface);" />
@@ -2591,7 +2621,7 @@
       </div>
 
       <!-- Detailed Catalog + Incompatible Warning + Local Quantizer -->
-      <details class="fold">
+      <details class="fold" id="mgrDetailsFold">
         <summary id="mgrDetailsSum">展开模型明细、不兼容提示与本机 INT4 / NVFP4 自压工具</summary>
         <div style="margin-top:10px;display:flex;flex-direction:column;gap:12px;">
           <div id="mgrIncompatBox" class="hidden" style="background:var(--red-s);border:1px solid var(--red-l);border-radius:9px;padding:10px;font-size:12px;color:var(--red);"></div>
@@ -2778,7 +2808,7 @@
               <option value="w4a8">w4a8 (14.7G INT4 原生编码器 · 通用)</option>
               <option value="int4">int4 (27G INT8 加载压缩 · 省内存)</option>
               <option value="nvfp4a8">nvfp4a8 (RTX 50系 极速编码)</option>
-              <option value="nvfp4">nvfp4 (RTX 50系 纯 FP4)</option>
+              <option value="nvfp4">nvfp4 (50系 / 30·40系需 v0.5.11+)</option>
               <option value="int8">int8 (全精度 ConvRot)</option>
             </select>
           </div>
@@ -3007,7 +3037,7 @@
         </div>
         <div class="upd-ver-row">
           <span>当前本机引擎 <code class="mono" id="updTelaLocal">--</code></span>
-          <span>最佳兼容版本 <code class="mono" id="updTelaBest" data-i18n-skip>v0.5.8</code></span>
+          <span>最佳兼容版本 <code class="mono" id="updTelaBest" data-i18n-skip>v0.5.18</code></span>
           <span>完整功能最低要求 <code class="mono" id="updTelaMin" data-i18n-skip>v0.5.1</code></span>
         </div>
         <div style="font-size:12.5px;line-height:1.5;color:var(--ink-2);" id="updTelaSummary">正在核对本机 bin/tela.exe 与最佳兼容版本...</div>
@@ -3092,12 +3122,16 @@
         </div>
       </div>
       <div>
-        <div class="lbl"><span>源参考素材（支持多选图 / 视频 / 音频）</span><button type="button" class="btn btn-sm btn-blue" onclick="pickFile('refmodSrc')">+ 选择素材</button></div>
+        <div class="lbl"><span>源参考素材（支持多选图 / 视频 / 音频，可鼠标拖动排序）</span><button type="button" class="btn btn-sm btn-blue" onclick="pickFile('refmodSrc')">+ 选择素材</button></div>
         <div class="ref-list" id="rmSrcList"></div>
       </div>
       <div>
         <div class="lbl">描述备注 (--description，可选)</div>
         <input type="text" id="rmDesc" placeholder="可选：记录角色/服装特征" />
+      </div>
+      <div style="border-top:1px solid var(--line);padding-top:10px;">
+        <div class="lbl"><span>已编译 RefMod 模块管理</span><span class="sub">可直接从磁盘删除不再需要的 .safetensors</span></div>
+        <div class="ref-list" id="rmExistingList"></div>
       </div>
     </div>
     <div class="modal-f">
@@ -3192,6 +3226,7 @@ const state = {
     maskInvert: false, maskGrow: 0, maskFeather: 8, denoise: 0.85, diffDiffusion: 'auto', facefix: false,
     refmods: [],
     shotsMode: 'frames', // frames | refmod
+    shotsFollowFirst: true,
     shots: [{ prompt: '', seconds: 5, chain: true }, { prompt: '', seconds: 5, chain: true }],
     prompt: '', aspect: '16:9', mp: '0.98', seconds: 5,
     audioMode: 'generate', lora: 'auto', loraStr: 1.0,
@@ -3532,8 +3567,14 @@ function inferVideoTargetRoleJs() {
   }
   const sub = state.video.submode || 'standard';
   if (sub === 'inpaint') return 'ref2va';
+  if (sub === 'shots') {
+    if (state.video.shotsMode === 'refmod') return 'ref2va';
+    const hasFrames = !!(state.video.firstPath || state.video.lastPath || (state.video.shots || []).some(s => s && (s.first_frame || s.last_frame)));
+    const hasRefs = !!((state.video.refmods || []).length || (state.video.shots || []).some(s => s && ((Array.isArray(s.refmod) && s.refmod.length) || s.refmod || s.ref)));
+    return (hasRefs && !hasFrames) ? 'ref2va' : 'fl2va';
+  }
   const isPureT2v = sub === 'standard' && !state.video.singlePath && state.video.multiItems.length === 0 && state.video.refmods.length === 0;
-  return (sub === 'fl2va' || sub === 'shots' || isPureT2v) ? 'fl2va' : 'ref2va';
+  return (sub === 'fl2va' || isPureT2v) ? 'fl2va' : 'ref2va';
 }
 
 function buildGroupedLoraHtml(loras, wantRole, allowAuto, isNativeImage = false) {
@@ -4222,6 +4263,31 @@ function updateVidRefmodVisibility() {
   document.getElementById('pVidRefmodWrap')?.classList.toggle('hidden', hideRm);
 }
 
+function syncShotsFollowFirst(checked) {
+  state.video.shotsFollowFirst = !!checked;
+  ['bShotsFollowFirst', 'pShotsFollowFirst'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.checked = !!checked;
+  });
+  schedulePreview();
+}
+
+function _findSameFamilyLoraForRole(curLora, targetRole) {
+  if (!curLora || curLora === 'auto' || curLora === 'none') return null;
+  const fam = inferLoraFamilyJs(curLora);
+  if (!['pika', 'pika_8step', 'anyflow2', 'lightx2v'].includes(fam)) return null;
+  const loras = appStatus?.models?.available_loras || [];
+  const exact = loras.find(l => (l.role === targetRole || l.role === 'any') && inferLoraFamilyJs(l.filename) === fam);
+  if (exact) return exact.filename;
+  if (fam === 'pika') {
+    const anyPika = loras.find(l => (l.role === targetRole || l.role === 'any') && String(l.filename || '').toLowerCase().includes('pika'));
+    return anyPika ? anyPika.filename : 'auto_pika';
+  }
+  if (fam === 'anyflow2') return 'auto_anyflow2';
+  if (fam === 'lightx2v') return 'auto_lightx2v';
+  return null;
+}
+
 function setShotsMode(m, opts = {}) {
   const sm = m === 'refmod' ? 'refmod' : 'frames';
   state.video.shotsMode = sm;
@@ -4238,6 +4304,17 @@ function setShotsMode(m, opts = {}) {
     if (el) el.textContent = tipText;
   });
   updateVidRefmodVisibility();
+  if (!expertOverride) {
+    const prevLora = state.video.lora;
+    const role = inferVideoTargetRoleJs();
+    const mapped = (prevLora && prevLora !== 'auto' && prevLora !== 'none' && ((role === 'fl2va' && prevLora.toLowerCase().includes('ref2v')) || (role === 'ref2va' && prevLora.toLowerCase().includes('fl2v'))))
+      ? (_findSameFamilyLoraForRole(prevLora, role) || 'auto')
+      : null;
+    refreshCompatibilitySelects();
+    if (mapped) syncVidField('lora', mapped, { silent: true });
+  } else {
+    refreshCompatibilitySelects();
+  }
   renderShotCards();
   updateStepSummaries();
   if (!opts.silent) schedulePreview();
@@ -4256,26 +4333,30 @@ function setVidSubmode(sub) {
   updateVidRefmodVisibility();
   if (sub === 'shots') setShotsMode(state.video.shotsMode || 'frames', { silent: true });
   if (!expertOverride) {
+    const wantRefCkpt = sub === 'multiref' || sub === 'inpaint' || (sub === 'shots' && state.video.shotsMode === 'refmod');
+    const wantFlCkpt = sub === 'fl2va' || (sub === 'shots' && state.video.shotsMode !== 'refmod');
     const ckptEl = document.getElementById('pvCkpt');
     const ckptVal = ckptEl?.value || 'auto';
     if (ckptVal !== 'auto') {
       const ckptLow = ckptVal.toLowerCase();
       const isRef = ckptLow.includes('ref2v') || ckptLow.includes('singularity');
-      if (((sub === 'fl2va' || sub === 'shots') && isRef) || ((sub === 'multiref' || sub === 'inpaint') && !isRef)) {
+      if ((wantFlCkpt && isRef) || (wantRefCkpt && !isRef)) {
         ckptEl.value = 'auto';
-        toast((sub === 'fl2va' || sub === 'shots') ? '已自动切回 FL2VA 底座' : '已自动切回 Ref2VA 底座');
+        toast(wantFlCkpt ? '已自动切回 FL2VA 底座' : '已自动切回 Ref2VA 底座');
       }
     }
+    const prevLora = state.video.lora;
+    const role = inferVideoTargetRoleJs();
+    const lLow = String(prevLora || '').toLowerCase();
+    let mappedLora = null;
+    if (prevLora && prevLora !== 'auto' && prevLora !== 'none' && ((role === 'fl2va' && lLow.includes('ref2v')) || (role === 'ref2va' && lLow.includes('fl2v')))) {
+      mappedLora = _findSameFamilyLoraForRole(prevLora, role) || 'auto';
+    }
     refreshCompatibilitySelects();
-    const curLora = state.video.lora;
-    if (curLora && curLora !== 'auto' && curLora !== 'none') {
-      const role = inferVideoTargetRoleJs();
-      const lLow = curLora.toLowerCase();
-      if ((role === 'fl2va' && lLow.includes('ref2v')) || (role === 'ref2va' && lLow.includes('fl2v'))) {
-        syncVidField('lora', 'auto');
-        schedulePreview(true);
-        return;
-      }
+    if (mappedLora) {
+      syncVidField('lora', mappedLora, { silent: true });
+      schedulePreview(true);
+      return;
     }
   } else {
     refreshCompatibilitySelects();
@@ -5023,12 +5104,13 @@ function bindDropZones() {
     if (activeDrop) { activeDrop.classList.remove('dragover'); activeDrop = null; }
   };
   const findDropTarget = (node) => {
+    if (activeRefDrag) return null;
     const drop = node?.closest?.('.drop[onclick*="pickFile("]');
     if (!drop) return null;
     const m = (drop.getAttribute('onclick') || '').match(/pickFile\('([^']+)'\)/);
     return m ? { drop, target: m[1] } : null;
   };
-  const hasFiles = (dt) => !!dt && Array.from(dt.types || []).includes('Files');
+  const hasFiles = (dt) => !activeRefDrag && !!dt && Array.from(dt.types || []).includes('Files');
 
   document.addEventListener('dragenter', (e) => {
     if (!hasFiles(e.dataTransfer)) return;
@@ -5068,6 +5150,44 @@ function bindDropZones() {
   });
 }
 
+function _classifyRatioJs(w, h) {
+  if (!w || !h) return '';
+  const r = w / h;
+  if (r >= 1.55) return '16:9';
+  if (r >= 1.15) return '4:3';
+  if (r <= 0.65) return '9:16';
+  if (r <= 0.88) return '3:4';
+  return '1:1';
+}
+
+function applySuggestedMediaAspect(kind, meta, fallbackUrl = '') {
+  const applyAsp = (asp, w, h) => {
+    if (!asp) return;
+    if (kind === 'video') {
+      if (state.video.aspect !== asp) {
+        syncVidField('aspect', asp);
+        toast(`已按素材尺寸${w && h ? ` (${w}×${h})` : ''} 自动切换视频比例为 ${asp}`);
+      }
+    } else if (kind === 'image') {
+      if (state.image.aspect !== asp) syncImgField('aspect', asp);
+    }
+  };
+  if (meta && meta.probed && meta.suggested_aspect) {
+    applyAsp(meta.suggested_aspect, meta.width, meta.height);
+    return;
+  }
+  if (fallbackUrl && typeof Image === 'function') {
+    const img = new Image();
+    img.onload = () => {
+      const w = img.naturalWidth || 0;
+      const h = img.naturalHeight || 0;
+      const asp = _classifyRatioJs(w, h);
+      if (asp) applyAsp(asp, w, h);
+    };
+    img.src = fallbackUrl;
+  }
+}
+
 function applyUploadedFile(target, d) {
   if (target === 'swapRole') {
     state.swap.rolePath = d.path; state.swap.roleUrl = d.url; state.swap.roleName = d.orig_name;
@@ -5087,8 +5207,9 @@ function applyUploadedFile(target, d) {
     document.getElementById('psMaskBtn').textContent = d.orig_name;
     document.getElementById('psMaskClr').classList.remove('hidden');
   } else if (target === 'vidSingle') {
-    state.video.singlePath = d.path; state.video.singleUrl = d.url; state.video.singleName = d.orig_name;
+    state.video.singlePath = d.path; state.video.singleUrl = d.url; state.video.singleName = d.orig_name; state.video.singleMeta = d.meta || null;
     renderVidDrops();
+    applySuggestedMediaAspect('video', d.meta, d.url);
   } else if (target === 'vidMulti') {
     const vidCount = state.video.multiItems.filter(x => x.media_type === 'video').length;
     const audCount = state.video.multiItems.filter(x => x.media_type === 'audio').length;
@@ -5101,12 +5222,15 @@ function applyUploadedFile(target, d) {
     state.video.multiItems.push({ path: d.path, url: d.url, name: d.orig_name, media_type: d.media_type });
     renderVidMultiList();
   } else if (target === 'vidFirst') {
-    state.video.firstPath = d.path; state.video.firstUrl = d.url; state.video.firstName = d.orig_name;
+    const hadFirst = !!state.video.firstPath;
+    state.video.firstPath = d.path; state.video.firstUrl = d.url; state.video.firstName = d.orig_name; state.video.firstMeta = d.meta || null;
     renderVidDrops();
+    if (!hadFirst || !state.video.lastPath) applySuggestedMediaAspect('video', d.meta, d.url);
     if (state.video.submode === 'shots') renderShotCards();
   } else if (target === 'vidLast') {
-    state.video.lastPath = d.path; state.video.lastUrl = d.url; state.video.lastName = d.orig_name;
+    state.video.lastPath = d.path; state.video.lastUrl = d.url; state.video.lastName = d.orig_name; state.video.lastMeta = d.meta || null;
     renderVidDrops();
+    if (!state.video.firstPath) applySuggestedMediaAspect('video', d.meta, d.url);
   } else if (target.startsWith('shotFirst:') || target.startsWith('shotLast:')) {
     const idx = Number(target.split(':')[1]);
     const sh = (state.video.shots || [])[idx];
@@ -5129,6 +5253,7 @@ function applyUploadedFile(target, d) {
   } else if (target === 'vidCanvas') {
     state.video.canvasPath = d.path; state.video.canvasUrl = d.url; state.video.canvasName = d.orig_name;
     renderInpaintDrops('video');
+    applySuggestedMediaAspect('video', d.meta, d.url);
   } else if (target === 'vidMask') {
     state.video.maskPath = d.path; state.video.maskUrl = d.url; state.video.maskName = d.orig_name;
     renderInpaintDrops('video');
@@ -5313,52 +5438,153 @@ function renderSwapDrops() {
   updateStepSummaries();
 }
 
+const TELA_REF_DRAG_MIME = 'application/x-tela-ref-idx';
+let activeRefDrag = null;
+
+function reorderRefList(group, fromIdx, toIdx) {
+  const map = {
+    swapExtra: { list: () => state.swap.extraRefs, render: () => { renderSwapExtraList(); updateCli(); } },
+    vidMulti: { list: () => state.video.multiItems, render: () => { renderVidMultiList(); updateCli(); } },
+    imgRef: { list: () => state.image.refs, render: () => { renderImgRefList(); updateCli(); } },
+    refmodDraft: { list: () => refmodDraftRefs, render: () => renderRefmodDraftList() },
+  };
+  const cfg = map[group];
+  if (!cfg) return;
+  const arr = cfg.list();
+  if (!Array.isArray(arr) || fromIdx < 0 || toIdx < 0 || fromIdx >= arr.length || toIdx >= arr.length || fromIdx === toIdx) return;
+  const [moved] = arr.splice(fromIdx, 1);
+  arr.splice(toIdx, 0, moved);
+  cfg.render();
+}
+
+function attachRefReorderHandlers(containerIds, group) {
+  for (const id of containerIds) {
+    const el = document.getElementById(id);
+    if (!el || el.dataset.dragBound === '1' || typeof el.addEventListener !== 'function') continue;
+    el.dataset.dragBound = '1';
+    el.addEventListener('dragstart', (e) => {
+      const chip = e.target?.closest?.('.ref-chip[data-ref-idx]');
+      if (!chip || chip.dataset.refGroup !== group) return;
+      if (['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(e.target?.tagName || '')) {
+        e.preventDefault();
+        return;
+      }
+      const index = Number(chip.dataset.refIdx);
+      if (Number.isNaN(index)) return;
+      activeRefDrag = { group, index };
+      chip.classList.add('dragging');
+      if (e.dataTransfer) {
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData(TELA_REF_DRAG_MIME, JSON.stringify({ group, index }));
+      }
+    });
+    el.addEventListener('dragover', (e) => {
+      if (!activeRefDrag || activeRefDrag.group !== group) return;
+      const chip = e.target?.closest?.('.ref-chip[data-ref-idx]');
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+      el.querySelectorAll('.ref-chip.drag-over').forEach(n => { if (n !== chip) n.classList.remove('drag-over'); });
+      if (chip && chip.dataset.refGroup === group && Number(chip.dataset.refIdx) !== activeRefDrag.index) {
+        chip.classList.add('drag-over');
+      }
+    });
+    el.addEventListener('dragleave', (e) => {
+      const chip = e.target?.closest?.('.ref-chip[data-ref-idx]');
+      if (chip && !chip.contains(e.relatedTarget)) chip.classList.remove('drag-over');
+    });
+    el.addEventListener('drop', (e) => {
+      if (!activeRefDrag || activeRefDrag.group !== group) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const chip = e.target?.closest?.('.ref-chip[data-ref-idx]');
+      let fromIdx = activeRefDrag.index;
+      try {
+        const raw = e.dataTransfer?.getData(TELA_REF_DRAG_MIME);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed?.group === group && typeof parsed.index === 'number') fromIdx = parsed.index;
+        }
+      } catch {}
+      const toIdx = chip ? Number(chip.dataset.refIdx) : -1;
+      activeRefDrag = null;
+      el.querySelectorAll('.ref-chip.dragging,.ref-chip.drag-over').forEach(n => n.classList.remove('dragging', 'drag-over'));
+      if (!Number.isNaN(toIdx) && toIdx >= 0 && toIdx !== fromIdx) {
+        reorderRefList(group, fromIdx, toIdx);
+      }
+    });
+    el.addEventListener('dragend', () => {
+      activeRefDrag = null;
+      el.querySelectorAll('.ref-chip.dragging,.ref-chip.drag-over').forEach(n => n.classList.remove('dragging', 'drag-over'));
+    });
+  }
+}
+
+function _refChipOrdHtml(group, i, len) {
+  return len > 1
+    ? `<span class="ref-ord-btns"><button type="button" class="btn btn-sm" style="padding:1px 5px;font-size:11px;" ${i === 0 ? 'disabled' : ''} onclick="event.stopPropagation();reorderRefList('${group}',${i},${i - 1})" title="上移">↑</button><button type="button" class="btn btn-sm" style="padding:1px 5px;font-size:11px;" ${i === len - 1 ? 'disabled' : ''} onclick="event.stopPropagation();reorderRefList('${group}',${i},${i + 1})" title="下移">↓</button></span>`
+    : '';
+}
+
 function renderSwapExtraList() {
   const isRemake = state.swap.engine === 'viggle_swap' || state.swap.engine === 'viggle_edit';
+  const len = state.swap.extraRefs.length;
   const html = state.swap.extraRefs.map((x, i) => `
-    <div class="ref-chip">
+    <div class="ref-chip" draggable="true" data-ref-group="swapExtra" data-ref-idx="${i}" title="可拖动调整参考顺序">
       <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+        <span class="ref-drag-handle" data-i18n-skip>⋮⋮</span>
         <img ${thumbAttrs(x.url, x.name)} /><span class="badge b-blue mono">${isRemake ? 'Ref #' + (i + 2) : '&lt;Picture ' + (i + 2) + '&gt;'}</span>
         <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" data-i18n-skip>${esc(x.name)}</span>
       </div>
-      <button class="btn btn-sm" onclick="state.swap.extraRefs.splice(${i},1);renderSwapExtraList();updateCli()">×</button>
+      <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
+        ${_refChipOrdHtml('swapExtra', i, len)}
+        <button class="btn btn-sm" onclick="event.stopPropagation();state.swap.extraRefs.splice(${i},1);renderSwapExtraList();updateCli()">×</button>
+      </div>
     </div>`).join('');
   ['bSwapExtraList', 'pSwapExtraList'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.innerHTML = html;
   });
+  attachRefReorderHandlers(['bSwapExtraList', 'pSwapExtraList'], 'swapExtra');
   updateSwapPinsHint();
   updateStepSummaries();
 }
 
+function _dropDimPill(meta) {
+  return (meta && meta.probed && meta.width && meta.height)
+    ? `<span class="drop-meta-pill">${meta.width}×${meta.height} · ${esc(meta.suggested_aspect || '')}</span>`
+    : '';
+}
+
 function renderVidDrops() {
+  const sMeta = _dropDimPill(state.video.singleMeta);
   const sHtml = state.video.singleUrl
-    ? `<img class="drop-thumb" ${thumbAttrs(state.video.singleUrl, state.video.singleName)} /><span class="drop-replace" onclick="event.stopPropagation();pickFile('vidSingle')">更换</span><div style="display:flex;align-items:center;gap:8px;width:100%;justify-content:space-between;"><span style="font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" data-i18n-skip>${esc(state.video.singleName)}</span><button class="btn btn-sm" onclick="event.stopPropagation();state.video.singlePath='';state.video.singleUrl='';state.video.singleName='';renderVidDrops();updateCli()">清除</button></div>`
+    ? `<img class="drop-thumb" ${thumbAttrs(state.video.singleUrl, state.video.singleName)} /><span class="drop-replace" onclick="event.stopPropagation();pickFile('vidSingle')">更换</span>${sMeta}<div style="display:flex;align-items:center;gap:8px;width:100%;justify-content:space-between;"><span style="font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" data-i18n-skip>${esc(state.video.singleName)}</span><button class="btn btn-sm" onclick="event.stopPropagation();state.video.singlePath='';state.video.singleUrl='';state.video.singleName='';state.video.singleMeta=null;renderVidDrops();updateCli()">清除</button></div>`
     : `<div style="font-size:13px;font-weight:600;">拖入一张首帧图（可选）</div><div class="sub">不传图就是纯文字生成有声视频</div>`;
   ['bVidRefDrop', 'pVidRefDrop'].forEach(id => { const el = document.getElementById(id); el.innerHTML = sHtml; el.classList.toggle('filled', !!state.video.singleUrl); });
 
-  const renderFrameSlot = (ids, url, name, kindKey, labelPrefix, emptyTitle, emptySub) => {
+  const renderFrameSlot = (ids, url, name, meta, kindKey, labelPrefix, emptyTitle, emptySub) => {
+    const dimHtml = _dropDimPill(meta);
     const html = url
-      ? `<img class="drop-thumb" ${thumbAttrs(url, name)} /><span class="drop-replace" onclick="event.stopPropagation();pickFile('${kindKey === 'first' ? 'vidFirst' : 'vidLast'}')">更换</span><div style="display:flex;align-items:center;gap:6px;width:100%;justify-content:space-between;"><span style="font-size:11.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><span>${labelPrefix}</span><span data-i18n-skip>: </span><span data-i18n-skip>${esc(name)}</span></span><button type="button" class="btn btn-sm" onclick="event.stopPropagation();clearVidFrame('${kindKey}')">清除</button></div>`
+      ? `<img class="drop-thumb" ${thumbAttrs(url, name)} /><span class="drop-replace" onclick="event.stopPropagation();pickFile('${kindKey === 'first' ? 'vidFirst' : 'vidLast'}')">更换</span>${dimHtml}<div style="display:flex;align-items:center;gap:6px;width:100%;justify-content:space-between;"><span style="font-size:11.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><span>${labelPrefix}</span><span data-i18n-skip>: </span><span data-i18n-skip>${esc(name)}</span></span><button type="button" class="btn btn-sm" onclick="event.stopPropagation();clearVidFrame('${kindKey}')">清除</button></div>`
       : `<div style="font-weight:600;">${emptyTitle}</div><div class="sub">${emptySub}</div>`;
     ids.forEach(id => {
       const el = document.getElementById(id);
       if (el) { el.innerHTML = html; el.classList.toggle('filled', !!url); }
     });
   };
-  renderFrameSlot(['bVidFirstDrop', 'pVidFirstDrop'], state.video.firstUrl, state.video.firstName, 'first', '首帧', '起始首帧图', '画面起点');
-  renderFrameSlot(['bVidLastDrop', 'pVidLastDrop'], state.video.lastUrl, state.video.lastName, 'last', '尾帧', '结束尾帧图', '画面终点');
-  renderFrameSlot(['bShotFirstDrop', 'pShotFirstDrop'], state.video.firstUrl, state.video.firstName, 'first', '首帧', '开场起步首帧', '可选 · 默认接力起点');
-  renderFrameSlot(['bShotLastDrop', 'pShotLastDrop'], state.video.lastUrl, state.video.lastName, 'last', '尾帧', '最终收尾尾帧', '可选 · 末镜收尾图');
+  renderFrameSlot(['bVidFirstDrop', 'pVidFirstDrop'], state.video.firstUrl, state.video.firstName, state.video.firstMeta, 'first', '首帧', '起始首帧图', '画面起点');
+  renderFrameSlot(['bVidLastDrop', 'pVidLastDrop'], state.video.lastUrl, state.video.lastName, state.video.lastMeta, 'last', '尾帧', '结束尾帧图', '画面终点');
+  renderFrameSlot(['bShotFirstDrop', 'pShotFirstDrop'], state.video.firstUrl, state.video.firstName, state.video.firstMeta, 'first', '首帧', '开场起步首帧', '可选 · 默认接力起点');
+  renderFrameSlot(['bShotLastDrop', 'pShotLastDrop'], state.video.lastUrl, state.video.lastName, state.video.lastMeta, 'last', '尾帧', '最终收尾尾帧', '可选 · 末镜收尾图');
   refreshCompatibilitySelects();
   updateStepSummaries();
 }
 
 function clearVidFrame(kindKey) {
   if (kindKey === 'first') {
-    state.video.firstPath = ''; state.video.firstUrl = ''; state.video.firstName = '';
+    state.video.firstPath = ''; state.video.firstUrl = ''; state.video.firstName = ''; state.video.firstMeta = null;
   } else {
-    state.video.lastPath = ''; state.video.lastUrl = ''; state.video.lastName = '';
+    state.video.lastPath = ''; state.video.lastUrl = ''; state.video.lastName = ''; state.video.lastMeta = null;
   }
   renderVidDrops();
   if (state.video.submode === 'shots') renderShotCards();
@@ -5367,33 +5593,44 @@ function clearVidFrame(kindKey) {
 
 function renderVidMultiList() {
   let pIdx = 0, vIdx = 0, aIdx = 0;
+  const len = state.video.multiItems.length;
   const html = state.video.multiItems.map((it, idx) => {
     let tag = '';
     if (it.media_type === 'video') tag = `<Video ${++vIdx}>`;
     else if (it.media_type === 'audio') tag = `<Audio ${++aIdx}>`;
     else tag = `<Picture ${++pIdx}>`;
     const thumb = it.media_type === 'image' ? `<img ${thumbAttrs(it.url, it.name)} />` : `<div class="swatch" style="background:${it.media_type==='video'?'#0EA5E9':'#7C3AED'};">${it.media_type==='video'?'视频':'音频'}</div>`;
-    return `<div class="ref-chip">
-      <div style="display:flex;align-items:center;gap:8px;min-width:0;">${thumb}<span class="badge b-blue mono">${esc(tag)}</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" data-i18n-skip>${esc(it.name)}</span></div>
-      <button class="btn btn-sm" onclick="state.video.multiItems.splice(${idx},1);renderVidMultiList();updateCli()">×</button>
+    return `<div class="ref-chip" draggable="true" data-ref-group="vidMulti" data-ref-idx="${idx}" title="可拖动调整参考顺序">
+      <div style="display:flex;align-items:center;gap:8px;min-width:0;"><span class="ref-drag-handle" data-i18n-skip>⋮⋮</span>${thumb}<span class="badge b-blue mono">${esc(tag)}</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" data-i18n-skip>${esc(it.name)}</span></div>
+      <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
+        ${_refChipOrdHtml('vidMulti', idx, len)}
+        <button class="btn btn-sm" onclick="event.stopPropagation();state.video.multiItems.splice(${idx},1);renderVidMultiList();updateCli()">×</button>
+      </div>
     </div>`;
   }).join('');
   document.getElementById('bVidMultiList').innerHTML = html;
   document.getElementById('pVidMultiList').innerHTML = html;
+  attachRefReorderHandlers(['bVidMultiList', 'pVidMultiList'], 'vidMulti');
   updateStepSummaries();
 }
 
 function renderImgRefList() {
+  const len = state.image.refs.length;
   const html = state.image.refs.map((x, i) => `
-    <div class="ref-chip">
+    <div class="ref-chip" draggable="true" data-ref-group="imgRef" data-ref-idx="${i}" title="可拖动调整参考顺序">
       <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+        <span class="ref-drag-handle" data-i18n-skip>⋮⋮</span>
         <img ${thumbAttrs(x.url, x.name)} /><span class="badge b-blue mono">&lt;Picture ${i+1}&gt;</span>
         <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" data-i18n-skip>${esc(x.name)}</span>
       </div>
-      <button class="btn btn-sm" onclick="state.image.refs.splice(${i},1);renderImgRefList();updateCli()">×</button>
+      <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
+        ${_refChipOrdHtml('imgRef', i, len)}
+        <button class="btn btn-sm" onclick="event.stopPropagation();state.image.refs.splice(${i},1);renderImgRefList();updateCli()">×</button>
+      </div>
     </div>`).join('');
   document.getElementById('bImgRefList').innerHTML = html;
   document.getElementById('pImgRefList').innerHTML = html;
+  attachRefReorderHandlers(['bImgRefList', 'pImgRefList'], 'imgRef');
   updateStepSummaries();
 }
 
@@ -5506,7 +5743,11 @@ function addShotRefmod(idx, val) {
 
 function setShotRefmodStrength(idx, rmIdx, rawVal) {
   const sh = (state.video.shots || [])[idx];
-  if (!sh || !Array.isArray(sh.refmod) || sh.refmod[rmIdx] == null) return;
+  if (!sh) return;
+  if (!Array.isArray(sh.refmod)) {
+    sh.refmod = sh.refmod ? String(sh.refmod).split(',').map(s => s.trim()).filter(Boolean) : [];
+  }
+  if (sh.refmod[rmIdx] == null) return;
   const parsed = _parseShotRefmodItem(sh.refmod[rmIdx]);
   const st = Math.max(0, Math.min(1, Number(rawVal) || 1.0));
   sh.refmod[rmIdx] = Math.abs(st - 1.0) < 1e-6 ? parsed.name : `${parsed.name}:${st}`;
@@ -5515,10 +5756,70 @@ function setShotRefmodStrength(idx, rmIdx, rawVal) {
 
 function removeShotRefmod(idx, rmIdx) {
   const sh = (state.video.shots || [])[idx];
-  if (!sh || !Array.isArray(sh.refmod)) return;
+  if (!sh) return;
+  if (!Array.isArray(sh.refmod)) {
+    sh.refmod = sh.refmod ? String(sh.refmod).split(',').map(s => s.trim()).filter(Boolean) : [];
+  }
+  if (rmIdx < 0 || rmIdx >= sh.refmod.length) return;
   sh.refmod.splice(rmIdx, 1);
   renderShotCards();
   updateCli();
+}
+
+function deleteSelectedRefmod(selId) {
+  const sel = document.getElementById(selId);
+  const name = (sel?.value || '').trim();
+  if (!name) return toast('请先在下拉框中选择要删除的 RefMod');
+  deleteRefmodByName(name);
+}
+
+async function deleteRefmodByName(rawName) {
+  const stem = _parseShotRefmodItem(rawName).name;
+  if (!stem) return;
+  if (!confirm(I18n.text(`确定从磁盘永久删除 RefMod 模块「${I18n.protect(stem)}」？删除后需要重新编译才可使用。`))) return;
+  try {
+    await apiJson('/api/refmods/' + encodeURIComponent(stem), { method: 'DELETE' });
+    ['swap', 'video', 'image'].forEach(k => {
+      if (state[k]?.refmods) {
+        state[k].refmods = state[k].refmods.filter(x => String(x.name || '').toLowerCase() !== stem.toLowerCase());
+      }
+    });
+    (state.video.shots || []).forEach(sh => {
+      if (!sh) return;
+      if (Array.isArray(sh.refmod)) {
+        sh.refmod = sh.refmod.filter(x => _parseShotRefmodItem(x).name.toLowerCase() !== stem.toLowerCase());
+      } else if (typeof sh.refmod === 'string' && _parseShotRefmodItem(sh.refmod).name.toLowerCase() === stem.toLowerCase()) {
+        sh.refmod = [];
+      }
+    });
+    ['swap', 'video', 'image'].forEach(k => renderRefmodLists(k));
+    if (state.video.submode === 'shots') renderShotCards();
+    await loadStatus();
+    renderRefmodModalExisting();
+    schedulePreview();
+    toast(`已从磁盘删除 RefMod：${stem}`);
+  } catch (err) {
+    toast(err.message);
+  }
+}
+
+function renderRefmodModalExisting() {
+  const box = document.getElementById('rmExistingList');
+  if (!box) return;
+  const rms = appStatus?.models?.available_refmods || [];
+  if (!rms.length) {
+    box.innerHTML = '<div class="sub">暂无已编译的 RefMod 文件</div>';
+    return;
+  }
+  box.innerHTML = rms.map(r => `
+    <div class="rm-mgr-row">
+      <div style="min-width:0;display:flex;align-items:center;gap:7px;">
+        <span class="mono" style="font-weight:600;" data-i18n-skip>${esc(r.name)}</span>
+        <span class="badge b-blue">${esc(r.concept || 'latent')}</span>
+        <span class="sub mono">${r.size_mb}M${r.from_fallback ? ' · 只读' : ''}</span>
+      </div>
+      ${r.from_fallback ? '<span class="sub">外部只读</span>' : `<button type="button" class="btn btn-sm" style="color:var(--red);" onclick="deleteRefmodByName('${esc(r.name)}')">删除文件</button>`}
+    </div>`).join('');
 }
 
 function renderShotCards() {
@@ -5629,20 +5930,27 @@ function openRefmodModal(defaultKind, opts = {}) {
     if (hasTarget) noteEl.textContent = `编译完成后将自动挂入：镜头 ${shotIdx + 1}`;
   }
   renderRefmodDraftList();
+  renderRefmodModalExisting();
   openModal('refmodModal');
 }
 
 function renderRefmodDraftList() {
   const box = document.getElementById('rmSrcList');
   if (!box) return;
+  const len = refmodDraftRefs.length;
   box.innerHTML = refmodDraftRefs.map((it, idx) => `
-    <div class="ref-chip">
+    <div class="ref-chip" draggable="true" data-ref-group="refmodDraft" data-ref-idx="${idx}" title="可拖动调整参考顺序">
       <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+        <span class="ref-drag-handle" data-i18n-skip>⋮⋮</span>
         ${it.url && it.media_type === 'image' ? `<img ${thumbAttrs(it.url, it.name)} />` : `<span class="badge b-blue">${esc(it.media_type || 'file')}</span>`}
         <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" data-i18n-skip>${esc(it.name)}</span>
       </div>
-      <button type="button" class="btn btn-sm" onclick="refmodDraftRefs.splice(${idx},1);renderRefmodDraftList()">×</button>
+      <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
+        ${_refChipOrdHtml('refmodDraft', idx, len)}
+        <button type="button" class="btn btn-sm" onclick="event.stopPropagation();refmodDraftRefs.splice(${idx},1);renderRefmodDraftList()">×</button>
+      </div>
     </div>`).join('') || '<div class="sub">尚未选择参考素材（支持图片、视频或音频）</div>';
+  attachRefReorderHandlers(['rmSrcList'], 'refmodDraft');
 }
 
 async function submitBuildRefmod() {
@@ -6207,6 +6515,7 @@ function buildTaskPayload(forSubmit = false) {
       facefix: !!state.video.facefix,
       refmods: state.video.refmods,
       shots: state.video.submode === 'shots' ? state.video.shots : [],
+      shots_follow_first: state.video.shotsFollowFirst !== false,
       aspect: state.video.aspect,
       mp: state.video.mp,
       seconds: state.video.seconds,
@@ -6959,9 +7268,10 @@ function renderGallery() {
   row.innerHTML = list.slice(0, 12).map(g => {
     const key = g.rel || g.name;
     const isAct = activeStageItem && ((activeStageItem.rel || activeStageItem.name) === key);
+    const orientCls = g.orientation === 'portrait' ? 'gal-portrait' : (g.orientation === 'square' ? 'gal-square' : 'gal-landscape');
     return `
     <div class="gal-card ${isAct ? 'active' : ''}" data-rel="${esc(key)}" onclick="selectGalleryByName(this.dataset.rel)">
-      <div class="gal-th">
+      <div class="gal-th ${orientCls}">
         ${g.kind === 'image' ? `<img src="${esc(g.url)}" loading="lazy" />` : `<video src="${esc(g.url)}" muted preload="metadata"></video>`}
         <span class="gal-t">${tagMap[g.kind] || g.kind}</span>
         <button class="gal-x" title="删除作品" data-kind="${esc(g.kind)}" data-name="${esc(g.name)}" data-rel="${esc(key)}" onclick="event.stopPropagation();deleteGallery(this.dataset.kind,this.dataset.name,this.dataset.rel)">×</button>
@@ -6996,18 +7306,26 @@ async function extractLastFrameToVideo(kindArg = '', relArg = '') {
       body: JSON.stringify({ kind, rel, name: rel })
     });
     closeTaskDrawer();
+    const prevVidLora = state.video.lora;
     if (state.video.submode === 'fl2va') {
       state.video.firstPath = res.path;
       state.video.firstUrl = res.url;
       state.video.firstName = res.name;
+      state.video.firstMeta = null;
     } else {
       state.video.singlePath = res.path;
       state.video.singleUrl = res.url;
       state.video.singleName = res.name;
+      state.video.singleMeta = null;
       setVidSubmode('standard');
+      if (prevVidLora && prevVidLora !== 'auto' && prevVidLora !== 'none') {
+        const mapped = _findSameFamilyLoraForRole(prevVidLora, inferVideoTargetRoleJs());
+        if (mapped) syncVidField('lora', mapped, { silent: true });
+      }
     }
     setTask('video');
     renderVidDrops();
+    applySuggestedMediaAspect('video', activeStageItem?.width && activeStageItem?.height ? { probed: true, width: activeStageItem.width, height: activeStageItem.height, suggested_aspect: activeStageItem.aspect } : null, res.url);
     schedulePreview(true);
     toast('已提取视频尾帧并设为下一段视频首帧');
   } catch (err) {
@@ -7028,9 +7346,13 @@ function handoffImage(dest) {
     state.video.singlePath = activeStageItem.path;
     state.video.singleUrl = activeStageItem.url;
     state.video.singleName = activeStageItem.name;
+    state.video.singleMeta = (activeStageItem.width && activeStageItem.height)
+      ? { probed: true, width: activeStageItem.width, height: activeStageItem.height, suggested_aspect: activeStageItem.aspect }
+      : null;
     setVidSubmode('standard');
     renderVidDrops();
     setTask('video');
+    applySuggestedMediaAspect('video', state.video.singleMeta, activeStageItem.url);
     toast('已将此图直接设为「视频生成」首帧图');
   }
 }
@@ -7084,6 +7406,7 @@ function applyMetaParamsToWorkspace(kind, p) {
       const hasRm = state.video.shots.some(s => (Array.isArray(s.refmod) && s.refmod.length) || (typeof s.refmod === 'string' && s.refmod.trim()));
       setShotsMode(hasRm ? 'refmod' : 'frames', { silent: true });
     }
+    if (typeof p.shots_follow_first === 'boolean') syncShotsFollowFirst(p.shots_follow_first);
     renderVidDrops();
     if (p.denoise != null) syncInpaintField('video', 'denoise', p.denoise);
     if (p.mask_grow != null) syncInpaintField('video', 'maskGrow', p.mask_grow);
@@ -7751,9 +8074,10 @@ function renderModelManager() {
     `<button class="pill" onclick="document.getElementById('mgrDirInput').value='${esc(d.default_dir.replace(/\\/g,'\\\\'))}'">${esc(d.drive)} 剩余 ${d.free_gb}G</button>`
   ).join('');
 
-  // Resolve exact catalog IDs for current precision & playstyles (v0.5.1 recommends 14.7G INT4 / 15.7G NVFP4_AWQ Qwen3-VL)
+  // Resolve exact catalog IDs for current precision & playstyles (v0.5.11+ unlocks NVFP4-AWQ on Ampere/Ada sm_86+)
   const catById = Object.fromEntries((m.catalog || []).map(c => [c.id, c]));
-  const teId = (mgrPrec === 'nvfp4' && doc.is_blackwell) ? 'qwen3vl_nvfp4_awq' : (mgrPrec === 'int4' ? 'qwen3vl_int4' : 'qwen3vl_int8');
+  const teNvfp4Ok = doc.is_blackwell || (!!tCaps.text_nvfp4_ampere && (doc.gpu_cc || 0) >= 86);
+  const teId = (mgrPrec === 'nvfp4' && teNvfp4Ok) ? 'qwen3vl_nvfp4_awq' : (mgrPrec === 'int4' ? 'qwen3vl_int4' : 'qwen3vl_int8');
   const coreIds = [teId, 'video_vae_int8', 'audio_vae_fp32', 'image_vae_2d'];
   const pkgDefs = [
     {
@@ -7811,15 +8135,28 @@ function renderModelManager() {
       inc.map(x => `<div style="margin-top:4px;">• <span class="mono" data-i18n-skip>${esc(x.filename)}</span> — ${esc(x.reason)}</div>`).join('');
   }
 
-  // Full catalog list with individual download button
-  document.getElementById('mgrCatalogList').innerHTML = (m.catalog || []).map(c => `
-    <div class="cat-row">
+  // Full catalog list: sort current bundle required models to top & auto-expand when missing (#14)
+  const detailsFold = document.getElementById('mgrDetailsFold');
+  if (detailsFold && missingList.length > 0) detailsFold.open = true;
+  const sortedCat = [...(m.catalog || [])].sort((a, b) => {
+    const ar = wantIds.has(a.id) ? 0 : 1;
+    const br = wantIds.has(b.id) ? 0 : 1;
+    if (ar !== br) return ar - br;
+    const am = a.installed ? 1 : 0;
+    const bm = b.installed ? 1 : 0;
+    return am - bm;
+  });
+  document.getElementById('mgrCatalogList').innerHTML = sortedCat.map(c => {
+    const isReq = wantIds.has(c.id);
+    return `
+    <div class="cat-row${isReq ? ' cat-req' : ''}">
       <div style="min-width:0;flex:1;">
-        <div><b>${esc(c.name)}</b> <span class="badge ${c.installed ? 'b-green' : 'b-blue'}">${c.installed ? '已安装' : esc(c.badge)}</span></div>
+        <div><b>${esc(c.name)}</b> ${isReq ? '<span class="badge b-amber">本组合必需</span> ' : ''}<span class="badge ${c.installed ? 'b-green' : 'b-blue'}">${c.installed ? '已安装' : esc(c.badge)}</span></div>
         <div class="sub mono" style="overflow:hidden;text-overflow:ellipsis;">${esc(c.category)}/${esc(c.filename)} · ${c.size_gb} GB</div>
       </div>
       ${c.installed ? '' : `<button class="btn btn-sm" onclick="downloadSingleModel('${esc(c.id)}')">单独下载</button>`}
-    </div>`).join('');
+    </div>`;
+  }).join('');
 
   // Local quantizer INT8/BF16 DiT + Text Encoder source dropdown
   const int8Dits = (m.available_dit || []).filter(d => !d.from_fallback && (d.precision === 'int8' || d.precision === 'bf16'));
@@ -7855,7 +8192,7 @@ async function applyComfyDir() {
     let res;
     try {
       res = await apiJson('/api/setup-comfyui', { method: 'POST', body: JSON.stringify({ path }) });
-      toast(`已安全关联目录，扫描到 ${res.scan?.available_dit?.length || 0} 个可用模型` + (res.linked_count ? `（已零空间硬链接 ${res.linked_count} 个 H3 文件）` : ''));
+      toast(`已安全只读扫描目录，识别 ${res.scan?.available_dit?.length || 0} 个可用模型（直接读取原路径，不建硬链接）`);
     } catch {
       res = await apiJson('/api/setup-newbie', { method: 'POST', body: JSON.stringify({ path }) });
       toast('已创建并设置模型目录：' + res.models_dir);
@@ -7985,6 +8322,21 @@ function refreshSettingsGpuAndVram() {
     cusInp.value = Number(c.vram_budget_custom_gb || 0) >= minG ? String(c.vram_budget_custom_gb) : String(vp.recommended_gb || '');
   }
   selectVramBudgetMode(c.vram_budget_mode || 'recommended');
+  const tqEl = document.getElementById('cfgTextQuant');
+  const caps = doc.tela_caps || {};
+  const cc = Number(doc.gpu_cc || 0);
+  if (tqEl) {
+    for (const opt of tqEl.options) {
+      if (opt.value === 'nvfp4a8') {
+        opt.disabled = cc > 0 && cc < 120;
+      } else if (opt.value === 'nvfp4') {
+        opt.disabled = (cc > 0 && cc < 86) || (cc > 0 && cc < 120 && !caps.text_nvfp4_ampere);
+      } else {
+        opt.disabled = false;
+      }
+    }
+    if (tqEl.selectedOptions[0]?.disabled) tqEl.value = 'auto';
+  }
 }
 
 function getThemePref() {
@@ -8288,7 +8640,7 @@ function renderTopUpdatePill() {
 function renderUpdateModal() {
   const info = updateInfo || {};
   const localMeta = appStatus?.update || {};
-  const curVer = info.current_version || localMeta.current_version || appStatus?.version || '0.4.3';
+  const curVer = info.current_version || localMeta.current_version || appStatus?.version || '0.4.5';
   const latVer = info.latest_version || '';
   const avail = !!info.update_available;
   const skipped = !!info.skipped;
@@ -8366,7 +8718,7 @@ function renderUpdateModal() {
   telaBadge.className = 'badge ' + m.bcls;
   telaBadge.textContent = m.lbl;
   document.getElementById('updTelaLocal').textContent = tc.tela_exists ? (tc.local_version ? 'v' + tc.local_version : '未知') : '未安装';
-  document.getElementById('updTelaBest').textContent = 'v' + (tc.best_version || '0.5.8');
+  document.getElementById('updTelaBest').textContent = 'v' + (tc.best_version || '0.5.18');
   document.getElementById('updTelaMin').textContent = 'v' + (tc.min_version || '0.5.1');
   document.getElementById('updTelaSummary').textContent = tc.summary || '正在核对本机 Tela 引擎版本...';
   const tLink = document.getElementById('updTelaLink');

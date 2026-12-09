@@ -6,6 +6,36 @@ All notable changes to **Tela Studio** are documented in this file.
 
 ---
 
+## v0.4.5 (2026-12-09)
+
+### Added & Upgraded
+- **Full `tela v0.5.9–v0.5.18` Compatibility**:
+  - **Ampere/Ada NVFP4-AWQ Qwen3-VL (`#164`, `tela >= 0.5.11`)**: Unlocked `qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors` (`text=nvfp4` bf16-dequant) on RTX 30/40 (`sm_86`/`sm_89`) in model inspection, Model Manager bundles, and L0/L6 validators while keeping `text=nvfp4a8` exclusive to RTX 50 Blackwell (`sm_120+`).
+  - **Storyboard Shot `--first-frame` / `--last-frame` + `--ref` (`#163`, `tela >= 0.5.13`)**: Lifted the `shot_ref_frame_mutex` hard block on `tela >= 0.5.13` while preserving strict L0/L3 protection for `v0.5.1–v0.5.12`.
+- **Multi-Reference Mouse Drag-to-Reorder ([Issue #22](https://github.com/panxxpan/Tela-H3-Studio/issues/22))**:
+  - Added unified drag-and-drop sorting (`⋮⋮` handle + `↑`/`↓` buttons, custom drag MIME ignoring OS file drops) across Image Gen refs (`<Picture 1..9>`), Video Multi-Ref items, Swap extra refs, and RefMod compiler draft assets, automatically renumbering `<Picture N>` tags and syncing generated CLI preview.
+
+### Fixed & Improved
+- **Storyboard Pika Follow-Shot-1 Lock & Mode 2 Routing**:
+  - Routed Storyboard Mode 2 (`RefMod` / `--ref`) to `ref2va` cleanly, added cross-role same-family LoRA preservation (`_findSameFamilyLoraForRole` / `allow_same_family_role_map`) across submode switches and `"Last Frame → Next Clip"`, and added **"Follow Shot 1 sampling settings"** (`shots_follow_first=True`) so Shot 2+ keep Pika 6-step / fast-step sampling instead of falling back to 25-step native denoising.
+- **RefMod Disk Deletion & String Normalization**:
+  - Added `DELETE /api/refmods/{refmod_name}` and `POST /api/refmods/delete` with strict path-traversal and external-root read-only guards, added RefMod deletion buttons and file management rows inside the RefMod bar & modal, and normalized string-typed `sh.refmod` fields from imported JSON so strengths can be adjusted or removed reliably.
+- **Community Issues Resolved (`#14`, `#16`, `#18`, `#19`, `#20`, `#21`, `#22`)**:
+  - **[Issue #19](https://github.com/panxxpan/Tela-H3-Studio/issues/19)**: Set `CUDA_DEVICE_ORDER=PCI_BUS_ID` on Studio startup and inside `doctor --json` / `render` subprocesses so `--device` ordinals always align with `nvidia-smi`.
+  - **[Issue #18](https://github.com/panxxpan/Tela-H3-Studio/issues/18) & [Issue #21](https://github.com/panxxpan/Tela-H3-Studio/issues/21)**: Added a shared Tsinghua -> official PyPI fallback helper (`_pip_install_with_pypi_fallback`) for download SDK installation and added direct `https://huggingface.co` fallback after `https://hf-mirror.com` failures with SSL/proxy hints.
+  - **[Issue #16](https://github.com/panxxpan/Tela-H3-Studio/issues/16)**: Removed automatic `flatten_subfolders_with_hardlinks()` writes from ComfyUI onboarding, settings save, and download completion; replaced with read-only recursive scanning (`scan_models_directory`) and direct nested CLI spec resolution (`resolve_model_cli_spec`).
+  - **[Issue #20](https://github.com/panxxpan/Tela-H3-Studio/issues/20)**: Added stdlib image dimension + EXIF rotation probing in `probe_media_file()` + `/api/upload` (with browser `<img onload>` fallback), auto-switched Video aspect ratio on single/first/last image uploads and stage handoffs, eliminated forced landscape cropping on `.drop-thumb` and `.gal-th`, and enriched `/api/gallery` items with orientation/dimensions.
+  - **[Issue #14](https://github.com/panxxpan/Tela-H3-Studio/issues/14)**: Sorted current-bundle required models to the top of `mgrCatalogList` with `"Required"` badges and `category/filename` paths, auto-expanding Model Manager details when required files are missing.
+
+### Contributors & Acknowledgments
+Special thanks to everyone who contributed issue reports, root-cause diagnostics, feature suggestions, and testing for `v0.4.5`:
+- **[@yishiqwq](https://github.com/yishiqwq)** ([Issues #18](https://github.com/panxxpan/Tela-H3-Studio/issues/18), [#19](https://github.com/panxxpan/Tela-H3-Studio/issues/19), [#20](https://github.com/panxxpan/Tela-H3-Studio/issues/20))
+- **[@vstone2024](https://github.com/vstone2024)** ([Issue #22](https://github.com/panxxpan/Tela-H3-Studio/issues/22))
+- **[@madisonTc](https://github.com/madisonTc)** ([Issue #21](https://github.com/panxxpan/Tela-H3-Studio/issues/21))
+- **[@eokoo](https://github.com/eokoo)** ([Issue #16](https://github.com/panxxpan/Tela-H3-Studio/issues/16))
+- **[@dj1394](https://github.com/dj1394)** ([Issue #14](https://github.com/panxxpan/Tela-H3-Studio/issues/14))
+- And thanks to **[sfumato-ai/tela](https://github.com/sfumato-ai/tela)** for continuous upstream `v0.5.9–v0.5.18` engine improvements.
+
 ## v0.4.3 (2026-12-08)
 
 ### Added & Upgraded

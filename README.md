@@ -1,8 +1,8 @@
-# Tela Studio v0.4.3
+# Tela Studio v0.4.5
 
 [![Language: English | 简体中文 | 繁體中文](https://img.shields.io/badge/Language-EN%20%7C%20%E7%AE%80%E4%BD%93%20%7C%20%E7%B9%81%E9%AB%94-blue)](#language-support--多语言支持)
-[![Release: v0.4.3](https://img.shields.io/badge/Release-v0.4.3-2563EB)](https://github.com/panxxpan/Tela-H3-Studio/releases)
-[![Engine: tela v0.5.8](https://img.shields.io/badge/Best%20Engine-tela%20v0.5.8-10B981)](https://github.com/sfumato-ai/tela/releases)
+[![Release: v0.4.5](https://img.shields.io/badge/Release-v0.4.5-2563EB)](https://github.com/panxxpan/Tela-H3-Studio/releases)
+[![Engine: tela v0.5.18](https://img.shields.io/badge/Best%20Engine-tela%20v0.5.18-10B981)](https://github.com/sfumato-ai/tela/releases)
 
 **English** | [简体中文](./README.zh-CN.md) | [Changelog](./CHANGELOG.md)
 
@@ -23,11 +23,21 @@ Tela Studio is an unofficial local web workbench for [sfumato-ai/tela](https://g
 - Switching languages affects presentation only — model identifiers, user prompts, CLI flags, and generation payloads stay 100% identical.
 - See the [localization guide](./docs/I18N.md) for the i18n architecture, `tools/audit_i18n.py` maintenance workflow, and adding new languages.
 
-## What's New in v0.4.3
+## What's New in v0.4.5
 
-- **Storyboard Dual-Mode Workflow (`Start/End + Text Cuts` vs `Multi-Image Pack (RefMod)`)**: Split Storyboard cleanly into two dedicated non-conflicting sub-modes. Choose **Start/End + Text Cuts** for clean per-shot start/end frames and text-driven cuts, or switch to **Multi-Image Pack (RefMod)** to pick multiple photos right inside any shot card (`+ Pick Photos → RefMod`), compile them, and auto-mount the RefMod onto that shot without hitting the 2-frame limit.
-- **Full `tela v0.5.8 (ABI v5)` Integration (`cu134` / `cu128`)**: Added dual CUDA 13 (`cudart64_13.dll` + `cublasLt64_13.dll`, `L2::cache_hint` detection) and CUDA 12 runtime support, **NVIDIA AnyFlow 2.0** 4-step basis LoRAs & preset card, **FastH3 Omni** 8-step PDD checkpoint support, all **9 Flow-Matching Samplers** (`res_multistep`, `euler_ancestral`, `dpmpp_2m`, `dpmpp_2m_sde`, `er_sde`, `dpmpp_3m_sde`) with multistep `--window-blend pin` enforcement, **Multi-Speaker Audio** (`<Audio 1..16>`), **Multi-Video Windowing** + `:w<spec>` scoping, **`--pins none,0`**, **LyCORIS LoKr**, and sub-4 GB (`3 GB`) Roofline VRAM budgets.
-- **Earlier Highlights (`v0.4.0–v0.4.1`)**: Multi-ref (`5s–120s+`) single-pass locking + `||` beat guard, Beginner Swap `blur_mode`, Dark Mode, Tabbed Settings, **繁體中文**, and full GPL FFmpeg `PATH` registration.
+- **Full `tela v0.5.18` Compatibility (`v0.5.9–v0.5.18`)**:
+  - Unlocked **NVFP4-AWQ Qwen3-VL** (`text=nvfp4`) on **RTX 30 / 40 series (`sm_86` / `sm_89`)** via bf16-dequant on `tela >= 0.5.11` (`nvfp4a8` remains RTX 50 Blackwell).
+  - Unlocked combining `--first-frame` / `--last-frame` with `--ref` inside Storyboard shots on `tela >= 0.5.13`.
+- **Multi-Reference Mouse Drag-to-Reorder ([Issue #22](https://github.com/panxxpan/Tela-H3-Studio/issues/22))**: Added drag-and-drop reordering (`⋮⋮` handle + `↑`/`↓` buttons) across Image Gen refs, Video Multi-Ref items, Swap extra refs, and RefMod compiler draft refs with live `<Picture N>` index updates. Thanks to **[@vstone2024](https://github.com/vstone2024)**.
+- **Storyboard Pika Follow-Shot-1 Lock & RefMod Disk Deletion**:
+  - Fixed Storyboard Mode 2 (`RefMod`) routing (`ref2va`) and cross-role Pika/AnyFlow LoRA preservation + added **"Follow Shot 1 sampling settings"** (`shots_follow_first=True`) so Shot 2+ keep Pika 6-step speed instead of falling back to 25-step native denoising.
+  - Added `DELETE /api/refmods/{name}` & UI RefMod deletion buttons and fixed string-format shot RefMod editing/removal.
+- **Community Issues Resolved**:
+  - **[#19](https://github.com/panxxpan/Tela-H3-Studio/issues/19)** (**[@yishiqwq](https://github.com/yishiqwq)**): Set `CUDA_DEVICE_ORDER=PCI_BUS_ID` across startup, `doctor --json`, and `render` subprocesses so `--device` always matches `nvidia-smi`.
+  - **[#18](https://github.com/panxxpan/Tela-H3-Studio/issues/18)** (**[@yishiqwq](https://github.com/yishiqwq)**) & **[#21](https://github.com/panxxpan/Tela-H3-Studio/issues/21)** (**[@madisonTc](https://github.com/madisonTc)**): Added Tsinghua -> official PyPI fallback for download SDK setup and direct `https://huggingface.co` fallback after `hf-mirror.com` with clearer proxy/SSL hints.
+  - **[#16](https://github.com/panxxpan/Tela-H3-Studio/issues/16)** (**[@eokoo](https://github.com/eokoo)**): Replaced automatic ComfyUI folder hardlinks with read-only recursive subfolder discovery and direct nested CLI paths.
+  - **[#20](https://github.com/panxxpan/Tela-H3-Studio/issues/20)** (**[@yishiqwq](https://github.com/yishiqwq)**): Added stdlib image dimension + EXIF rotation probing (`api/upload`, `api/gallery`), auto aspect-ratio selection on reference image upload, and aspect-aware portrait thumbnails.
+  - **[#14](https://github.com/panxxpan/Tela-H3-Studio/issues/14)** (**[@dj1394](https://github.com/dj1394)**): Sorted current-bundle required models to the top of the Model Manager catalog with `"Required"` badges and auto-expanded missing files.
 
 > Full release history: see **[CHANGELOG.md](./CHANGELOG.md)** ([中文更新日志](./CHANGELOG.zh-CN.md)).
 
@@ -38,11 +48,11 @@ Tela Studio is an unofficial local web workbench for [sfumato-ai/tela](https://g
 - **Disk Space**: 40 GB+ free space for models (4-bit Qwen3-VL & Viggle INT4 cut footprint roughly in half; existing ComfyUI models can be reused read-only via zero-space discovery in **Settings** / **Models**).
 - **System Memory**: On machines with 32 GB RAM or less, set a 45–65 GB Windows page file on SSD. Tela Studio reads real available commit memory and VRAM for live OOM protection.
 - **Python**: Python 3.9+ (portable Python 3.12 is downloaded automatically on first launch if missing).
-- **Tela Engine**: Download `tela-windows-x86_64-cu134.zip` (CUDA 13+ drivers) or `tela-windows-x86_64-cu128.zip` from [tela Releases](https://github.com/sfumato-ai/tela/releases) and extract it. Best compatible with **tela v0.5.8** (backward compatible with `v0.5.1+` via automatic L0 version gating).
+- **Tela Engine**: Download `tela-windows-x86_64-cu134.zip` (CUDA 13+ drivers) or `tela-windows-x86_64-cu128.zip` from [tela Releases](https://github.com/sfumato-ai/tela/releases) and extract it. Best compatible with **tela v0.5.18** (backward compatible with `v0.5.1+` via automatic L0 version gating).
 
 ## Installation
 
-1. Download `Tela-H3-Studio-v0.4.3.zip` from [Releases](https://github.com/panxxpan/Tela-H3-Studio/releases) (or click **Code → Download ZIP**) and extract it.
+1. Download `Tela-H3-Studio-v0.4.5.zip` from [Releases](https://github.com/panxxpan/Tela-H3-Studio/releases) (or click **Code → Download ZIP**) and extract it.
 2. Copy `studio/`, `run_tela.py`, and `启动Tela创作中台.bat` into your extracted `tela` folder alongside `bin`:
 
    ```text
@@ -77,7 +87,11 @@ Generated outputs are saved under `outputs/` alongside `.meta.json` parameter sn
 
 Thank you to the community members and upstream authors who helped shape Tela Studio:
 
-- **[@eokoo](https://github.com/eokoo)** — Reported the global drag-and-drop browser navigation bug fixed in `v0.4.1` ([Issue #12](https://github.com/panxxpan/Tela-H3-Studio/issues/12)).
+- **[@yishiqwq](https://github.com/yishiqwq)** — Contributed detailed diagnostics, root-cause writeups, and test criteria for multi-GPU `CUDA_DEVICE_ORDER=PCI_BUS_ID` ordering, pip official PyPI fallback on HTTP 403, and vertical aspect auto-detection & gallery layout fixed in `v0.4.5` ([Issues #18](https://github.com/panxxpan/Tela-H3-Studio/issues/18), [#19](https://github.com/panxxpan/Tela-H3-Studio/issues/19), [#20](https://github.com/panxxpan/Tela-H3-Studio/issues/20)).
+- **[@vstone2024](https://github.com/vstone2024)** — Proposed drag-and-drop reference image reordering to keep `<Picture N>` indices intact ([Issue #22](https://github.com/panxxpan/Tela-H3-Studio/issues/22)).
+- **[@madisonTc](https://github.com/madisonTc)** — Reported `hf-mirror.com` download failures and logs, leading to direct HuggingFace fallback and clearer SSL/proxy guidance ([Issue #21](https://github.com/panxxpan/Tela-H3-Studio/issues/21)).
+- **[@dj1394](https://github.com/dj1394)** — Requested highlighting and auto-expanding required bundle models in Model Manager for local weight reuse ([Issue #14](https://github.com/panxxpan/Tela-H3-Studio/issues/14)).
+- **[@eokoo](https://github.com/eokoo)** — Reported the global drag-and-drop browser navigation bug fixed in `v0.4.1` ([Issue #12](https://github.com/panxxpan/Tela-H3-Studio/issues/12)) and the ComfyUI `loras/` root hardlink duplication bug fixed in `v0.4.5` ([Issue #16](https://github.com/panxxpan/Tela-H3-Studio/issues/16)).
 - **[@BIGWOO](https://github.com/BIGWOO)** — Contributed Traditional Chinese (`繁體中文`) localization support ([PR #11](https://github.com/panxxpan/Tela-H3-Studio/pull/11)).
 - **爱鼓捣的大白（微信一群）** — Contributed real-world stability and UX improvements adopted in `v0.3.5` and `v0.3.7`: `run_tela.py` ComfyUI `python_embeded` (`._pth`) fix, SSE log auto-reconnect & smart scrolling, elapsed timer, `is_accel_lora` & `runtime_mixed` guards, empty-description swap prompt hardening, horizontal Pro pipeline rail, `@` reference autocomplete, Lightbox preview, and per-tab gallery filtering.
 - **[@xiyunyun](https://github.com/xiyunyun)** — Fixed Windows `ffprobe` / `tela` path issues with non-ASCII / Chinese uploaded filenames ([PR #3](https://github.com/panxxpan/Tela-H3-Studio/pull/3)).
