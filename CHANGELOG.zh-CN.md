@@ -6,6 +6,41 @@
 
 ---
 
+## v0.4.7（2026-12-10）
+
+### 上游引擎同步更新（跟进 `sfumato-ai/tela` `main` — RelayVSR 与 SeedVR2）
+- **原生 `--upscaler` 高清超分适配（RelayVSR & SeedVR2）**：
+  - 对接上游 `sfumato-ai/tela` `main` 分支（`v0.5.18`，ABI v5），在后端（`studio/app.py`、`studio/model_registry.py`）与前端（`studio/static/index.html`）全面支持 **RelayVSR**（图像 / 视频时序 2× 超分）与 **SeedVR2**（3B / 7B 扩散模型超分）。
+  - 新增独立「**高清超分**」工作区页签（`#tab-upscale`），支持直接对已有图片和视频执行 `-i <path> --upscaler ...` 独立放大（不冗余注入 `--checkpoint` / `--prompt`，完整保留原帧率与原音轨），并在舞台预览区与历史卡片加入一键「→ 2× 超分」按钮。
+  - 在视频生成、视频换人、超清生图面板新增可选后置**串联 `--upscaler`** 开关，生完即自动超分。
+  - 「模型管家」新增 RelayVSR / SeedVR2（3B / 7B + VAE）下载组合与文件头检查；加固 `_build_upscaler_cli_spec()`：按匹配模型精确文件名或路径传参（包含 `relayvsr_x2_int8_convrot.safetensors` 兼容，彻底规避 ComfyUI `diffusion_models\relayvsr\` 目录同名冲突），区分 SeedVR2 `3b` / `7b`，安全拼接含盘符的 `:vae=` 参数并对齐上游默认参数（`detail=1.0`、`interval=15`）。
+- **新增 `res_2s` 采样器、`--ram-budget` / `--spill-dir` 与生图 `4:3` 比例**：
+  - 采样器选项新增 `res_2s`，接入 `tela_caps` L0 版本门禁与新手预设防呆校验。
+  - 「设置」面板新增系统内存预算（`--ram-budget`）与高速磁盘溢出目录（`--spill-dir`），生成参数预览与实际命令同步生效。
+  - 生图尺寸映射表补充 `4:3` 画幅档位（`4MP / 8MP / 16MP`）并支持大小写无关档位识别。
+
+### 设置页自定义显存修复与参考图完整缩略图
+- **自定义显存限制与显存/内存防爆规划修复**：
+  - 修复「设置 → 自定义显存上限 (GB)」缺少有限数值/上下界校验导致异常输入报错；在 `load_config()` 阶段规范化数值字段；修复切换多卡 `--device` 时覆盖未保存的设置表单输入；同步更新 `#mgrDirInput` 与保存 `#cfgMcpPort`；修复更新弹窗内切换设置页的路由逻辑。
+  - 修复 `vram_policy="low_vram"` 与 `vram_budget_mode` 优先级倒挂、16GB 显卡选择「最高激进」反被隐式钳制为 `--vram-budget 12gb`、以及 32GB 内存主机在已装 4-bit 文本编码器时因传入未解析空值导致误报 `commit_tight` 并锁定单窗的问题。
+- **参考图上传完整显示（不裁切）**：
+  - 将 `.ref-chip img`、故事板分镜小图（`.drop.shot-mini-drop img`）和队列缩略图（`.td-thumb`）统一改为 `object-fit: contain`，完整展示竖图、横图、方图构图。
+
+### 稳定性、CUDA 13、启动器与全量前端隐性 Bug 修复
+- **启动器、端口探测与中文路径编码**：
+  - 修复 `studio/bootstrap.ps1` 中零 Python 环境首次下载 `pip` 时未重定向标准输出导致 `$PyExe` 污染崩溃的问题。
+  - 将 `run_tela.py` 与 `studio/app.py` 端口检测从 `connect_ex` 改为真实 `bind()` 探测，避免选中 Windows 保留/排除端口导致 Uvicorn 启动失败。
+  - 修复中文系统控制台调用文件夹选择器 UTF-8 乱码、`tela doctor --json` 在中文 `models_dir` 下崩溃及中文用户名临时目录回退问题。
+- **CUDA 13 与模型扫描**：
+  - 修复 CUDA 13 pip 运行库目录（`nvidia/cu13/bin/x86_64`）扫描、CUDA 12/13 版本互相遮蔽误判、`refresh_windows_path()` 破坏已注入运行库/虚拟环境 `PATH`、以及子进程丢失用户自定义 `COMFYUI_MODELS` 的问题。
+  - 修复子目录 RefMod 相对路径解析、中文文件名 RefMod 命名碰撞/路径穿越防护、损坏残缺文件遮蔽有效回退模型、`api_download_bundle` 与 `resolve_dwd_adapter` 忽略回退模型库、量化器路径穿越检查及 ComfyUI 工作流导入嵌套键名匹配问题。
+- **管线、队列、MCP 与前端状态隔离**：
+  - `/api/settings` 返回值统一脱敏 `llm_api_key` 与 `mcp_lan_token`；为配置文件/配方/提示词写入增加线程锁与唯一临时文件；保护回滚目标最旧备份不被提前清理；修复 MCP 绑定端口失败仍返回成功弹窗、UAC 防火墙取消误报成功，以及 MCP `list_history` 与队列状态 `"failed"` / `"canceled"` 对齐。
+  - 修复 `TASKS.history` 无锁遍历异常、渲染期间后台触发 `run_tela_doctor()` 污染显存/内存快照、`_enqueue_render_batch` 原子超限预检、Video Inpaint 丢弃参考视频/音频参数、换人任务异常时清理临时 `*_orig_ref.mp4` 并提前校验纯音频 RefMod、故事板数值解析异常与首镜同步下丢失负向提示词问题。
+  - 修复前端 `loadStatus()` 无刷新状态丢失、`_findSameFamilyLoraForRole('auto')`、RefMod `0` 强度与双模式同步、`buildTaskPayload()` 子模式与故事板形态隔离、`submitGeneration()` 前置门禁拦截、`startTaskWatch()` 暂停/接力状态守卫、`applyFixPatch()` 异步拆段与 `audio_mode` 同步、多参参考图 9 张上限与清空按钮、`applyMetaParamsToWorkspace()` 媒体全量回填、`extractLastFrameToVideo()` 宽高传参、`invalidateParsedComfy()` 状态失效及 `#thSelAll` / `#bSwapOptsRow` 界面一致性问题。
+
+---
+
 ## v0.4.6（2026-12-10）
 
 ### 修复与优化

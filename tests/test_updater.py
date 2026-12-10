@@ -443,6 +443,32 @@ class UpdaterSecurityAndLifecycleTests(unittest.TestCase):
             self.assertIn("studio/updater.py", val["files"])
             self.assertIn(manifest["sha256"], sums_file.read_text(encoding="utf-8"))
 
+    def test_rollback_protects_oldest_backup_from_pruning(self):
+        with TemporaryDirectory() as td:
+            work = Path(td) / "studio_root"
+            work.mkdir(parents=True)
+            init_zip = Path(td) / "init.zip"
+            _make_valid_release_zip(init_zip, "0.4.7")
+            with zipfile.ZipFile(init_zip, "r") as zf:
+                zf.extractall(work)
+            backups_dir = updater.get_update_paths(work)["backups_dir"]
+            backups_dir.mkdir(parents=True, exist_ok=True)
+            b_names = ["backup_v0.4.6_20261209_120000.zip", "backup_v0.4.5_20261208_120000.zip", "backup_v0.4.4_20261207_120000.zip"]
+            for i, name in enumerate(b_names):
+                zp = backups_dir / name
+                ver = name.split("_v")[1].split("_")[0]
+                _make_valid_release_zip(zp, ver)
+                os.utime(zp, (1000 - i * 10, 1000 - i * 10))
+            oldest = b_names[-1]
+            with patch.object(studio_app, "ROOT_DIR", work), \
+                 patch.object(studio_app.TASKS, "running", False), \
+                 patch.object(studio_app.QUEUE_CTRL, "is_any_busy", return_value=False), \
+                 patch("studio.app.is_git_repo", return_value=False):
+                res = studio_app.api_update_rollback(studio_app.UpdateRollbackReq(backup_name=oldest))
+            self.assertTrue(res["ok"])
+            self.assertEqual(res["to_version"], "0.4.4")
+            self.assertTrue((backups_dir / oldest).is_file(), "oldest rollback target must not be pruned")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,8 +1,8 @@
-# Tela Studio v0.4.6
+# Tela Studio v0.4.7
 
 [![多语言支持 / Language Support: English · 简体中文 · 繁體中文](https://img.shields.io/badge/Language-EN%20%7C%20%E7%AE%80%E4%BD%93%20%7C%20%E7%B9%81%E9%AB%94-blue)](#多语言支持--language-support)
-[![Release: v0.4.6](https://img.shields.io/badge/Release-v0.4.6-2563EB)](https://github.com/panxxpan/Tela-H3-Studio/releases)
-[![最佳兼容引擎: tela v0.5.18](https://img.shields.io/badge/Best%20Engine-tela%20v0.5.18-10B981)](https://github.com/sfumato-ai/tela/releases)
+[![Release: v0.4.7](https://img.shields.io/badge/Release-v0.4.7-2563EB)](https://github.com/panxxpan/Tela-H3-Studio/releases)
+[![最佳兼容引擎: tela v0.5.18 / main](https://img.shields.io/badge/Best%20Engine-tela%20v0.5.18%20%2F%20main-10B981)](https://github.com/sfumato-ai/tela/releases)
 
 [English](./README.md) | **简体中文** | [完整更新日志](./CHANGELOG.zh-CN.md)
 
@@ -23,7 +23,21 @@ Tela Studio 的**新手模式**和**专业模式**均支持简体中文、繁體
 - 语言切换仅影响界面显示，模型标识、用户提示词、CLI 参数和推理载荷保持完全一致。
 - 了解本地化架构、上游更新后的翻译审计流程及添加新语言的方法，请参阅[本地化文档](./docs/I18N.md)。
 
-## 最新更新（v0.4.6）
+## 最新更新（v0.4.7）
+
+- **原生适配上游 `tela main` RelayVSR 与 SeedVR2 高清超分**：
+  - 跟进上游 [sfumato-ai/tela](https://github.com/sfumato-ai/tela) `main` 分支（`tela 0.5.18`，ABI v5）原生 `--upscaler` 能力，全面适配 **RelayVSR**（图像与视频时序 2× 超分）和 **SeedVR2**（3B/7B 扩散模型超分）。
+  - 新增独立「**高清超分**」工作区标签页，支持对现有图片/视频直接执行 `-i <path> --upscaler ...` 独立放大（保留原帧率与原音轨），并在舞台成品区与历史卡片提供一键「→ 2× 超分」接力。
+  - 在视频生成、视频换人、超清生图面板中增加可选后置**串联 `--upscaler` 超分**选项；「模型管家」新增 RelayVSR / SeedVR2 模型组合与规范校验，自动规避 `diffusion_models\relayvsr\` 同名目录冲突。
+- **支持 `res_2s` 采样器与 `--ram-budget` / `--spill-dir` 内存策略**：
+  - 采样器新增 `res_2s`（附带 L0 能力门禁保护）；右上角「设置」新增主机系统内存上限（`--ram-budget`）与高速溢出目录（`--spill-dir`）配置。
+- **修复自定义显存限制失效与参考图完整缩略图展示**：
+  - 修复「设置 → 自定义显存上限 (GB)」缺少上下界与 `NaN`/`Infinity` 校验、多卡切换覆盖未保存修改、`low_vram` 与 `vram_budget_mode` 优先级倒挂、16GB 显卡选「最高激进」反被锁 `12gb`、32GB 内存主机误报 `commit_tight` 等问题。
+  - 参考图上传缩略图、故事板小图格子与队列缩略图统一改为完整居中适配（`object-fit: contain`），竖图/横图完整显示不裁切。
+- **全方位前后端稳定性与细节修复**：
+  - 修复零 Python 首次启动 `bootstrap.ps1` 捕获 `pip` 输出崩溃、端口检测误选 Windows 保留端口、CUDA 13 (`nvidia/cu13/bin/x86_64`) 运行库检测与修复、`refresh_windows_path()` 冲掉环境变量、环境变量 `COMFYUI_MODELS` 丢失、中文路径 CP936 乱码、设置页返回脱敏、回滚误删最旧备份、MCP 启动失败假成功、以及前后端故事板/Inpaint/换人/RefMod/队列状态隔离等隐藏问题。
+
+### v0.4.6 更新要点
 
 - **多条队列结果保存与右侧画廊刷新修复**：
   - 修复批量队列切换时轮询错过中间完成项导致右侧作品库（Gallery）和舞台不刷新的问题（新增 `completion_seq` 追踪与去重 SSE `queue_event: "done"` 通知，并将画廊上限由 `12` 提升至 `24`）。
@@ -51,11 +65,11 @@ Tela Studio 的**新手模式**和**专业模式**均支持简体中文、繁體
 - **磁盘空间**：预留 40GB 以上空间放模型（4-bit Qwen3-VL 与 Viggle INT4 体积均减半，且支持只读复用 ComfyUI 目录已有模型）。
 - **系统内存**：物理内存不超过 32GB 的电脑，建议把 Windows 虚拟内存设为 45GB–65GB（放在固态硬盘上），界面会自动读取本机真实可用提交内存给出防爆提醒。
 - **Python**：Python 3.9 以上。没装也没关系，首次启动会自动下载免安装版 Python 3.12。
-- **Tela 引擎**：到 [tela Releases](https://github.com/sfumato-ai/tela/releases) 下载 `tela-windows-x86_64-cu134.zip`（CUDA 13+ 驱动）或 `tela-windows-x86_64-cu128.zip` 并解压。最佳兼容 **tela v0.5.18**（通过严格 L0 版本门禁向后兼容 `v0.5.1+`）。
+- **Tela 引擎**：到 [tela Releases](https://github.com/sfumato-ai/tela/releases) 下载 `tela-windows-x86_64-cu134.zip`（CUDA 13+ 驱动）或 `tela-windows-x86_64-cu128.zip` 并解压（若使用原生 **RelayVSR / SeedVR2** 超分，需使用最新 `tela main` 构建版）。最佳兼容 **tela v0.5.18 / main**（通过严格 L0 版本门禁向后兼容 `v0.5.1+`）。
 
 ## 安装
 
-1. 前往 [Releases](https://github.com/panxxpan/Tela-H3-Studio/releases) 下载 `Tela-H3-Studio-v0.4.6.zip`（或点 Code → Download ZIP）并解压。
+1. 前往 [Releases](https://github.com/panxxpan/Tela-H3-Studio/releases) 下载 `Tela-H3-Studio-v0.4.7.zip`（或点 Code → Download ZIP）并解压。
 2. 把 `studio/` 文件夹、`run_tela.py` 和 `启动Tela创作中台.bat` 放进 `tela` 解压目录，与 `bin` 同级：
 
    ```text
@@ -82,7 +96,8 @@ Tela Studio 的**新手模式**和**专业模式**均支持简体中文、繁體
 - **视频换人与 Viggle Remake 编辑**：同时支持 **Ref2VA 经典换人**与 **Viggle Remake 6 步换人 / 视频编辑**（`--remake on`、`--pins`、`--keyframe-until`、`0.38/0.57 MP` 档位与 `0.28 MP` 引导提速），支持 AI 识别目标与新角色、5 秒试片或完整原片输出、等比居中裁剪不拉伸、并排锁帧与拖拽卷帘实时对比。
 - **视频生成**：支持文生/单图、多参（最多 9 图 + 1 视频 + 1 音频）、首尾帧（FL2VA）；提供官方标准比例 × `0.4 / 0.5 / 0.7 / 0.98 / 1.5 / 2.0 MP` 像素档位；支持 `2.5s` 等小数秒自动贴合最近 `17k+5` 帧网格及不限 60 秒的长视频 Context Window 分窗生成；专业模式支持 `v0.4.21` 的 `--ref-cache`、`attn=fp4`、无接缝羽化 `vae-video-dec=int8|int8:bf16`、`--crf`、`--pix-fmt`、`--cuda-graph` 细粒度控制。
 - **采样配方与 ComfyUI 导入**：支持手动 `--knots` Sigma 曲线编辑与可视化，并可从 ComfyUI API / 工作流 JSON 中提取高价值画质参数（自动忽略 `strength=0` 绕过节点）并永久保存。
-- **超清生图**：默认优先使用原生 **H3-Image**（6 步 PDD 直出 `4MP / 8MP / 16MP`，自动补齐 `--audio none` 与 Ostris 2D 去网格 VAE），仅本机未安装 H3-Image 时才自动向下兼容降级为视频底座出单帧；成图可一键「→ 送去换人」或「→ 送去生视频」。
+- **超清生图与 AI 高清超分（RelayVSR & SeedVR2）**：默认优先使用原生 **H3-Image**（6 步 PDD 直出 `4MP / 8MP / 16MP`，支持 `4:3` 等多比例，自动补齐 `--audio none` 与 Ostris 2D 去网格 VAE），仅本机未安装 H3-Image 时才自动向下兼容降级为视频底座出单帧；支持「高清超分」独立页签与后置串联 **RelayVSR / SeedVR2 (3B/7B)** 超分，成图可一键「→ 送去换人 / 生视频 / 2× 超分」。
+- **系统内存预算与溢出目录控制**：「设置」面板支持配置 `--ram-budget` 与 `--spill-dir`，与按显卡架构匹配的显存安全预设、多卡切换和 CUDA 12/13 一键运行库修复协同工作。
 - **AI 视觉写词辅助（可选）**：点右上角「设置」填写 OpenAI 兼容接口（智谱、DeepSeek、通义、OpenAI、Ollama 等）后，按官方 MiniMax-H3 规范结合目标时长与段数生成提示词（保留原语言台词不附英文重复翻译、默认 `non_diegetic_music: N/A`）；不配置也可离线使用全部渲染功能。
 
 生成的结果保存在 `outputs\` 目录，并附带 `.meta.json` 参数元数据，支持画廊一键回看与复用参数。

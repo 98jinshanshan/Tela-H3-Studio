@@ -38,8 +38,8 @@ def _pick_free_port(preferred: int = 17860) -> int:
     for port in range(preferred, preferred + 30):
         try:
             with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-                if s.connect_ex(("127.0.0.1", port)) != 0:
-                    return port
+                s.bind(("127.0.0.1", port))
+                return port
         except OSError:
             continue
     return preferred

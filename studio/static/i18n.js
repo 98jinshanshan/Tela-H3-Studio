@@ -38,7 +38,7 @@
     if (Object.hasOwn(dictionary, trimmed)) return restore(source.replace(trimmed, dictionary[trimmed]));
     // File paths and filenames are data, even when they contain Chinese UI words.
     const saved = [];
-    source = source.replace(/(?:[A-Za-z]:[\\/]|https?:\/\/)[^\s<>"'）)]+|[^\s<>"'\\/]+\.(?:safetensors|gguf|json|png|jpg|jpeg|webp|mp4|mov|mkv|wav|mp3|flac|m4a|ogg)\b/gi,
+    source = source.replace(/(?:[A-Za-z]:[\\/]|https?:\/\/)[^\s<>"'）)，。：；！？、】》]+|[^\s<>"'\\/]+\.(?:safetensors|gguf|json|png|jpg|jpeg|webp|mp4|mov|mkv|wav|mp3|flac|m4a|ogg)\b/gi,
       value => { saved.push(value); return `\ue002${saved.length - 1}\ue003`; });
     // Prefer complete contextual messages, including when surrounded by icons or punctuation.
     const pattern = messagePatterns[language];
@@ -81,7 +81,7 @@
       }
       return;
     }
-    if (root.nodeType !== 1 || root.matches(excluded)) return;
+    if (root.nodeType !== 1 || root.closest(excluded)) return;
     for (const attr of attributes) {
       if (root.hasAttribute(attr)) {
         update(root, attr, () => root.getAttribute(attr), v => root.setAttribute(attr, v));

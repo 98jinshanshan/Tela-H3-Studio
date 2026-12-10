@@ -1,4 +1,4 @@
-﻿# Tela Studio v0.4.6 全环境自适应启动引导引擎 (UTF-8 with BOM)
+﻿# Tela Studio v0.4.7 全环境自适应启动引导引擎 (UTF-8 with BOM)
 $ErrorActionPreference = "Continue"
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $OutputEncoding = [System.Text.Encoding]::UTF8
@@ -148,8 +148,33 @@ function Install-PortablePython {
     $PyExe = Join-Path $PyDir "python.exe"
     $GetPip = Join-Path $env:TEMP "tela_get_pip.py"
     Write-Host (Get-StudioMessage "bootstrap.pip_setup") -ForegroundColor Yellow
-    Invoke-WebRequest -UseBasicParsing -Uri "https://bootstrap.pypa.io/get-pip.py" -OutFile $GetPip -TimeoutSec 60
-    & $PyExe $GetPip -i https://pypi.tuna.tsinghua.edu.cn/simple --no-warn-script-location
+    $pipDlOk = $false
+    foreach ($gpUrl in @(
+        "https://mirrors.aliyun.com/pypi/get-pip.py",
+        "https://bootstrap.pypa.io/get-pip.py"
+    )) {
+        try {
+            Invoke-WebRequest -UseBasicParsing -Uri $gpUrl -OutFile $GetPip -TimeoutSec 60 -ErrorAction Stop
+            if (Test-Path -LiteralPath $GetPip -PathType Leaf) {
+                $pipDlOk = $true
+                break
+            }
+        } catch {
+            Write-Host (Get-StudioMessage "bootstrap.fallback") -ForegroundColor DarkYellow
+        }
+    }
+    if (-not $pipDlOk) {
+        Write-Host (Get-StudioMessage "bootstrap.python_failed") -ForegroundColor Red
+        exit 1
+    }
+    & $PyExe $GetPip -i https://pypi.tuna.tsinghua.edu.cn/simple --no-warn-script-location | Out-Host
+    if ($LASTEXITCODE -ne 0) {
+        & $PyExe $GetPip --no-warn-script-location | Out-Host
+    }
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host (Get-StudioMessage "bootstrap.dependencies_failed") -ForegroundColor Red
+        exit 1
+    }
     return $PyExe
 }
 
@@ -169,8 +194,13 @@ if ($LASTEXITCODE -ne 0) {
         & $PyExe -m ensurepip --upgrade 2>$null
         if ($LASTEXITCODE -ne 0) {
             $GetPip = Join-Path $env:TEMP "tela_get_pip.py"
-            Invoke-WebRequest -UseBasicParsing -Uri "https://bootstrap.pypa.io/get-pip.py" -OutFile $GetPip -TimeoutSec 60
-            & $PyExe $GetPip -i https://pypi.tuna.tsinghua.edu.cn/simple
+            try {
+                Invoke-WebRequest -UseBasicParsing -Uri "https://bootstrap.pypa.io/get-pip.py" -OutFile $GetPip -TimeoutSec 60 -ErrorAction Stop
+                & $PyExe $GetPip -i https://pypi.tuna.tsinghua.edu.cn/simple | Out-Host
+                if ($LASTEXITCODE -ne 0) {
+                    & $PyExe $GetPip | Out-Host
+                }
+            } catch {}
         }
     }
 

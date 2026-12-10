@@ -1,8 +1,8 @@
-# Tela Studio v0.4.6
+# Tela Studio v0.4.7
 
 [![Language: English | 简体中文 | 繁體中文](https://img.shields.io/badge/Language-EN%20%7C%20%E7%AE%80%E4%BD%93%20%7C%20%E7%B9%81%E9%AB%94-blue)](#language-support--多语言支持)
-[![Release: v0.4.6](https://img.shields.io/badge/Release-v0.4.6-2563EB)](https://github.com/panxxpan/Tela-H3-Studio/releases)
-[![Engine: tela v0.5.18](https://img.shields.io/badge/Best%20Engine-tela%20v0.5.18-10B981)](https://github.com/sfumato-ai/tela/releases)
+[![Release: v0.4.7](https://img.shields.io/badge/Release-v0.4.7-2563EB)](https://github.com/panxxpan/Tela-H3-Studio/releases)
+[![Engine: tela v0.5.18 / main](https://img.shields.io/badge/Best%20Engine-tela%20v0.5.18%20%2F%20main-10B981)](https://github.com/sfumato-ai/tela/releases)
 
 **English** | [简体中文](./README.zh-CN.md) | [Changelog](./CHANGELOG.md)
 
@@ -23,7 +23,21 @@ Tela Studio is an unofficial local web workbench for [sfumato-ai/tela](https://g
 - Switching languages affects presentation only — model identifiers, user prompts, CLI flags, and generation payloads stay 100% identical.
 - See the [localization guide](./docs/I18N.md) for the i18n architecture, `tools/audit_i18n.py` maintenance workflow, and adding new languages.
 
-## What's New in v0.4.6
+## What's New in v0.4.7
+
+- **Native RelayVSR & SeedVR2 Upscaling (Upstream `tela main` Adaptation)**:
+  - Adapted for upstream [sfumato-ai/tela](https://github.com/sfumato-ai/tela) `main` (`tela 0.5.18`, ABI v5) native `--upscaler` support for **RelayVSR** (2D image & temporal video super-resolution, 2×) and **SeedVR2** (3B/7B diffusion upscaler).
+  - Added a dedicated **AI Upscale (`高清超分`)** workspace tab supporting standalone `-i <path> --upscaler ...` enhancement for images and videos, plus one-click `"2× Upscale"` actions on stage previews and history cards.
+  - Added optional post-render **chained `--upscaler`** controls inside Video, Swap, and Image workflows, plus **Model Manager** download bundles and filename/folder collision-safe resolution (`relayvsr_x2_int8_convrot.safetensors`, SeedVR2 3B/7B & VAEs).
+- **Upstream `res_2s`, `--ram-budget` & `--spill-dir`**:
+  - Added the `res_2s` sampler option (with L0 `tela_caps` capability gating), plus Settings controls for `--ram-budget` (`--ram-budget`) and `--spill-dir` host memory/SSD spill management.
+- **Custom VRAM Limit Fixes & Full-Aspect Reference Previews**:
+  - Fixed Settings custom VRAM budget bounds validation (`NaN`/`Infinity`/out-of-range), preserved unsaved edits across Multi-GPU device switching, fixed `low_vram` policy ordering, fixed 16 GB `"high"` mode silently clamping to `12gb`, and eliminated false `commit_tight` warnings on 32 GB hosts when 4-bit text encoders are installed.
+  - Changed reference upload thumbnails, storyboard mini drops, and queue thumbnails to `object-fit: contain` so vertical/landscape images display in full without cropping.
+- **Comprehensive Stability, CUDA 13 & WebUI Fixes**:
+  - Fixed CUDA 13 (`nvidia/cu13/bin/x86_64`) DLL detection & CUDA 12/13 masking, non-destructive `PATH` refresh, `COMFYUI_MODELS` forwarding, CP936-safe Chinese folder picker / `doctor --json`, `bootstrap.ps1` zero-Python stdout leak, `bind()` port availability checks, secret masking & atomic config writes, rollback backup preservation, Storyboard/Inpaint/Swap/RefMod/ComfyUI importer bugs, and WebUI queue/submode payload isolation.
+
+### Earlier in v0.4.6
 
 - **Multi-Item Queue Output Saving & Gallery Refresh Fix**:
   - Fixed queued batch completions getting skipped during `<1ms` task transitions via monotonic `completion_seq` tracking + deduplicated SSE `queue_event: "done"` broadcasts, refreshing the right-side Gallery (`<= 24` cards), Stage, and History on every intermediate completion and trailing failure.
@@ -51,11 +65,11 @@ Tela Studio is an unofficial local web workbench for [sfumato-ai/tela](https://g
 - **Disk Space**: 40 GB+ free space for models (4-bit Qwen3-VL & Viggle INT4 cut footprint roughly in half; existing ComfyUI models can be reused read-only via zero-space discovery in **Settings** / **Models**).
 - **System Memory**: On machines with 32 GB RAM or less, set a 45–65 GB Windows page file on SSD. Tela Studio reads real available commit memory and VRAM for live OOM protection.
 - **Python**: Python 3.9+ (portable Python 3.12 is downloaded automatically on first launch if missing).
-- **Tela Engine**: Download `tela-windows-x86_64-cu134.zip` (CUDA 13+ drivers) or `tela-windows-x86_64-cu128.zip` from [tela Releases](https://github.com/sfumato-ai/tela/releases) and extract it. Best compatible with **tela v0.5.18** (backward compatible with `v0.5.1+` via automatic L0 version gating).
+- **Tela Engine**: Download `tela-windows-x86_64-cu134.zip` (CUDA 13+ drivers) or `tela-windows-x86_64-cu128.zip` from [tela Releases](https://github.com/sfumato-ai/tela/releases) (or build upstream `main` for native **RelayVSR** / **SeedVR2** upscaling) and extract it. Best compatible with **tela v0.5.18 / main** (backward compatible with `v0.5.1+` via automatic L0 version gating).
 
 ## Installation
 
-1. Download `Tela-H3-Studio-v0.4.6.zip` from [Releases](https://github.com/panxxpan/Tela-H3-Studio/releases) (or click **Code → Download ZIP**) and extract it.
+1. Download `Tela-H3-Studio-v0.4.7.zip` from [Releases](https://github.com/panxxpan/Tela-H3-Studio/releases) (or click **Code → Download ZIP**) and extract it.
 2. Copy `studio/`, `run_tela.py`, and `启动Tela创作中台.bat` into your extracted `tela` folder alongside `bin`:
 
    ```text
@@ -82,7 +96,8 @@ Tela Studio is an unofficial local web workbench for [sfumato-ai/tela](https://g
 - **Character Swap & Viggle Remake Editing**: Supports both **Ref2VA Classic Swap** and **Viggle Remake 6-step Swap / Video Edit** (`--remake on`, `--pins`, `--keyframe-until`, `0.38/0.57 MP` ladder, `0.28 MP` guide speedup), frame-locked side-by-side and draggable curtain comparison, aspect-preserving center crop, 5-second preview or unlimited full-length output, and anti-bleed controls.
 - **Video Generation**: Standard T2V/I2V, Multi-Reference (`≤9 images + 1 video + 1 audio`), and First/Last Frame (FL2VA). Official `0.4 / 0.5 / 0.7 / 0.98 / 1.5 / 2.0 MP` resolution ladder, fractional durations (e.g. `2.5s`) snapping to `17k+5` frames, prompt-driven `||` Context Window beat sizing, and `v0.4.21` `--ref-cache`, `attn=fp4`, feathered `vae-video-dec=int8|int8:bf16`, `--crf`, `--pix-fmt`, and `--cuda-graph` controls.
 - **Sampling Recipes, ComfyUI Importer & Official H3 AI Prompting**: Interactive SVG `--knots` Sigmas editor, ComfyUI JSON parameter extractor (ignoring bypassed `strength=0` nodes), and optional OpenAI-compatible AI prompt assistant following official MiniMax-H3 formatting (`[Shot 1]`, verbatim `<d>` dialogue, `N/A` default music).
-- **16 MP Still Images**: Uses native **H3-Image** by default (6-step PDD with `--audio none` and Ostris 2D Image VAE), gracefully falling back to single-frame video checkpoints only if H3-Image is absent; supports `4 MP / 8 MP / 16 MP` grids and one-click handoff to Swap or Video.
+- **16 MP Still Images & AI High-Res Upscaling**: Uses native **H3-Image** by default (6-step PDD with `--audio none` and Ostris 2D Image VAE), gracefully falling back to single-frame video checkpoints only if H3-Image is absent; supports `4 MP / 8 MP / 16 MP` grids, `4:3` framing, and one-click handoff to Swap, Video, or **AI Upscale** (**RelayVSR** & **SeedVR2** 3B/7B via `--upscaler`, standalone or chained).
+- **Host RAM Budget & NVMe Spill**: Configure `--ram-budget` and `--spill-dir` right inside **Settings** alongside per-GPU VRAM safety presets, multi-GPU selection, and one-click CUDA 12/13 runtime repair.
 
 Generated outputs are saved under `outputs/` alongside `.meta.json` parameter snapshots for one-click gallery playback and parameter reuse.
 

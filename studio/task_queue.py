@@ -25,9 +25,10 @@ KIND_TO_FOLDER: dict[str, str] = {
     "image": "images",
     "video": "videos",
     "swap": "swaps",
+    "upscale": "upscales",
 }
 
-VALID_RENDER_KINDS: tuple[str, ...] = ("image", "video", "swap")
+VALID_RENDER_KINDS: tuple[str, ...] = ("image", "video", "swap", "upscale")
 VALID_SEED_MODES: tuple[str, ...] = ("random", "increment", "same")
 
 _DRIVE_PREFIX_RE = re.compile(r"^[A-Za-z]:")
@@ -385,7 +386,8 @@ class TaskHistoryStore:
         limit: int = 200,
     ) -> list[dict[str, Any]]:
         want_kind = (kind or "").strip().lower()
-        want_status = (status or "").strip().lower()
+        status_aliases = {"error": "failed", "cancelled": "canceled"}
+        want_status = status_aliases.get((status or "").strip().lower(), (status or "").strip().lower())
         want_search = (search or "").strip().lower()
         lim = max(0, int(limit))
         if lim == 0:
@@ -798,6 +800,68 @@ class BatchQueueController:
             snap = self._snapshot_locked()
         self._notify(snap)
         return pub
+
+    def enqueue_render_batch(
+        self,
+        items: list[dict[str, Any]],
+        *,
+        source: str = "webui",
+    ) -> list[dict[str, Any]]:
+        """Atomically validates queue capacity for an entire batch before enqueuing any item."""
+        if not items:
+            return []
+        source_norm = (source or "webui").strip().lower() or "webui"
+        pubs: list[dict[str, Any]] = []
+        with self._lock:
+            if self.system_busy:
+                raise RuntimeError("当前正在执行系统维护任务，请完成后再提交渲染任务")
+            if source_norm == "mcp":
+                remote_pending = sum(1 for it in self.pending if it.get("source") == "mcp")
+                if remote_pending + len(items) > self.max_remote_pending:
+                    raise RuntimeError("远程队列容量不足（单批超出上限），请等待现有任务完成")
+            now_iso = datetime.datetime.now().isoformat(timespec="seconds")
+            for spec in items:
+                kind_norm = str(spec.get("kind") or "").strip().lower()
+                if kind_norm not in VALID_RENDER_KINDS:
+                    raise ValueError(f"不支持的渲染任务类型：{kind_norm}")
+                seed_mode_norm = str(spec.get("seed_mode") or "random").strip().lower()
+                if seed_mode_norm not in VALID_SEED_MODES:
+                    seed_mode_norm = "random"
+                entry: dict[str, Any] = {
+                    "id": self._next_task_id_locked(),
+                    "kind": kind_norm,
+                    "title": str(spec.get("title") or ""),
+                    "status": "queued",
+                    "source": source_norm,
+                    "prompt": str(spec.get("prompt") or ""),
+                    "out_name": str(spec.get("out_name") or ""),
+                    "seed": int(spec.get("seed") if spec.get("seed") is not None else -1),
+                    "seed_mode": seed_mode_norm,
+                    "batch_group": str(spec.get("batch_group") or ""),
+                    "batch_index": int(spec.get("batch_index") or 1),
+                    "batch_total": int(spec.get("batch_total") or 1),
+                    "params": copy.deepcopy(spec["params"]) if isinstance(spec.get("params"), dict) else {},
+                    "created_at": now_iso,
+                    "started_at": "",
+                    "finished_at": "",
+                    "elapsed_sec": 0.0,
+                    "elapsed_text": "",
+                    "progress_text": "排队等待中...",
+                    "result": None,
+                    "result_url": "",
+                    "orig_url": "",
+                    "output_name": "",
+                    "output_rel": "",
+                    "error": "",
+                    "_fn": spec["target_fn"],
+                    "_args": tuple(spec.get("target_args") or ()),
+                }
+                self.pending.append(entry)
+                pubs.append(public_task(entry, include_params=True, sanitize_paths=False))
+            self._maybe_start_worker_locked()
+            snap = self._snapshot_locked()
+        self._notify(snap)
+        return pubs
 
     def reorder_pending(self, task_id: str, direction: str) -> bool:
         dir_norm = (direction or "").strip().lower()

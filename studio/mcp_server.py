@@ -325,10 +325,13 @@ def configure_lan_firewall_rule(port: int, enable: bool = True) -> dict[str, Any
             f"{remove_stmt}; "
             f"New-NetFirewallRule -DisplayName '{_FIREWALL_RULE_NAME}' "
             f"-Direction Inbound -Protocol TCP -LocalPort {port_num} "
-            "-RemoteAddress LocalSubnet -Action Allow | Out-Null"
+            "-RemoteAddress LocalSubnet -Action Allow -ErrorAction Stop | Out-Null"
         )
     else:
-        ps_script = remove_stmt
+        ps_script = (
+            f"Remove-NetFirewallRule -DisplayName '{_FIREWALL_RULE_NAME}' "
+            "-ErrorAction Stop"
+        )
 
     try:
         if _is_windows_admin():
@@ -349,10 +352,14 @@ def configure_lan_firewall_rule(port: int, enable: bool = True) -> dict[str, Any
         else:
             encoded = base64.b64encode(ps_script.encode("utf-16-le")).decode("ascii")
             elevated_cmd = (
+                "$ErrorActionPreference = 'Stop'; "
+                "try { "
                 "$p = Start-Process -FilePath powershell.exe "
                 f"-ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-EncodedCommand','{encoded}' "
                 "-Verb RunAs -PassThru -Wait; "
-                "exit $p.ExitCode"
+                "if (-not $p) { exit 1 }; "
+                "exit $p.ExitCode "
+                "} catch { Write-Error $_.Exception.Message; exit 1 }"
             )
             proc = subprocess.run(
                 [
@@ -726,7 +733,7 @@ MCP_TOOL_SCHEMAS: list[dict[str, Any]] = [
                     "enum": list(_HISTORY_KINDS),
                     "description": "按任务类型过滤：image / video / swap，留空表示全部。",
                 },
-                "status": {"type": "string", "description": "按状态过滤，如 done / error / cancelled。"},
+                "status": {"type": "string", "description": "按状态过滤，如 done / failed / canceled。"},
                 "limit": {
                     "type": "integer",
                     "minimum": 1,

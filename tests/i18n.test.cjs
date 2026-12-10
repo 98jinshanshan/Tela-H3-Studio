@@ -129,7 +129,7 @@ test('generation payloads stay identical across languages for all tasks and mode
   const script=read('studio/static/index.html').match(/<script>([\s\S]*?)<\/script>/)[1];
   f.context.I18n=f.i18n; vm.runInContext(script,f.context);
   vm.runInContext("state.video.prompt='视频生成：猫';state.image.prompt='生图：猫';state.swap.customPrompt='换人：猫';state.swap.roleDesc='角色：猫'",f.context);
-  for(const mode of ['beginner','pro']) for(const task of ['image','video','swap']) {
+  for(const mode of ['beginner','pro']) for(const task of ['image','video','swap','upscale']) {
     vm.runInContext(`mode='${mode}';task='${task}'`,f.context);
     f.i18n.setLanguage('zh-CN'); const before=vm.runInContext('JSON.stringify(buildTaskPayload(true))',f.context);
     f.i18n.setLanguage('en'); const after=vm.runInContext('JSON.stringify(buildTaskPayload(true))',f.context);
@@ -198,11 +198,11 @@ test('Beginner swap blur_mode syncs and drag-drop prevents navigation while uplo
 
 test('Storyboard Dual-Mode cleanly separates Frame+Text cuts and RefMod Pack mode plus v0.4.5 UI controls',async()=>{
   const html=read('studio/static/index.html');
-  assert.ok(html.includes('<title>Tela Studio v0.4.6</title>'));
+  assert.ok(html.includes('<title>Tela Studio v0.4.7</title>'));
   assert.ok(html.includes('id="bShotFirstDrop"')&&html.includes('id="bShotLastDrop"'));
   assert.ok(html.includes('id="pShotFirstDrop"')&&html.includes('id="pShotLastDrop"'));
   assert.ok(html.includes('id="bShotsModeSeg"')&&html.includes('id="pShotsModeSeg"'));
-  for(const smp of ['euler_ancestral','res_multistep','dpmpp_2m','dpmpp_2m_sde','er_sde','dpmpp_3m_sde']){
+  for(const smp of ['euler_ancestral','res_multistep','res_2s','dpmpp_2m','dpmpp_2m_sde','er_sde','dpmpp_3m_sde']){
     assert.ok(html.includes(`value="${smp}"`),`missing sampler option ${smp}`);
   }
 
@@ -210,7 +210,7 @@ test('Storyboard Dual-Mode cleanly separates Frame+Text cuts and RefMod Pack mod
   const f=await fixture(); const forms=new Map();
   const makeCls=()=>({set:new Set(),toggle(c,force){const on=force===undefined?!this.set.has(c):!!force;if(on)this.set.add(c);else this.set.delete(c);return on;},add(...cs){cs.forEach(c=>this.set.add(c));},remove(...cs){cs.forEach(c=>this.set.delete(c));},contains(c){return this.set.has(c);}});
   f.context.document.getElementById=id=>{
-    if(!forms.has(id)) forms.set(id,{id,value:'auto',checked:true,innerHTML:'',textContent:'',options:[],selectedOptions:[],dataset:{},classList:makeCls(),querySelector:()=>null,appendChild(){},getAttribute:()=>''});
+    if(!forms.has(id)) forms.set(id,{id,value:'auto',checked:true,innerHTML:'',textContent:'',options:[],selectedOptions:[],dataset:{},classList:makeCls(),querySelector:()=>null,querySelectorAll:()=>[],appendChild(){},getAttribute:()=>''});
     return forms.get(id);
   };
   f.context.document.querySelectorAll=()=>[];
@@ -401,4 +401,65 @@ test('multi-item queue refreshes gallery on every intermediate completion and ha
   vm.runInContext("sseSource=null; queueSnap={paused:true,pending_count:1};",f.context);
   await vm.runInContext("toggleQueuePause()",f.context);
   assert.ok(vm.runInContext("Boolean(sseSource)",f.context));
+});
+
+test('v0.4.7 upscale workspace, res_2s, RAM budget UI, object-fit:contain refs, and submode payload isolation',async()=>{
+  const html=read('studio/static/index.html');
+  for(const tok of [
+    'id="tab-upscale"','id="b-upscale"','id="p-upscale"','id="st-upscale"',
+    'id="cfgRamBudgetMode"','id="cfgRamCustomGb"','id="cfgSpillDir"',
+    'value="4:3"','value="res_2s"',
+  ]){
+    assert.ok(html.includes(tok),`missing HTML control ${tok}`);
+  }
+  assert.match(html,/\.ref-chip img\s*\{[^}]*object-fit:\s*contain/);
+  assert.match(html,/\.drop\.shot-mini-drop img\s*\{[^}]*object-fit:\s*contain/);
+  assert.match(html,/\.td-thumb\s*\{[^}]*object-fit:\s*contain/);
+
+  const vm=require('vm');
+  const f=await fixture(); const forms=new Map();
+  const makeCls=()=>({set:new Set(),toggle(c,force){const on=force===undefined?!this.set.has(c):!!force;if(on)this.set.add(c);else this.set.delete(c);return on;},add(...cs){cs.forEach(c=>this.set.add(c));},remove(...cs){cs.forEach(c=>this.set.delete(c));},contains(c){return this.set.has(c);}});
+  f.context.document.getElementById=id=>{
+    if(!forms.has(id)) forms.set(id,{id,value:'auto',checked:true,open:false,innerHTML:'',textContent:'',options:[],selectedOptions:[],dataset:{},classList:makeCls(),querySelector:()=>null,querySelectorAll:()=>[],appendChild(){},getAttribute:()=>''});
+    return forms.get(id);
+  };
+  f.context.document.querySelectorAll=()=>[];
+  f.context.window.addEventListener=()=>{};
+  f.context.setTimeout=()=>{}; f.context.clearTimeout=()=>{};
+  f.context.FormData=class{};
+  f.context.fetch=async()=>({ok:true,json:async()=>({})});
+  f.context.I18n=f.i18n;
+  vm.runInContext(html.match(/<script>([\s\S]*?)<\/script>/)[1],f.context);
+
+  // Submode isolation: leaving inpaint to standard must strip mask_path
+  vm.runInContext("task='video';mode='pro';setVidSubmode('inpaint');state.video.maskPath='/tmp/m.png';setVidSubmode('standard');",f.context);
+  const stdPay=JSON.parse(vm.runInContext('JSON.stringify(buildTaskPayload(true))',f.context));
+  assert.equal(stdPay.video_submode,'standard');
+  assert.equal(stdPay.mask_path,'');
+
+  // Shot mode isolation: 'frames' strips per-shot refmod; 'refmod' strips per-shot frames
+  vm.runInContext(`
+    setVidSubmode('shots');
+    state.video.shots=[{prompt:'a',seconds:5,chain:true,first_frame:'/f1.png',last_frame:'/l1.png',refmod:['alice:0.8']}];
+    setShotsMode('frames');
+  `,f.context);
+  const framesPay=JSON.parse(vm.runInContext('JSON.stringify(buildTaskPayload(true))',f.context));
+  assert.equal(framesPay.shots[0].first_frame,'/f1.png');
+  assert.equal(framesPay.shots[0].refmod,undefined);
+  assert.deepEqual(framesPay.refmods,[]);
+
+  vm.runInContext("setShotsMode('refmod');",f.context);
+  const rmPay=JSON.parse(vm.runInContext('JSON.stringify(buildTaskPayload(true))',f.context));
+  assert.equal(rmPay.shots[0].first_frame,undefined);
+  assert.deepEqual(rmPay.shots[0].refmod,['alice:0.8']);
+
+  // Upscale task payload stays structured across languages
+  vm.runInContext("task='upscale';state.upscale.inputPath='/outputs/videos/demo.mp4';state.upscale.upscaler='seedvr2-3b';state.upscale.scale=4;",f.context);
+  f.i18n.setLanguage('zh-CN'); const upZh=vm.runInContext('JSON.stringify(buildTaskPayload(true))',f.context);
+  f.i18n.setLanguage('en'); const upEn=vm.runInContext('JSON.stringify(buildTaskPayload(true))',f.context);
+  assert.equal(upEn,upZh);
+  const upObj=JSON.parse(upEn);
+  assert.equal(upObj.input_path,'/outputs/videos/demo.mp4');
+  assert.equal(upObj.upscaler,'seedvr2-3b');
+  assert.equal(upObj.scale,4);
 });

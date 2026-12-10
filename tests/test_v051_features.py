@@ -563,14 +563,14 @@ class AntiRepetitionAndReleaseV041Tests(unittest.TestCase):
         self.assertIn("多出窗口将复用原提示词", joined)
 
         root = Path(__file__).resolve().parents[1]
-        self.assertEqual(studio_app.STUDIO_VERSION, "0.4.6")
+        self.assertEqual(studio_app.STUDIO_VERSION, "0.4.7")
         self.assertEqual(studio_app.RECOMMENDED_TELA_VERSION, "0.5.1")
         self.assertEqual(studio_app.BEST_TELA_VERSION, "0.5.18")
         bat_txt = (root / "启动Tela创作中台.bat").read_text(encoding="utf-8")
-        self.assertIn("Tela Studio v0.4.6", bat_txt)
+        self.assertIn("Tela Studio v0.4.7", bat_txt)
         for loc in ("en.json", "zh-CN.json", "zh-TW.json"):
             data = json.loads((root / "studio/static/locales" / loc).read_text(encoding="utf-8"))
-            self.assertIn("v0.4.6", data["bootstrap.title"], loc)
+            self.assertIn("v0.4.7", data["bootstrap.title"], loc)
 
     def test_storyboard_shots_first_last_frame_refmod_and_ref_mutex(self):
         norm, errs = studio_app._normalize_shots_payload([
@@ -998,6 +998,368 @@ class ReleaseV045AndTela0518Tests(unittest.TestCase):
             self.assertEqual(gal[0]["width"], 720)
             self.assertEqual(gal[0]["height"], 1280)
             self.assertEqual(gal[0]["orientation"], "portrait")
+
+
+class ReleaseV047UpscalerAndAuditFixesTests(unittest.TestCase):
+    def test_v047_settings_vram_ram_bounds_secret_masking_and_persistence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cfg_file = root / "studio_config.json"
+            cfg_file.write_text(
+                json.dumps({
+                    "models_dir": str(root / "models"),
+                    "gpu_device": "bad_int",
+                    "vram_policy": "invalid_pol",
+                    "vram_budget_mode": "invalid_bm",
+                    "vram_budget_custom_gb": "not_a_number",
+                    "ram_budget_mode": "invalid_rm",
+                    "ram_budget_custom_gb": float("nan"),
+                    "mcp_lan_port": 999999,
+                    "llm_api_key": "sk-secret-123",
+                    "mcp_lan_token": "tok-secret-456",
+                }),
+                encoding="utf-8",
+            )
+            with patch.object(studio_app, "CONFIG_FILE", cfg_file):
+                loaded = studio_app.load_config()
+                self.assertEqual(loaded["gpu_device"], 0)
+                self.assertEqual(loaded["vram_policy"], "auto")
+                self.assertEqual(loaded["vram_budget_mode"], "recommended")
+                self.assertEqual(loaded["vram_budget_custom_gb"], 0.0)
+                self.assertEqual(loaded["ram_budget_mode"], "auto")
+                self.assertEqual(loaded["ram_budget_custom_gb"], 0.0)
+                self.assertEqual(loaded["mcp_lan_port"], studio_app.DEFAULT_MCP_PORT)
+
+                doc_24 = _dummy_doc(vram_total_gb=24.0, vram_free_gb=22.0, tela_version="0.5.18")
+                host_64 = {"ram_total_gb": 64.0, "ram_avail_gb": 48.0, "commit_total_gb": 96.0, "commit_avail_gb": 70.0, "pagefile_gb": 32.0}
+                with patch.object(studio_app, "get_cached_doctor", return_value=doc_24), \
+                     patch.object(studio_app, "get_host_memory_info", return_value=host_64), \
+                     patch.object(studio_app, "_sync_mcp_server_from_config", return_value={"running": False}), \
+                     patch.object(studio_app, "_build_mcp_status", return_value={"running": False}):
+                    for bad_vram in (float("nan"), float("inf"), -2.0, 2.0, 99.0):
+                        with self.assertRaises(studio_app.HTTPException) as ctx_v:
+                            studio_app.api_save_settings(studio_app.SettingsReq(
+                                vram_budget_mode="custom",
+                                vram_budget_custom_gb=bad_vram,
+                            ))
+                        self.assertEqual(ctx_v.exception.status_code, 400, f"expected 400 for {bad_vram}")
+
+                    for bad_ram in (float("nan"), -1.0, 2.0, 500.0):
+                        with self.assertRaises(studio_app.HTTPException) as ctx_r:
+                            studio_app.api_save_settings(studio_app.SettingsReq(
+                                ram_budget_mode="custom",
+                                ram_budget_custom_gb=bad_ram,
+                            ))
+                        self.assertEqual(ctx_r.exception.status_code, 400, f"expected 400 for RAM {bad_ram}")
+
+                    spill_dir = root / "spill_nvme"
+                    res = studio_app.api_save_settings(studio_app.SettingsReq(
+                        vram_budget_mode="custom",
+                        vram_budget_custom_gb=16.5,
+                        ram_budget_mode="custom",
+                        ram_budget_custom_gb=24.0,
+                        spill_dir=str(spill_dir),
+                    ))
+                self.assertTrue(res["ok"])
+                self.assertEqual(res["config"]["llm_api_key"], "")
+                self.assertTrue(res["config"]["has_llm_key"])
+                self.assertEqual(res["config"]["mcp_lan_token"], "")
+                self.assertTrue(spill_dir.is_dir())
+                self.assertEqual(
+                    studio_app.compute_ram_budget_flags(res["config"], ram_budget_supported=True, spill_dir_supported=True),
+                    ["--ram-budget", "24gb", "--spill-dir", str(spill_dir)],
+                )
+                self.assertEqual(
+                    studio_app.compute_ram_budget_flags(res["config"], ram_budget_supported=False, spill_dir_supported=False),
+                    [],
+                )
+
+    def test_v047_vram_planner_low_vram_16gb_high_and_commit_tight_fixes(self):
+        # low_vram policy must not invert low vs recommended/high on 24GB/32GB GPUs
+        for tot, free in ((24.0, 22.0), (32.0, 30.0)):
+            flag_low, gb_low, _, _ = studio_app._compute_streaming_budget(
+                tot, 20.0, "low_vram", 18.0, vram_free_gb=free, vram_budget_mode="low", tela_version="0.5.18"
+            )
+            flag_rec, gb_rec, _, _ = studio_app._compute_streaming_budget(
+                tot, 20.0, "low_vram", 18.0, vram_free_gb=free, vram_budget_mode="recommended", tela_version="0.5.18"
+            )
+            self.assertLessEqual(gb_low, gb_rec, (flag_low, flag_rec))
+            self.assertEqual(flag_rec, "6gb")
+
+        # 16 GB GPU in "high" mode with light active estimate must not silently clamp to 12gb
+        b_flag, b_gb, _, b_mode = studio_app._compute_streaming_budget(
+            16.0, 12.0, "auto", 13.8, vram_free_gb=15.0, vram_budget_mode="high", tela_version="0.5.18"
+        )
+        self.assertEqual((b_flag, b_gb, b_mode), ("", 0.0, "high"))
+        flags_16 = studio_app.select_quant_and_lora_flags(
+            "minimax-h3-int4.safetensors", "none", 16.0, "auto",
+            gpu_cc=89, explicit_vram_budget=b_flag, skip_auto_vram_cap=(b_mode == "high" and not b_flag),
+        )
+        if "--vram-budget" in flags_16:
+            self.assertNotEqual(flags_16[flags_16.index("--vram-budget") + 1], "12gb")
+
+        # 32 GB RAM host (~35 GB commit) with empty req.text_encoder & installed 4-bit Qwen3-VL must not false-trip commit_tight
+        with tempfile.TemporaryDirectory() as tmp:
+            mdir = Path(tmp) / "models"
+            _write_dit_safetensors(mdir / "diffusion_models" / "minimax-h3-fl2va-int4.safetensors")
+            te_p = mdir / "text_encoders" / "qwen3vl_32b_minimax_h3_int4.safetensors"
+            _write_dummy_safetensors(
+                te_p,
+                tensors={"model.layers.0.qweight": {"dtype": "I8", "shape": [1, 1], "data_offsets": [0, 1]}},
+            )
+            with open(te_p, "r+b") as f:
+                f.truncate(105 * 1024 * 1024)
+            _write_dummy_safetensors(mdir / "vae" / "minimax_h3_video_vae_int8_convrot.safetensors")
+            _write_dummy_safetensors(mdir / "vae" / "minimax_h3_audio_vae_fp32.safetensors")
+            doc_32g_host = _dummy_doc(vram_total_gb=24.0, vram_free_gb=22.0, commit_total_gb=64.0, commit_avail_gb=35.0, ram_total_gb=32.0, tela_version="0.5.18")
+            plan = studio_app.compile_video_plan(
+                studio_app.VideoGenReq(prompt="hello", seconds=12.0, text_encoder=""),
+                _dummy_cfg(mdir, text_quant="auto"),
+                doc_32g_host,
+                is_preview=True,
+            )
+            self.assertFalse(plan["vram_plan"]["commit_tight"], plan["vram_plan"])
+
+    def test_v047_cuda13_path_and_comfyui_models_preservation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cu13_bin = root / "Lib" / "site-packages" / "nvidia" / "cu13" / "bin" / "x86_64"
+            cu13_bin.mkdir(parents=True)
+            (cu13_bin / "cudart64_13.dll").write_bytes(b"MZ")
+            (cu13_bin / "cublasLt64_13.dll").write_bytes(b"MZ")
+            cu12_bin = root / "cu12_only"
+            cu12_bin.mkdir()
+            (cu12_bin / "cudart64_12.dll").write_bytes(b"MZ")
+            (cu12_bin / "cublasLt64_12.dll").write_bytes(b"MZ")
+            fake_bin = root / "bin"
+            fake_bin.mkdir()
+
+            if os.name == "nt":
+                sp_dir = str(root / "Lib" / "site-packages")
+                with patch.object(studio_app.site, "getsitepackages", return_value=[sp_dir]):
+                    dirs = studio_app.discover_nvidia_cuda_bin_dirs()
+                self.assertIn(cu13_bin, dirs)
+
+                # CUDA 12 DLLs on PATH must NOT mask missing CUDA 13 DLLs when CUDA 13 is required
+                with patch.object(studio_app, "BIN_DIR", fake_bin), \
+                     patch.object(studio_app, "_infer_required_cuda_major", return_value=13), \
+                     patch.object(studio_app, "inject_nvidia_cuda_paths", return_value=[]), \
+                     patch.dict(os.environ, {"PATH": str(cu12_bin)}, clear=False):
+                    det = studio_app.check_cuda_runtime_details()
+                self.assertFalse(det["ok"], det)
+                self.assertEqual(det["toolkit"], "cu13")
+                self.assertEqual(set(det["missing_dlls"]), set(studio_app.REQUIRED_CU13_DLLS))
+
+                # refresh_windows_path must preserve injected CUDA/venv PATH segments
+                keep_dir = str(root / "custom_injected_cuda")
+                with patch.dict(os.environ, {"PATH": f"{keep_dir}{os.pathsep}{os.environ.get('PATH', '')}"}, clear=False):
+                    studio_app.refresh_windows_path()
+                    self.assertIn(keep_dir.lower(), os.environ["PATH"].lower())
+
+        # _tela_runtime_env must NOT emit COMFYUI_MODELS="" (which TaskManager.run_cmd pops!) when comfyui_fallback=True
+        env_on = studio_app._tela_runtime_env({"comfyui_fallback": True})
+        self.assertNotIn("COMFYUI_MODELS", env_on)
+        env_off = studio_app._tela_runtime_env({"comfyui_fallback": False})
+        self.assertEqual(env_off.get("COMFYUI_MODELS"), "off")
+
+        # MCP port-bind failure must propagate HTTP 500 rather than returning 200 ok=True
+        with tempfile.TemporaryDirectory() as tmp2:
+            cfg_p = Path(tmp2) / "cfg.json"
+            cfg_p.write_text("{}", encoding="utf-8")
+            with patch.object(studio_app, "CONFIG_FILE", cfg_p), \
+                 patch.object(studio_app, "_sync_mcp_server_from_config", return_value={"running": False, "last_error": "port in use"}):
+                with self.assertRaises(studio_app.HTTPException) as ctx_mcp:
+                    studio_app.api_mcp_config(studio_app.McpConfigReq(enabled=True, port=17999))
+                self.assertEqual(ctx_mcp.exception.status_code, 500)
+
+    def test_v047_res2s_gating_and_image_4_3_mapping(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            mdir = Path(tmp) / "models"
+            _write_dit_safetensors(mdir / "diffusion_models" / "minimax_h3_image_v1_int4.safetensors", audio=False, pdd_steps=6)
+            _write_dummy_safetensors(mdir / "vae" / "minimax_h3_image_vae.safetensors")
+
+            doc_no_2s = _dummy_doc(tela_version="0.5.18", tela_caps={"upscaler": False, "res_2s": False, "ram_budget": False, "spill_dir": False})
+            plan_blocked = studio_app.compile_image_plan(
+                studio_app.ImageGenReq(prompt="cat", sampler="res_2s", aspect="4:3", megapixels="8MP"),
+                _dummy_cfg(mdir),
+                doc_no_2s,
+                is_preview=True,
+            )
+            self.assertTrue(any(c["id"] == "sampler_requires_0519" for c in plan_blocked["conflicts"]), plan_blocked["conflicts"])
+            self.assertEqual(plan_blocked["effective"]["size"], "3264x2432")
+
+            doc_with_2s = _dummy_doc(tela_version="0.5.18", tela_caps={"upscaler": True, "res_2s": True, "ram_budget": True, "spill_dir": True})
+            plan_ok = studio_app.compile_image_plan(
+                studio_app.ImageGenReq(prompt="cat", sampler="res_2s", aspect="4:3", megapixels="8MP"),
+                _dummy_cfg(mdir),
+                doc_with_2s,
+                is_preview=True,
+            )
+            self.assertFalse(any(c["id"] == "sampler_requires_0519" for c in plan_ok["conflicts"]), plan_ok["conflicts"])
+            self.assertIn("res_2s", plan_ok["cmd"])
+
+    def test_v047_relayvsr_seedvr2_registry_bundles_and_upscaler_cli(self):
+        # Registry bundles cover upscale, relayvsr, seedvr2 3b/7b
+        ids_relay = model_registry.build_bundle_model_ids("int8", ["upscale"], gpu_cc=120)
+        self.assertEqual(ids_relay, ["relayvsr_x2_dit", "relayvsr_x2_vae"])
+        ids_3b = model_registry.build_bundle_model_ids("int8", ["upscale_seedvr2_3b"], gpu_cc=120)
+        self.assertEqual(ids_3b, ["seedvr2_3b_dit", "seedvr2_ema_vae"])
+        ids_7b = model_registry.build_bundle_model_ids("int8", ["upscale_seedvr2_7b"], gpu_cc=89)
+        self.assertEqual(ids_7b, ["seedvr2_7b_sharp_dit", "seedvr2_ema_vae"])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            mdir = Path(tmp) / "models"
+            # Simulate ComfyUI subfolder collision (`diffusion_models/relayvsr/` folder + `relayvsr_x2_int8_convrot.safetensors`)
+            (mdir / "diffusion_models" / "relayvsr").mkdir(parents=True, exist_ok=True)
+            relay_path = mdir / "diffusion_models" / "relayvsr_x2_int8_convrot.safetensors"
+            _write_dummy_safetensors(
+                relay_path,
+                tensors={
+                    "lq_proj_in.conv1.weight": {"dtype": "BF16", "shape": [16, 192, 3, 3], "data_offsets": [0, 2]},
+                    "positive_conditioning": {"dtype": "BF16", "shape": [1], "data_offsets": [0, 2]},
+                    "patch_embedding.weight": {"dtype": "BF16", "shape": [1], "data_offsets": [0, 2]},
+                    "blocks.0.self_attn.q.weight": {"dtype": "I8", "shape": [1, 1], "data_offsets": [0, 1]},
+                },
+            )
+            with open(relay_path, "r+b") as f:
+                f.truncate(12 * 1024 * 1024)
+            _write_dummy_safetensors(
+                mdir / "vae" / "relayvsr_x2_flash_vae_fp16.safetensors",
+                meta={"config": '{"upscale_factor": 2}'},
+                tensors={
+                    "condition_encoder.projection.weight": {"dtype": "F16", "shape": [1], "data_offsets": [0, 2]},
+                    "backbone.blocks.0.attention.key_norm.weight": {"dtype": "F16", "shape": [1], "data_offsets": [0, 2]},
+                },
+            )
+
+            seed3_path = mdir / "diffusion_models" / "seedvr2_3b_int8_convrot.safetensors"
+            _write_dummy_safetensors(
+                seed3_path,
+                tensors={
+                    "vid_in.proj.weight": {"dtype": "BF16", "shape": [2048], "data_offsets": [0, 2]},
+                    "positive_conditioning": {"dtype": "BF16", "shape": [1], "data_offsets": [0, 2]},
+                    "negative_conditioning": {"dtype": "BF16", "shape": [1], "data_offsets": [0, 2]},
+                    "blocks.0.attn.proj_qkv.vid.weight": {"dtype": "I8", "shape": [1, 1], "data_offsets": [0, 1]},
+                },
+            )
+            with open(seed3_path, "r+b") as f:
+                f.truncate(12 * 1024 * 1024)
+            seed7_path = mdir / "diffusion_models" / "seedvr2_ema_7b_sharp_fp16.safetensors"
+            _write_dummy_safetensors(
+                seed7_path,
+                tensors={
+                    "vid_in.proj.weight": {"dtype": "F16", "shape": [3072], "data_offsets": [0, 2]},
+                    "positive_conditioning": {"dtype": "F16", "shape": [1], "data_offsets": [0, 2]},
+                    "negative_conditioning": {"dtype": "F16", "shape": [1], "data_offsets": [0, 2]},
+                    "blocks.0.attn.proj_qkv.vid.weight": {"dtype": "F16", "shape": [1, 1], "data_offsets": [0, 2]},
+                },
+            )
+            with open(seed7_path, "r+b") as f:
+                f.truncate(12 * 1024 * 1024)
+            fb_dir = Path(tmp) / "comfy_fb"
+            fb_seed_vae = fb_dir / "vae" / "ema_vae_fp16.safetensors"
+            _write_dummy_safetensors(
+                fb_seed_vae,
+                tensors={"encoder.conv_in.weight": {"dtype": "F16", "shape": [1], "data_offsets": [0, 2]}},
+            )
+
+            scan = model_registry.scan_models_directory(mdir, gpu_cc=120, extra_roots=[fb_dir], tela_version="0.5.18")
+            doc_up = _dummy_doc(
+                tela_version="0.5.18",
+                tela_caps={"upscaler": True, "ram_budget": True, "spill_dir": True, "res_2s": True},
+                models_roots=[{"path": str(fb_dir), "exists": True, "source": "comfyui"}],
+            )
+            cfg = _dummy_cfg(mdir, ram_budget_mode="custom", ram_budget_custom_gb=24.0)
+
+            # 1. Standalone RelayVSR must emit exact safetensors filename (never bare 'relayvsr'!) + no --checkpoint/--prompt
+            in_vid = Path(tmp) / "clip.mp4"
+            in_vid.write_bytes(b"mp4")
+            with patch.object(studio_app, "_fallback_model_roots", return_value=[fb_dir]):
+                plan_up = studio_app.compile_upscale_plan(
+                    studio_app.UpscaleReq(input_path=str(in_vid), upscaler="relayvsr", scale=2.0, detail=1.0, interval=15),
+                    cfg,
+                    doc_up,
+                    out_path_str="out.mp4",
+                )
+            self.assertFalse(plan_up["has_errors"], plan_up["conflicts"])
+            cmd_up = plan_up["cmd"]
+            self.assertNotIn("--checkpoint", cmd_up)
+            self.assertNotIn("--prompt", cmd_up)
+            self.assertIn("-i", cmd_up)
+            self.assertIn("--ram-budget", cmd_up)
+            up_spec = cmd_up[cmd_up.index("--upscaler") + 1]
+            self.assertTrue(up_spec.startswith("relayvsr_x2_int8_convrot.safetensors"), up_spec)
+            self.assertNotIn("detail=", up_spec)
+            self.assertNotIn("interval=", up_spec)
+
+            # 2. SeedVR2 7B with fallback VAE & non-default tile/noise/color_fix
+            with patch.object(studio_app, "_fallback_model_roots", return_value=[fb_dir]):
+                plan_7b = studio_app.compile_upscale_plan(
+                    studio_app.UpscaleReq(
+                        input_path=str(in_vid), upscaler="seedvr2-7b", scale=4.0,
+                        quant="bf16", color_fix="wavelet", tile=512, tile_overlap=64, noise=0.1, seed=42,
+                    ),
+                    cfg,
+                    doc_up,
+                    out_path_str="out7b.mp4",
+                )
+            spec_7b = plan_7b["cmd"][plan_7b["cmd"].index("--upscaler") + 1]
+            self.assertIn("seedvr2_ema_7b_sharp_fp16.safetensors", spec_7b)
+            self.assertIn(":x4:", spec_7b)
+            self.assertIn(":quant=bf16", spec_7b)
+            self.assertIn(":vae=" + str(fb_seed_vae).replace("\\", "/"), spec_7b)
+            self.assertIn(":color-fix=wavelet", spec_7b)
+            self.assertIn(":tile=512:tile-overlap=64", spec_7b)
+            self.assertIn(":seed=42", spec_7b)
+
+            # 3. Missing upscaler model produces L1 conflict
+            c_miss: list[dict] = []
+            studio_app._build_upscaler_cli_spec(
+                upscaler="seedvr2-7b", scale=2.0, quant="int8", detail=1.0, interval=15,
+                color_fix="lab", batch_size=0, overlap=0, tile=0, tile_overlap=0, noise=0.0, seed=-1,
+                scan={"available_upscalers": [], "available_upscaler_vaes": []},
+                models_dir=str(mdir), doc=doc_up, conflicts=c_miss, is_standalone=False,
+            )
+            self.assertTrue(any(c["id"] == "upscaler_ckpt_missing" and c["layer"] == "L1" for c in c_miss), c_miss)
+
+            # 4. Chained --upscaler on Video / Swap / Image plans
+            _write_dit_safetensors(mdir / "diffusion_models" / "minimax_h3_fl2va_int4.safetensors")
+            _write_dit_safetensors(mdir / "diffusion_models" / "minimax_h3_image_v1_int4.safetensors", audio=False, pdd_steps=6)
+            te2_p = mdir / "text_encoders" / "qwen3vl_32b_minimax_h3_int4.safetensors"
+            _write_dummy_safetensors(te2_p, tensors={"model.layers.0.qweight": {"dtype": "I8", "shape": [1, 1], "data_offsets": [0, 1]}})
+            with open(te2_p, "r+b") as f:
+                f.truncate(105 * 1024 * 1024)
+            _write_dummy_safetensors(mdir / "vae" / "minimax_h3_video_vae_int8_convrot.safetensors")
+            _write_dummy_safetensors(mdir / "vae" / "minimax_h3_audio_vae_fp32.safetensors")
+            _write_dummy_safetensors(mdir / "vae" / "minimax_h3_image_vae.safetensors")
+
+            vid_plan = studio_app.compile_video_plan(
+                studio_app.VideoGenReq(prompt="ocean", upscaler="relayvsr", upscaler_detail=0.75, upscaler_interval=10),
+                cfg, doc_up, is_preview=True,
+            )
+            self.assertIn("--upscaler", vid_plan["cmd"])
+            self.assertIn("detail=0.75", vid_plan["cmd"][vid_plan["cmd"].index("--upscaler") + 1])
+
+            img_plan = studio_app.compile_image_plan(
+                studio_app.ImageGenReq(prompt="portrait", upscaler="relayvsr"),
+                cfg, doc_up, is_preview=True,
+            )
+            self.assertIn("--upscaler", img_plan["cmd"])
+
+            swap_plan = studio_app.compile_swap_plan(
+                studio_app.SwapGenReq(role_image="role.png", guide_video="src.mp4", role_desc="girl", upscaler="relayvsr"),
+                cfg, doc_up, is_preview=True,
+            )
+            self.assertIn("--upscaler", swap_plan["cmd"])
+
+            # 5. /api/gallery supports 'upscale' kind
+            out_dir = Path(tmp) / "outputs"
+            (out_dir / "upscales").mkdir(parents=True)
+            (out_dir / "upscales" / "up_demo.png").write_bytes(b"\x89PNG\r\n\x1a\n" + struct.pack(">II", 1920, 1080))
+            with patch.object(studio_app, "OUTPUT_DIR", out_dir):
+                up_gal = studio_app.api_gallery("upscale")["items"]
+            self.assertEqual(len(up_gal), 1)
+            self.assertEqual(up_gal[0]["kind"], "upscale")
 
 
 if __name__ == "__main__":

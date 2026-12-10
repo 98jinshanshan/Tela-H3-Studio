@@ -866,6 +866,18 @@ class MultiItemQueueOutputAndGalleryTests(unittest.TestCase):
                         comp_seqs.append(seq_v)
                 self.assertEqual(comp_seqs, [1, 2, 3, 4])
 
+    def test_enqueue_render_batch_atomic_capacity_precheck(self) -> None:
+        with TemporaryDirectory() as td:
+            hist_store = TaskHistoryStore(Path(td) / "history.json", max_items=20)
+            ctrl = BatchQueueController(hist_store, lambda *a, **kw: {}, max_remote_pending=3)
+            ctrl.set_paused(True)
+            first = ctrl.enqueue_render("image", "seed_0", lambda: None, (), source="mcp")
+            self.assertTrue(first["id"])
+            specs = [{"kind": "image", "title": f"batch_{i}", "target_fn": lambda: None, "target_args": ()} for i in range(3)]
+            with self.assertRaises(RuntimeError):
+                ctrl.enqueue_render_batch(specs, source="mcp")
+            self.assertEqual(ctrl.snapshot()["pending_count"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

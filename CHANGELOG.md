@@ -6,6 +6,42 @@ All notable changes to **Tela Studio** are documented in this file.
 
 ---
 
+## v0.4.7 (2026-12-10)
+
+### Upstream Engine Adaptation (`sfumato-ai/tela` `main` — RelayVSR & SeedVR2)
+- **Native `--upscaler` Support (`RelayVSR` & `SeedVR2`)**:
+  - Adapted backend (`studio/app.py`, `studio/model_registry.py`) and UI (`studio/static/index.html`) for upstream `tela` `main` (`v0.5.18`, ABI v5) native super-resolution (`--upscaler`).
+  - Added the standalone **AI Upscale (`高清超分`)** workspace tab (`#tab-upscale`), invoking `-i <path> --upscaler ...` directly without spurious `--checkpoint` or `--prompt` flags while preserving original video FPS and audio tracks.
+  - Added optional post-render **chained `--upscaler`** controls inside **Video**, **Character Swap**, and **Still Image** workflows, plus one-click `"2× Upscale"` handoff buttons in stage result previews and gallery/history cards.
+  - Added **Model Manager** catalog entries, file-header inspectors, and install bundles (`upscale`, `upscale_relayvsr`, `upscale_seedvr2_3b`, `upscale_seedvr2_7b`).
+  - Hardened `_build_upscaler_cli_spec()` to emit exact matched `filename` / nested paths (e.g., `relayvsr_x2_int8_convrot.safetensors`) instead of bare aliases that collide with `diffusion_models/relayvsr/` subdirectories, distinguish SeedVR2 `3b` vs `7b` by `family + variant`, handle Windows drive-letter `:vae=` paths safely, and align upstream defaults (`detail=1.0`, `interval=15`).
+- **`res_2s` Sampler, `--ram-budget`, `--spill-dir` & `4:3` Image Preset**:
+  - Added `res_2s` to the sampler selector with `tela_caps`-backed L0 version/capability validation and beginner preset gating.
+  - Added host `--ram-budget` (`auto` / Custom GB) and `--spill-dir` NVMe spill directory settings (`set-general`) plus CLI injection in `select_quant_and_lora_flags()`.
+  - Added `4:3` aspect support to `IMAGE_SIZE_MAP` (`4MP / 8MP / 16MP`) and case-insensitive megapixel lookup.
+
+### Settings, Memory Limit & Reference Preview Fixes
+- **Custom VRAM Limit & Memory Planner**:
+  - Fixed Settings validation (`#cfgVramCustomGb`) rejecting `NaN`, `Infinity`, negative, and out-of-range GB values cleanly; normalized config fields on load (`load_config()`); fixed Multi-GPU selector overwriting unsaved Settings inputs; synced `#mgrDirInput` and persisted `#cfgMcpPort` on Settings save; routed `"Check Updates"` inside `#updateModal` properly via `switchSettingsTab('update')`.
+  - Fixed `vram_policy="low_vram"` precedence inverting against explicit `vram_budget_mode`, fixed 16 GB GPUs in `"high"` mode silently clamping to `--vram-budget 12gb`, and eliminated false `commit_tight` warnings on 32 GB RAM hosts caused by passing raw empty `req.text_encoder` instead of the resolved installed text encoder.
+- **Full Aspect-Ratio Reference Previews**:
+  - Updated `.ref-chip img`, storyboard mini drops (`.drop.shot-mini-drop img`), and queue thumbnails (`.td-thumb`) to `object-fit: contain` so vertical, landscape, and square uploaded references display completely without cropping.
+
+### Stability, CUDA 13, Launcher & Frontend Audit Fixes
+- **Launcher, Port Probe & Windows Encoding**:
+  - Fixed `studio/bootstrap.ps1` `Install-PortablePython` capturing `get-pip.py` stdout into `$PyExe` on clean Windows PCs with no system Python.
+  - Replaced `socket.connect_ex` with real `socket.bind` in `run_tela.py` and `studio/app.py` to avoid selecting Windows excluded/reserved ports.
+  - Fixed CP936 mojibake in PowerShell folder picker (`[Console]::OutputEncoding = UTF8`), non-UTF-8 `tela doctor --json` probing with Chinese paths, and non-ASCII temp fallback staging dirs.
+- **CUDA 13 & Model Resolution**:
+  - Fixed CUDA 13 runtime discovery (`site-packages/nvidia/cu13/bin/x86_64`), version-aware CUDA 12/13 conflict masking, non-destructive `refresh_windows_path()`, and `COMFYUI_MODELS` preservation across `tela` subprocess calls.
+  - Fixed nested relative paths for RefMods, non-ASCII RefMod build filename collisions/traversal guards, truncated weight files masking valid fallback copies, `api_download_bundle` & `resolve_dwd_adapter` fallback-root scans, quantizer path-traversal checks, and ComfyUI importer relative-path lookups.
+- **Pipeline, Queue, MCP & Frontend Integrity**:
+  - Masked `llm_api_key` and `mcp_lan_token` in `/api/settings` responses; added thread locks + unique temp files for JSON persistence; protected oldest backup from pruning during rollback; fixed MCP port-bind failures falsely returning HTTP 200; fixed UAC firewall helper exit codes; aligned MCP `list_history` `"failed"`/`"canceled"` status filter values.
+  - Fixed locked `TASKS.history` deque iteration, mid-render `run_tela_doctor()` pollution, atomic `_enqueue_render_batch` pre-checks, Video Inpaint forwarding video/audio `--ref` flags, Swap temp `*_orig_ref.mp4` cleanup & early RefMod validation, Storyboard numeric parsing & negative prompt preservation under `shots_follow_first`.
+  - Fixed WebUI non-destructive `loadStatus()` refresh, `_findSameFamilyLoraForRole('auto')`, RefMod `0` strength & Beginner/Pro sync, `buildTaskPayload()` submode & shot-mode isolation, `submitGeneration()` upfront preflight checks, `startTaskWatch()` pause/handoff overlap guards, async `applyFixPatch()` beat-split + `audio_mode` sync, 9-image `vidMulti` cap + Clear controls, `applyMetaParamsToWorkspace()` media restoration, `extractLastFrameToVideo()` dimensions, `invalidateParsedComfy()`, and `#thSelAll` / `#bSwapOptsRow` UI consistency.
+
+---
+
 ## v0.4.6 (2026-12-10)
 
 ### Fixed & Improved

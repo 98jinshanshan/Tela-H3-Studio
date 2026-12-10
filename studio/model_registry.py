@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Model registry, safetensors compatibility inspector, and bundle resolver for Tela Studio v0.4.6 (tela v0.5.18 / abi v5)."""
+"""Model registry, safetensors compatibility inspector, and bundle resolver for Tela Studio v0.4.7 (tela v0.5.18+ / RelayVSR & SeedVR2)."""
 
 from __future__ import annotations
 
@@ -511,6 +511,95 @@ MODEL_CATALOG: list[dict[str, Any]] = [
         "hf_repo": "Lakonik/pi-H3",
         "hf_path": "pi_h3_1_5_4step_dwd_adapter_int8_convrot.safetensors",
     },
+    # ---------- NATIVE 2D/3D UPSCALERS (RelayVSR & SeedVR2) ----------
+    {
+        "id": "relayvsr_x2_dit",
+        "name": "RelayVSR ×2 极速超分模型 (INT8 ConvRot)",
+        "category": "diffusion_models",
+        "filename": "relayvsr_x2_lightx2v_int8_convrot.safetensors",
+        "alt_filenames": ["relayvsr_x2_int8_convrot.safetensors", "relayvsr_x2_lightx2v_bf16.safetensors", "relayvsr_x2_lightx2v_fp16.safetensors"],
+        "size_gb": 4.81,
+        "group": "upscaler",
+        "role": "upscaler",
+        "upscaler_family": "relayvsr",
+        "precision": "int8",
+        "badge": "极速超分 · ~3s",
+        "desc": "原生 C++/CUDA 2D/3D 2倍超分（73帧 1080p→4K级仅约3秒，最低可压至3GB显存；支持独立超分或直出接力）。",
+        "ms_repo": None,
+        "ms_path": None,
+        "hf_repo": "Comfy-Org/RelayVSR",
+        "hf_path": "diffusion_models/relayvsr_x2_lightx2v_int8_convrot.safetensors",
+    },
+    {
+        "id": "relayvsr_x2_vae",
+        "name": "RelayVSR ×2 Flash 解码器 VAE (FP32)",
+        "category": "vae",
+        "filename": "relayvsr_flash_vae_x2_fp32.safetensors",
+        "alt_filenames": [],
+        "size_gb": 0.12,
+        "group": "upscaler",
+        "upscaler_family": "relayvsr",
+        "precision": "fp32",
+        "badge": "RelayVSR 配套",
+        "desc": "RelayVSR ×2 专属轻量 Flash VAE 解码器（仅 122 MB，与 RelayVSR ×2 成套使用）。",
+        "ms_repo": None,
+        "ms_path": None,
+        "hf_repo": "Comfy-Org/RelayVSR",
+        "hf_path": "vae/relayvsr_flash_vae_x2_fp32.safetensors",
+    },
+    {
+        "id": "seedvr2_3b_dit",
+        "name": "SeedVR2 3B 质感超分模型 (INT8 ConvRot)",
+        "category": "diffusion_models",
+        "filename": "seedvr2_3b_int8_convrot.safetensors",
+        "alt_filenames": ["seedvr2_ema_3b_fp16.safetensors"],
+        "size_gb": 3.22,
+        "group": "upscaler",
+        "role": "upscaler",
+        "upscaler_family": "seedvr2",
+        "precision": "int8",
+        "badge": "高质感时序超分",
+        "desc": "SeedVR2 3B 2D/3D 超分底座（人物皮肤质感与 3D 时序一致性强），需搭配 SeedVR2 EMA VAE。",
+        "ms_repo": None,
+        "ms_path": None,
+        "hf_repo": "Comfy-Org/SeedVR2",
+        "hf_path": "diffusion_models/seedvr2_3b_int8_convrot.safetensors",
+    },
+    {
+        "id": "seedvr2_7b_sharp_dit",
+        "name": "SeedVR2 7B Sharp 旗舰高清超分 (FP16 / 即时 INT8)",
+        "category": "diffusion_models",
+        "filename": "seedvr2_7b_sharp_fp16.safetensors",
+        "alt_filenames": ["seedvr2_7b_sharp_int8_convrot.safetensors", "seedvr2_7b_fp16.safetensors"],
+        "size_gb": 15.35,
+        "group": "upscaler",
+        "role": "upscaler",
+        "upscaler_family": "seedvr2",
+        "precision": "fp16",
+        "badge": "7B 旗舰锐度",
+        "desc": "SeedVR2 7B Sharp（Tela 默认自动即时 ConvRot-256 量化为 INT8 运行，也可传 :quant=bf16 跑原精度），需搭配 SeedVR2 EMA VAE。",
+        "ms_repo": None,
+        "ms_path": None,
+        "hf_repo": "Comfy-Org/SeedVR2",
+        "hf_path": "diffusion_models/seedvr2_7b_sharp_fp16.safetensors",
+    },
+    {
+        "id": "seedvr2_ema_vae",
+        "name": "SeedVR2 3D EMA VAE 解码器 (FP16)",
+        "category": "vae",
+        "filename": "seedvr2_ema_vae_fp16.safetensors",
+        "alt_filenames": ["ema_vae_fp16.safetensors", "seedvr2_ema_vae_bf16.safetensors"],
+        "size_gb": 0.48,
+        "group": "upscaler",
+        "upscaler_family": "seedvr2",
+        "precision": "fp16",
+        "badge": "SeedVR2 配套",
+        "desc": "SeedVR2 3B 与 7B Sharp 共用 3D Causal EMA VAE 解码器。",
+        "ms_repo": None,
+        "ms_path": None,
+        "hf_repo": "Comfy-Org/SeedVR2",
+        "hf_path": "vae/seedvr2_ema_vae_fp16.safetensors",
+    },
 ]
 
 NON_H3_MODEL_KEYWORDS = (
@@ -764,6 +853,150 @@ def inspect_safetensors_header(file_path: Path, gpu_cc: int = 0) -> dict[str, An
     return info
 
 
+def inspect_upscaler_header(file_path: Path) -> dict[str, Any]:
+    """Inspects a safetensors checkpoint for native RelayVSR or SeedVR2 compatibility."""
+    import math
+
+    name_low = file_path.name.lower()
+    res: dict[str, Any] = {
+        "valid": False,
+        "is_upscaler": False,
+        "family": "",
+        "variant": "",
+        "scale_factor": 2,
+        "precision": "other",
+        "supports_bf16_optout": False,
+        "reason": "",
+    }
+    header, err = _read_safetensors_header(file_path)
+    if header is None:
+        if "relayvsr" in name_low or "seedvr" in name_low:
+            res["is_upscaler"] = True
+            res["reason"] = err
+        return res
+
+    # Detect RelayVSR DiT
+    relay_pfx = None
+    for pfx in ("", "model.diffusion_model.", "diffusion_model."):
+        if (
+            f"{pfx}lq_proj_in.conv1.weight" in header
+            and f"{pfx}positive_conditioning" in header
+            and f"{pfx}patch_embedding.weight" in header
+            and f"{pfx}blocks.0.self_attn.q.weight" in header
+        ):
+            relay_pfx = pfx
+            break
+
+    if relay_pfx is not None:
+        res["is_upscaler"] = True
+        res["family"] = "relayvsr"
+        conv1 = header.get(f"{relay_pfx}lq_proj_in.conv1.weight") or {}
+        shape = conv1.get("shape") or []
+        scale_factor = 2
+        if len(shape) == 4 and int(shape[1]) > 0 and int(shape[1]) % 3 == 0:
+            unshuffle = math.isqrt(int(shape[1]) // 3)
+            if unshuffle * unshuffle == int(shape[1]) // 3 and unshuffle % 4 == 0:
+                scale_factor = unshuffle // 4
+        res["scale_factor"] = scale_factor
+        q0 = header.get(f"{relay_pfx}blocks.0.self_attn.q.weight") or {}
+        dt = str(q0.get("dtype") or "").upper()
+        if dt == "I8":
+            res["precision"] = "int8"
+        elif dt in ("BF16", "F16", "F32"):
+            res["precision"] = "bf16" if dt == "BF16" else "fp16"
+            res["supports_bf16_optout"] = True
+        else:
+            res["precision"] = dt.lower() or "other"
+            res["reason"] = f"RelayVSR 不支持权重类型 {dt or 'unknown'}（仅支持 INT8 / BF16 / FP16）"
+            return res
+        if scale_factor != 2:
+            res["reason"] = f"Tela 当前原生支持 RelayVSR ×2，检测到 ×{scale_factor} 暂未受支持"
+            return res
+        res["variant"] = f"x{scale_factor}"
+        res["valid"] = True
+        return res
+
+    # Detect SeedVR2 DiT
+    svr_pfx = None
+    for pfx in ("", "model.diffusion_model.", "diffusion_model."):
+        has_core = (
+            f"{pfx}vid_in.proj.weight" in header
+            and f"{pfx}positive_conditioning" in header
+            and f"{pfx}negative_conditioning" in header
+        )
+        has_blk0 = (
+            f"{pfx}blocks.0.attn.proj_qkv.vid.weight" in header
+            or f"{pfx}blocks.0.attn.proj_qkv.all.weight" in header
+        )
+        if has_core and has_blk0:
+            svr_pfx = pfx
+            break
+
+    if svr_pfx is not None:
+        res["is_upscaler"] = True
+        res["family"] = "seedvr2"
+        vid_in = header.get(f"{svr_pfx}vid_in.proj.weight") or {}
+        vshape = vid_in.get("shape") or []
+        dim = int(vshape[0]) if vshape else 0
+        res["variant"] = "7b" if dim >= 3000 else "3b"
+        b0_br = "vid" if f"{svr_pfx}blocks.0.attn.proj_qkv.vid.weight" in header else "all"
+        qkv0 = header.get(f"{svr_pfx}blocks.0.attn.proj_qkv.{b0_br}.weight") or {}
+        dt = str(qkv0.get("dtype") or "").upper()
+        if dt == "I8":
+            res["precision"] = "int8"
+        elif dt in ("BF16", "F16"):
+            res["precision"] = "bf16" if dt == "BF16" else "fp16"
+            res["supports_bf16_optout"] = True
+        else:
+            res["precision"] = "fp8" if dt == "F8_E4M3" else (dt.lower() or "other")
+            res["reason"] = f"SeedVR2 暂不支持权重类型 {dt or 'unknown'}（仅支持 INT8 ConvRot 或 FP16 / BF16）"
+            return res
+        res["valid"] = True
+        return res
+
+    return res
+
+
+def inspect_upscaler_vae_header(file_path: Path) -> dict[str, Any]:
+    """Inspects a vae/*.safetensors file for RelayVSR Flash VAE or SeedVR2 EMA VAE compatibility."""
+    name_low = file_path.name.lower()
+    res: dict[str, Any] = {"valid": False, "family": "", "upscale_factor": 2, "reason": ""}
+    header, err = _read_safetensors_header(file_path)
+    if header is None:
+        return res
+    if (
+        "condition_encoder.projection.weight" in header
+        and "backbone.blocks.0.attention.key_norm.weight" in header
+    ):
+        res["family"] = "relayvsr"
+        meta = header.get("__metadata__") if isinstance(header.get("__metadata__"), dict) else {}
+        cfg_raw = str(meta.get("config") or "").strip()
+        if not cfg_raw:
+            res["reason"] = "RelayVSR Flash VAE 缺少必需的 __metadata__.config"
+            return res
+        try:
+            cfg_j = json.loads(cfg_raw)
+            uf = int(cfg_j.get("upscale_factor") or 0)
+            res["upscale_factor"] = uf
+            if uf != 2:
+                res["reason"] = f"Flash VAE 放大倍数 ×{uf} 暂不受支持（当前支持 ×2）"
+                return res
+        except Exception:
+            res["reason"] = "RelayVSR Flash VAE 元数据 JSON 解析失败"
+            return res
+        res["valid"] = True
+        return res
+
+    if ("seedvr2" in name_low or "ema_vae" in name_low) and any(
+        k in header for k in ("encoder.conv_in.weight", "decoder.conv_in.weight")
+    ):
+        res["family"] = "seedvr2"
+        res["valid"] = True
+        return res
+
+    return res
+
+
 def _parse_ver_tuple(ver: str) -> tuple[int, int, int] | None:
     raw = (ver or "").strip().lstrip("vV")
     if not raw:
@@ -885,17 +1118,22 @@ def build_bundle_model_ids(precision: str, playstyles: list[str], gpu_cc: int = 
     else:
         text_enc_id = "qwen3vl_int8"
 
-    ids: list[str] = [
-        text_enc_id,
-        "video_vae_int8",
-        "audio_vae_fp32",
-        "image_vae_2d",
-    ]
-    chosen = set(playstyles or ["swap"])
-    if "all" in chosen:
-        chosen = {"swap", "image", "video", "remake"}
+    chosen = {str(p).lower().strip() for p in (playstyles or []) if str(p).strip()}
+    base_playstyles = chosen & {"swap", "image", "video", "remake"}
+    upscale_playstyles = chosen & {"upscale", "upscale_relayvsr", "upscale_seedvr2_3b", "upscale_seedvr2_7b"}
+    if not base_playstyles and not upscale_playstyles:
+        base_playstyles = {"swap"}
 
-    if "swap" in chosen:
+    ids: list[str] = []
+    if base_playstyles:
+        ids.extend([
+            text_enc_id,
+            "video_vae_int8",
+            "audio_vae_fp32",
+            "image_vae_2d",
+        ])
+
+    if "swap" in base_playstyles:
         if prec == "nvfp4":
             ids.append("dit_ref2va_nvfp4")
         elif prec == "int8":
@@ -904,11 +1142,11 @@ def build_bundle_model_ids(precision: str, playstyles: list[str], gpu_cc: int = 
             ids.append("dit_ref2va_int4")
         ids.append("lora_pika_ref2va_6step")
 
-    if "image" in chosen:
+    if "image" in base_playstyles:
         # H3-Image has official NVFP4 (50-series) and universal INT4; INT8 mode uses universal INT4 H3-Image
         ids.append("dit_image_nvfp4" if (prec == "nvfp4" and (gpu_cc == 0 or gpu_cc >= 120)) else "dit_image_int4")
 
-    if "video" in chosen:
+    if "video" in base_playstyles:
         if prec == "nvfp4":
             ids.append("dit_fl2va_nvfp4")
         elif prec == "int8":
@@ -917,13 +1155,20 @@ def build_bundle_model_ids(precision: str, playstyles: list[str], gpu_cc: int = 
             ids.append("dit_fl2va_int4")
         ids.append("lora_lightx2v_fl2va_8step")
 
-    if "remake" in chosen:
+    if "remake" in base_playstyles:
         if prec == "nvfp4":
             ids.extend(["dit_viggle_remake_swap_nvfp4", "dit_viggle_remake_edit_nvfp4"])
         elif prec == "int4":
             ids.extend(["dit_viggle_remake_swap_int4", "dit_viggle_remake_edit_int4"])
         else:
             ids.extend(["dit_viggle_remake_swap_int8", "dit_viggle_remake_edit_int8"])
+
+    if "upscale" in upscale_playstyles or "upscale_relayvsr" in upscale_playstyles:
+        ids.extend(["relayvsr_x2_dit", "relayvsr_x2_vae"])
+    if "upscale_seedvr2_3b" in upscale_playstyles:
+        ids.extend(["seedvr2_3b_dit", "seedvr2_ema_vae"])
+    if "upscale_seedvr2_7b" in upscale_playstyles:
+        ids.extend(["seedvr2_7b_sharp_dit", "seedvr2_ema_vae"])
 
     # Deduplicate preserving order
     seen: set[str] = set()
@@ -1014,11 +1259,17 @@ def scan_models_directory(
         "available_dwd_adapters": [],
         "available_text_encoders": [],
         "available_image_vaes": [],
+        "available_upscalers": [],
+        "available_upscaler_vaes": [],
         "available_refmods": [],
         "core_ready": False,
         "ready_for_image": False,
         "ready_for_video": False,
         "ready_for_swap": False,
+        "ready_for_relayvsr": False,
+        "ready_for_seedvr2_3b": False,
+        "ready_for_seedvr2_7b": False,
+        "ready_for_upscale": False,
         "has_h3_image_dit": False,
         "has_viggle_remake_swap": False,
         "has_viggle_remake_edit": False,
@@ -1047,27 +1298,39 @@ def scan_models_directory(
         matched = ""
         matched_abs = ""
         matched_fb = False
+        cat_folders = ("diffusion_models", "upscale_models") if item.get("role") == "upscaler" else (item["category"],)
         for root, is_fb in search_roots:
-            cat_dir = root / item["category"]
-            direct_cands = [cat_dir / c for c in candidates if (cat_dir / c).is_file()]
-            nested_cands = [p for p in _root_cat_files(root, item["category"]) if p.name.lower() in cand_set and p not in direct_cands]
-            for p in direct_cands + nested_cands:
-                if item["category"] == "diffusion_models":
-                    h = inspect_safetensors_header(p, gpu_cc=gpu_cc)
-                    if not h["is_tela_compatible"]:
-                        continue
-                elif item["category"] == "text_encoders":
-                    th = inspect_text_encoder_header(p, gpu_cc=gpu_cc, allow_ampere_nvfp4=ampere_nvfp4_ok)
-                    if not th["valid"]:
-                        continue
-                else:
-                    hdr, _ = _read_safetensors_header(p)
-                    if hdr is None:
-                        continue
-                matched = p.name
-                matched_abs = str(p)
-                matched_fb = is_fb
-                break
+            for folder in cat_folders:
+                cat_dir = root / folder
+                direct_cands = [cat_dir / c for c in candidates if (cat_dir / c).is_file()]
+                nested_cands = [p for p in _root_cat_files(root, folder) if p.name.lower() in cand_set and p not in direct_cands]
+                for p in direct_cands + nested_cands:
+                    if item.get("role") == "upscaler":
+                        uh = inspect_upscaler_header(p)
+                        if not uh["valid"]:
+                            continue
+                    elif item["category"] == "diffusion_models":
+                        h = inspect_safetensors_header(p, gpu_cc=gpu_cc)
+                        if not h["is_tela_compatible"]:
+                            continue
+                    elif item["category"] == "text_encoders":
+                        th = inspect_text_encoder_header(p, gpu_cc=gpu_cc, allow_ampere_nvfp4=ampere_nvfp4_ok)
+                        if not th["valid"]:
+                            continue
+                    elif item.get("upscaler_family"):
+                        uv = inspect_upscaler_vae_header(p)
+                        if not uv["valid"] or uv["family"] != item.get("upscaler_family"):
+                            continue
+                    else:
+                        hdr, _ = _read_safetensors_header(p)
+                        if hdr is None:
+                            continue
+                    matched = p.name
+                    matched_abs = str(p)
+                    matched_fb = is_fb
+                    break
+                if matched:
+                    break
             if matched:
                 break
         entry = dict(item)
@@ -1088,7 +1351,6 @@ def scan_models_directory(
             h = inspect_safetensors_header(p, gpu_cc=gpu_cc)
             if not h.get("is_h3_family", False):
                 continue
-            seen_dit.add(key_name)
             rel_name = p.name if p.parent == dit_dir else str(p.relative_to(dit_dir)).replace("\\", "/")
             if "viggle" in key_name or "remake" in key_name:
                 role = "remake_edit" if "edit" in key_name else "remake_swap"
@@ -1116,6 +1378,7 @@ def scan_models_directory(
                 "source_root": str(root),
             }
             if rec["compatible"]:
+                seen_dit.add(key_name)
                 result["available_dit"].append(rec)
             else:
                 result["incompatible_dit"].append(rec)
@@ -1150,7 +1413,6 @@ def scan_models_directory(
                 if lh["is_dwd_adapter"]:
                     result["available_dwd_adapters"].append(rec)
             elif lh["is_h3_family"] and lh["reason"]:
-                seen_loras.add(dedupe_key)
                 result["incompatible_dit"].append({
                     "filename": f"loras/{rel_name}",
                     "size_gb": round(p.stat().st_size / (1024**3), 2),
@@ -1208,7 +1470,6 @@ def scan_models_directory(
                     "from_fallback": is_fb,
                 })
             elif th["is_h3"] and th["reason"]:
-                seen_te.add(te_key)
                 result["incompatible_dit"].append({
                     "filename": f"text_encoders/{p.name}",
                     "size_gb": round(p.stat().st_size / (1024**3), 2),
@@ -1246,12 +1507,75 @@ def scan_models_directory(
                     })
                     break
 
+    # 5b. Scan RelayVSR & SeedVR2 upscaler checkpoints (diffusion_models/ and upscale_models/) and upscaler VAEs (vae/)
+    seen_upscalers: set[str] = set()
+    for root, is_fb in search_roots:
+        for folder in ("diffusion_models", "upscale_models"):
+            cat_dir = root / folder
+            for p in _root_cat_files(root, folder):
+                ukey = p.name.lower()
+                if ukey in seen_upscalers or p.stat().st_size < 10 * 1024 * 1024:
+                    continue
+                uh = inspect_upscaler_header(p)
+                if not uh.get("is_upscaler"):
+                    continue
+                rel_up = p.name if p.parent == cat_dir else str(p.relative_to(cat_dir)).replace("\\", "/")
+                rec = {
+                    "filename": rel_up,
+                    "abs_path": str(p),
+                    "size_gb": round(p.stat().st_size / (1024**3), 2),
+                    "family": uh["family"],
+                    "variant": uh["variant"],
+                    "precision": uh["precision"],
+                    "supports_bf16_optout": uh["supports_bf16_optout"],
+                    "compatible": uh["valid"],
+                    "reason": uh["reason"],
+                    "from_fallback": is_fb,
+                    "source_root": str(root),
+                    "folder": folder,
+                }
+                if rec["compatible"]:
+                    seen_upscalers.add(ukey)
+                    result["available_upscalers"].append(rec)
+                else:
+                    result["incompatible_dit"].append({
+                        "filename": f"{folder}/{rel_up}",
+                        "size_gb": rec["size_gb"],
+                        "role": "upscaler",
+                        "precision": uh["precision"],
+                        "compatible": False,
+                        "reason": uh["reason"],
+                    })
+
+    seen_up_vaes: set[str] = set()
+    for root, is_fb in search_roots:
+        vae_dir = root / "vae"
+        for p in _root_cat_files(root, "vae"):
+            vkey = p.name.lower()
+            if vkey in seen_up_vaes:
+                continue
+            uv = inspect_upscaler_vae_header(p)
+            if not uv.get("family"):
+                continue
+            if uv["valid"]:
+                seen_up_vaes.add(vkey)
+                rel_uv = p.name if p.parent == vae_dir else str(p.relative_to(vae_dir)).replace("\\", "/")
+                result["available_upscaler_vaes"].append({
+                    "filename": rel_uv,
+                    "abs_path": str(p),
+                    "family": uv["family"],
+                    "size_gb": round(p.stat().st_size / (1024**3), 2),
+                    "from_fallback": is_fb,
+                })
+
     # 6. Scan refmods/ (tela v0.5.1+ reusable latent RefMod modules)
     seen_refmods: set[str] = set()
     for root, is_fb in search_roots:
         rm_dir = root / "refmods"
         for p in _root_cat_files(root, "refmods"):
-            rm_key = p.stem.lower()
+            rel_rm = p.name if p.parent == rm_dir else str(p.relative_to(rm_dir)).replace("\\", "/")
+            rel_stem = rel_rm[:-len(".safetensors")] if rel_rm.lower().endswith(".safetensors") else p.stem
+            rm_key = rel_stem.lower()
             if rm_key in seen_refmods:
                 continue
             hdr, _ = _read_safetensors_header(p)
@@ -1263,8 +1587,8 @@ def scan_models_directory(
             has_audio = any("audio" in k for k in keys) or str(meta.get("has_audio", "")).lower() in ("1", "true")
             has_visual = any(("image" in k or "video" in k or "visual" in k or "latent" in k) for k in keys) or not has_audio
             result["available_refmods"].append({
-                "name": p.stem,
-                "filename": p.name,
+                "name": rel_stem,
+                "filename": rel_rm,
                 "abs_path": str(p),
                 "size_mb": round(p.stat().st_size / (1024**2), 2),
                 "concept": str(meta.get("concept") or ""),
@@ -1289,10 +1613,23 @@ def scan_models_directory(
     has_viggle_swap = any(d["role"] == "remake_swap" for d in result["available_dit"])
     has_viggle_edit = any(d["role"] == "remake_edit" for d in result["available_dit"])
 
+    has_relayvsr_ckpt = any(u["family"] == "relayvsr" for u in result["available_upscalers"])
+    has_relayvsr_vae = any(v["family"] == "relayvsr" for v in result["available_upscaler_vaes"])
+    has_seedvr2_3b_ckpt = any(u["family"] == "seedvr2" and u["variant"] == "3b" for u in result["available_upscalers"])
+    has_seedvr2_7b_ckpt = any(u["family"] == "seedvr2" and u["variant"] == "7b" for u in result["available_upscalers"])
+    has_seedvr2_vae = any(v["family"] == "seedvr2" for v in result["available_upscaler_vaes"])
+    ready_relayvsr = has_relayvsr_ckpt and has_relayvsr_vae
+    ready_seedvr2_3b = has_seedvr2_3b_ckpt and has_seedvr2_vae
+    ready_seedvr2_7b = has_seedvr2_7b_ckpt and has_seedvr2_vae
+
     result["core_ready"] = core_ready
     result["has_h3_image_dit"] = has_h3_image
     result["has_viggle_remake_swap"] = has_viggle_swap
     result["has_viggle_remake_edit"] = has_viggle_edit
+    result["ready_for_relayvsr"] = ready_relayvsr
+    result["ready_for_seedvr2_3b"] = ready_seedvr2_3b
+    result["ready_for_seedvr2_7b"] = ready_seedvr2_7b
+    result["ready_for_upscale"] = ready_relayvsr or ready_seedvr2_3b or ready_seedvr2_7b
     # tela Codecs constructor always validates video_vae + audio_vae even for stills!
     result["ready_for_image"] = core_ready and has_any_dit
     result["ready_for_video"] = core_ready and has_any_dit

@@ -671,7 +671,12 @@ def collect_installed_whitelisted_files(root_dir: Path) -> list[tuple[Path, str]
     return items
 
 
-def create_backup(root_dir: Path, current_version: str) -> Path:
+def create_backup(
+    root_dir: Path,
+    current_version: str,
+    *,
+    protect: set[str] | None = None,
+) -> Path:
     paths = get_update_paths(root_dir)
     backups_dir = paths["backups_dir"]
     backups_dir.mkdir(parents=True, exist_ok=True)
@@ -691,20 +696,28 @@ def create_backup(root_dir: Path, current_version: str) -> Path:
             raise RuntimeError("备份当前版本失败：备份压缩包自检异常。")
 
     tmp.replace(dst)
-    prune_old_backups(root_dir, keep=MAX_BACKUPS)
+    prune_old_backups(root_dir, keep=MAX_BACKUPS, protect=protect)
     return dst
 
 
-def prune_old_backups(root_dir: Path, keep: int = MAX_BACKUPS) -> None:
+def prune_old_backups(
+    root_dir: Path,
+    keep: int = MAX_BACKUPS,
+    *,
+    protect: set[str] | None = None,
+) -> None:
     backups_dir = get_update_paths(root_dir)["backups_dir"]
     if not backups_dir.is_dir():
         return
+    protected_names = {str(x) for x in (protect or set()) if x}
     zips = sorted(
         [p for p in backups_dir.glob("backup_v*.zip") if p.is_file()],
         key=lambda p: p.stat().st_mtime,
         reverse=True,
     )
     for old in zips[max(1, keep):]:
+        if old.name in protected_names:
+            continue
         try:
             old.unlink()
         except OSError:
