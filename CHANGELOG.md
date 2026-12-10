@@ -6,6 +6,18 @@ All notable changes to **Tela Studio** are documented in this file.
 
 ---
 
+## v0.4.6 (2026-12-10)
+
+### Fixed & Improved
+- **Multi-Item Queue Right-Side Gallery & Stage Refresh**:
+  - Added monotonic `completion_seq` and sanitized `last_completed` tracking inside `BatchQueueController` (exposed via `/api/status` and deduplicated SSE `queue_event: "done"` broadcasts) so rapid `<1ms` transitions from item `i` to item `i+1` never hide completed items from listeners.
+  - Added `refreshGallerySafe()` and `syncGalleryForCompletedTask()` in the frontend so every intermediate queued completion updates the right-side Gallery, Stage player, and History drawer immediately, while trailing queue failures or cancellations still trigger a fallback Gallery refresh and show a single notification per failed item.
+  - Hardened `submitGeneration()` against double-submission and redundant SSE teardown, restarted queue watchers cleanly on `toggleQueuePause()` resume and `loadStatus()` idle-pending detection, and raised the Gallery display limit from `12` to `24` cards.
+- **Multi-Item Queue Output Saving, Collision Prevention & Non-ASCII Windows Paths**:
+  - Added ASCII-safe temporary staging (`_safe_tela_io_dir`, `_prepare_render_out_path`, `_finalize_render_out_path`) for `tela.exe` outputs, `@shots`, and unique per-task Swap guide videos so Chinese or non-ASCII `out_name` and install directories no longer fail Windows `tela.exe` UTF-8 CLI argument parsing.
+  - Extended `resolve_out_path()` `_1`/`_2` collision auto-incrementing to empty `out_name` (`auto_name`) fallbacks while preserving non-matching dot suffixes (such as `hero.v2`).
+  - Deep-copied queued batch payloads (`req.model_copy(deep=True)`), reused cached GPU `doctor` metadata when a queued render is active (`QUEUE_CTRL.is_any_busy()`), and preserved continuing batch logs in `latest_debug.log`.
+
 ## v0.4.5 (2026-12-09)
 
 ### Added & Upgraded

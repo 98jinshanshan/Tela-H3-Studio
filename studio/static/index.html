@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Tela Studio v0.4.5</title>
+<title>Tela Studio v0.4.6</title>
 <script data-theme-init>
 (() => {
   try {
@@ -984,7 +984,7 @@
 <header class="topbar">
   <div class="top-l">
     <div class="logo">T</div>
-    <span class="brand">Tela Studio <button type="button" class="ver-tag mono" id="verTag" title="检查版本更新与最佳兼容 Tela 引擎" onclick="openModal('updateModal')">v0.4.5</button></span>
+    <span class="brand">Tela Studio <button type="button" class="ver-tag mono" id="verTag" title="检查版本更新与最佳兼容 Tela 引擎" onclick="openModal('updateModal')">v0.4.6</button></span>
     <button type="button" class="upd-pill hidden" id="topUpdPill" title="查看新版本更新详情" onclick="openModal('updateModal')"></button>
     <button class="gpu-chip" onclick="openModal('modelsModal')">
       <span class="dot" id="topDot"></span>
@@ -3254,6 +3254,9 @@ let historySearchTimer = null;
 let taskDrawerTab = 'queue';
 let mcpStatus = null;
 let pendingQueueMode = false;
+let lastSeenCompletionSeq = 0;
+let _galleryReloadPromise = null;
+let _submittingGen = false;
 
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -3324,13 +3327,17 @@ async function loadStatus() {
     setMode(mode, false);
     setTask(task);
     refreshOom();
-    if (appStatus.queue) applyQueueSnapshot(appStatus.queue);
+    if (appStatus.queue) {
+      if (appStatus.queue.completion_seq != null) lastSeenCompletionSeq = Number(appStatus.queue.completion_seq) || 0;
+      applyQueueSnapshot(appStatus.queue);
+    }
     if (appStatus.mcp) {
       mcpStatus = appStatus.mcp;
       if (document.getElementById('settingsModal')?.classList.contains('open')) renderMcpSettings();
     }
-    if (appStatus.task?.running) {
-      showRunningTask(appStatus.task);
+    const hasRunningQueue = !!(appStatus.task?.running || appStatus.queue?.active || (!appStatus.queue?.paused && (appStatus.queue?.pending_count || 0) > 0));
+    if (hasRunningQueue) {
+      showRunningTask(appStatus.task?.running ? appStatus.task : (appStatus.queue?.active || appStatus.task));
       if (!sseSource) startTaskWatch(true);
     }
     if (!appStatus.config?.models_dir && !window._askedModels) {
@@ -3487,6 +3494,44 @@ async function loadGallery() {
     galleryItems = data.items || [];
     renderGallery();
   } catch {}
+}
+
+async function refreshGallerySafe() {
+  if (_galleryReloadPromise) return _galleryReloadPromise;
+  _galleryReloadPromise = loadGallery().finally(() => { _galleryReloadPromise = null; });
+  return _galleryReloadPromise;
+}
+
+async function syncGalleryForCompletedTask(snap) {
+  const rawSeq = snap?.completion_seq;
+  if (rawSeq === undefined || rawSeq === null) return;
+  const seq = Number(rawSeq) || 0;
+  if (seq <= lastSeenCompletionSeq) return;
+  lastSeenCompletionSeq = seq;
+
+  const comp = snap?.last_completed || null;
+  if (comp && comp.status === 'failed' && snap?.active) {
+    toast(I18n.text('❌ ' + (comp.error || '队列中有一项任务失败，请查看日志')));
+  }
+  await refreshGallerySafe();
+  if (document.getElementById('taskDrawerModal')?.classList.contains('open')) {
+    loadHistoryList();
+  }
+  if (comp && comp.status === 'done' && ['swap', 'video', 'image'].includes(comp.kind)) {
+    const resObj = comp.result || {
+      kind: comp.kind,
+      name: comp.output_name,
+      rel: comp.output_rel || comp.output_name,
+      url: comp.result_url,
+      orig_url: comp.orig_url || '',
+    };
+    const found = galleryItems.find(x => (x.rel || x.name) === (resObj.rel || resObj.name)) || resObj;
+    if (comp.kind === task && found) {
+      activeStageItem = found;
+      renderActiveStage();
+      renderGallery();
+    }
+  }
 }
 
 function renderTopHardware() {
@@ -6821,6 +6866,8 @@ function confirmPreflightRun() {
 }
 
 async function submitGeneration(skipWarningConfirm = false, queueMode = false) {
+  if (_submittingGen) return;
+  _submittingGen = true;
   pendingQueueMode = !!queueMode;
   try {
     if (task === 'swap') {
@@ -6873,13 +6920,15 @@ async function submitGeneration(skipWarningConfirm = false, queueMode = false) {
     }
     if (res?.queue) applyQueueSnapshot(res.queue);
     loadPromptBank();
-    if (!sseSource || !wasBusy) startTaskWatch(wasBusy);
+    if (!sseSource) startTaskWatch(wasBusy);
     const added = Number(res?.queued || 1);
     if (added > 1 || queueMode || wasBusy) {
       toast(`已加入批量队列（新增 ${added} 项，队列共 ${res?.queue?.total_queued || added} 项）`);
     }
   } catch (err) {
     toast(err.message);
+  } finally {
+    _submittingGen = false;
   }
 }
 
@@ -7049,10 +7098,17 @@ function startTaskWatch(resume = false) {
       document.getElementById('taskProg').textContent = I18n.taskText(st.progress_text) || '';
       if (!st.running) {
         const moreQueued = !!(st.queue && st.queue.pending_count > 0 && !st.queue.paused);
-        if (st.last_result && ['swap', 'video', 'image'].includes(st.last_result.kind)) {
-          await loadGallery();
+        const didFinishMedia = !!(st.last_result && ['swap', 'video', 'image'].includes(st.last_result.kind));
+        if (didFinishMedia) {
+          await refreshGallerySafe();
           const found = galleryItems.find(x => (x.rel || x.name) === (st.last_result.rel || st.last_result.name)) || st.last_result;
-          selectGalleryItem(found);
+          if (found && (!found.kind || found.kind === task)) {
+            activeStageItem = found;
+            renderActiveStage();
+            renderGallery();
+          }
+        } else if (!moreQueued && Number(st.queue?.completion_seq || 0) > 0) {
+          await refreshGallerySafe();
         }
         if (document.getElementById('taskDrawerModal')?.classList.contains('open')) {
           loadHistoryList();
@@ -7265,7 +7321,7 @@ function renderGallery() {
     return;
   }
   const tagMap = { swap: '换人', video: '视频', image: '图片' };
-  row.innerHTML = list.slice(0, 12).map(g => {
+  row.innerHTML = list.slice(0, 24).map(g => {
     const key = g.rel || g.name;
     const isAct = activeStageItem && ((activeStageItem.rel || activeStageItem.name) === key);
     const orientCls = g.orientation === 'portrait' ? 'gal-portrait' : (g.orientation === 'square' ? 'gal-square' : 'gal-landscape');
@@ -7567,6 +7623,7 @@ function switchTaskDrawerTab(tab) {
 function applyQueueSnapshot(snap) {
   if (!snap || typeof snap !== 'object') return;
   queueSnap = snap;
+  syncGalleryForCompletedTask(snap);
   const totalQ = Number(snap.total_queued || 0);
   const histCnt = Number(snap.history_count || 0);
   const topBadge = document.getElementById('taskDrawerBadge');
@@ -7701,6 +7758,9 @@ async function toggleQueuePause() {
   try {
     const res = await apiJson('/api/queue/pause', { method: 'POST', body: JSON.stringify({ paused: !queueSnap?.paused }) });
     if (res.queue) applyQueueSnapshot(res.queue);
+    if (!res.paused && (res.queue?.active || (res.queue?.pending_count || 0) > 0) && !sseSource) {
+      startTaskWatch(true);
+    }
     toast(res.paused ? '已暂停后续排队（当前任务完成后停止）' : '已恢复批量队列执行');
   } catch (err) { toast(err.message); }
 }
@@ -8640,7 +8700,7 @@ function renderTopUpdatePill() {
 function renderUpdateModal() {
   const info = updateInfo || {};
   const localMeta = appStatus?.update || {};
-  const curVer = info.current_version || localMeta.current_version || appStatus?.version || '0.4.5';
+  const curVer = info.current_version || localMeta.current_version || appStatus?.version || '0.4.6';
   const latVer = info.latest_version || '';
   const avail = !!info.update_available;
   const skipped = !!info.skipped;

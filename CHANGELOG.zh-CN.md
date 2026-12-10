@@ -6,6 +6,18 @@
 
 ---
 
+## v0.4.6（2026-12-10）
+
+### 修复与优化
+- **修复多条队列任务完成时右侧作品库（Gallery）与舞台不刷新问题**：
+  - 在 `BatchQueueController` 中新增单调递增 `completion_seq` 与脱敏 `last_completed` 追踪，通过 `/api/status` 与去重 SSE `queue_event: "done"` 同步完成信号，避免队列线程 `<1ms` 连跑切下一条任务时前端轮询错过上一条完成结果。
+  - 前端新增 `refreshGallerySafe()` 与 `syncGalleryForCompletedTask()`，每条中间任务完成时立即刷新右侧 Gallery、成片舞台与历史记录；即使队尾任务失败/取消也保证执行兜底刷新，且对每个失败队列项仅提示一次。
+  - 加固 `submitGeneration()` 防重提交与 SSE 复用，完善 `toggleQueuePause()` 恢复监听与 `loadStatus()` 空闲队列恢复，并将 Gallery 卡片展示上限由 `12` 提升至 `24`。
+- **修复多条队列结果未保存至 `outputs`、同秒重名冲突与非 ASCII 路径失败问题**：
+  - 为 `tela.exe` 输出、故事板 `@shots` 与视频换人引导文件新增纯 ASCII 安全中转目录与任务级临时隔离（`_safe_tela_io_dir`、`_prepare_render_out_path`、`_finalize_render_out_path`），彻底解决 Windows 下含中文/非 ASCII 输出名或目录路径导致 `tela.exe` UTF-8 参数解析崩溃使结果无法落盘的问题。
+  - 扩展 `resolve_out_path()` 在 `out_name` 留空回退 `auto_name` 时同样启用 `_1`/`_2` 递增防重名（并保持对 `hero.v2` 等非目标扩展名后缀的保留）。
+  - 批量入队改用深拷贝（`req.model_copy(deep=True)`）防止队列共享列表串扰，队列繁忙时复用缓存 GPU `doctor` 探测结果避免显存探测冲突，并在续跑任务中保留 `latest_debug.log` 同批日志。
+
 ## v0.4.5（2026-12-09）
 
 ### 新增与升级

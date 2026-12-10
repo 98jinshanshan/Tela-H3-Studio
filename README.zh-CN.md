@@ -1,7 +1,7 @@
-# Tela Studio v0.4.5
+# Tela Studio v0.4.6
 
 [![多语言支持 / Language Support: English · 简体中文 · 繁體中文](https://img.shields.io/badge/Language-EN%20%7C%20%E7%AE%80%E4%BD%93%20%7C%20%E7%B9%81%E9%AB%94-blue)](#多语言支持--language-support)
-[![Release: v0.4.5](https://img.shields.io/badge/Release-v0.4.5-2563EB)](https://github.com/panxxpan/Tela-H3-Studio/releases)
+[![Release: v0.4.6](https://img.shields.io/badge/Release-v0.4.6-2563EB)](https://github.com/panxxpan/Tela-H3-Studio/releases)
 [![最佳兼容引擎: tela v0.5.18](https://img.shields.io/badge/Best%20Engine-tela%20v0.5.18-10B981)](https://github.com/sfumato-ai/tela/releases)
 
 [English](./README.md) | **简体中文** | [完整更新日志](./CHANGELOG.zh-CN.md)
@@ -23,8 +23,11 @@ Tela Studio 的**新手模式**和**专业模式**均支持简体中文、繁體
 - 语言切换仅影响界面显示，模型标识、用户提示词、CLI 参数和推理载荷保持完全一致。
 - 了解本地化架构、上游更新后的翻译审计流程及添加新语言的方法，请参阅[本地化文档](./docs/I18N.md)。
 
-## 最新更新（v0.4.5）
+## 最新更新（v0.4.6）
 
+- **多条队列结果保存与右侧画廊刷新修复**：
+  - 修复批量队列切换时轮询错过中间完成项导致右侧作品库（Gallery）和舞台不刷新的问题（新增 `completion_seq` 追踪与去重 SSE `queue_event: "done"` 通知，并将画廊上限由 `12` 提升至 `24`）。
+  - 为 `tela.exe` 输出、故事板 `@shots` 与视频换人引导路径新增纯 ASCII 安全中转与任务隔离，修复含中文/非 ASCII 命名或目录路径下无法保存 `outputs` 的问题；为默认空输出名补全 `_1`/`_2` 递增防重名，并深拷贝批量入队载荷。
 - **全面跟进 `tela v0.5.18` 上游能力（`v0.5.9–v0.5.18`）**：
   - `tela >= 0.5.11` 下解锁 RTX 30 / 40 系（`sm_86`/`sm_89`）运行 **NVFP4-AWQ Qwen3-VL** 文本编码器（`text=nvfp4` 走 bf16-dequant，`nvfp4a8` 保留 50 系 Blackwell 专属）。
   - `tela >= 0.5.13` 下解锁故事板分镜同时传入首尾帧与 `--ref` 参考图。
@@ -52,7 +55,7 @@ Tela Studio 的**新手模式**和**专业模式**均支持简体中文、繁體
 
 ## 安装
 
-1. 前往 [Releases](https://github.com/panxxpan/Tela-H3-Studio/releases) 下载 `Tela-H3-Studio-v0.4.5.zip`（或点 Code → Download ZIP）并解压。
+1. 前往 [Releases](https://github.com/panxxpan/Tela-H3-Studio/releases) 下载 `Tela-H3-Studio-v0.4.6.zip`（或点 Code → Download ZIP）并解压。
 2. 把 `studio/` 文件夹、`run_tela.py` 和 `启动Tela创作中台.bat` 放进 `tela` 解压目录，与 `bin` 同级：
 
    ```text

@@ -71,6 +71,13 @@ class OutputNamingTests(unittest.TestCase):
             p_ext_only = resolve_out_path(base, "ep01/.PNG", "img_auto.png", ".png")
             self.assertEqual(p_ext_only, base / "img_auto.png")
 
+            # Auto-increment even when raw_name is empty and auto_name already exists
+            p_col = resolve_out_path(base, "", "auto_col.png", ".png")
+            self.assertEqual(p_col, base / "auto_col.png")
+            p_col.write_bytes(b"auto0")
+            p_col_1 = resolve_out_path(base, "", "auto_col.png", ".png")
+            self.assertEqual(p_col_1, base / "auto_col_1.png")
+
             # Case-insensitive extension stripping + subfolder creation
             p1 = resolve_out_path(base, r"ep01\hero_shot.PNG", "img_auto.png", ".png")
             self.assertEqual(p1, base / "ep01" / "hero_shot.png")
@@ -491,6 +498,15 @@ class BatchQueueControllerTests(unittest.TestCase):
             self.assertEqual(snap["pending_count"], 0)
             self.assertEqual(snap["total_queued"], 0)
             self.assertEqual(snap["history_count"], 3)
+            self.assertEqual(snap["completion_seq"], 3)
+            self.assertIsNotNone(snap["last_completed"])
+            assert snap["last_completed"] is not None
+            self.assertEqual(snap["last_completed"]["id"], t3["id"])
+            self.assertEqual(snap["last_completed"]["output_rel"], "clip.mp4")
+
+            sanitized_snap = ctrl.snapshot(sanitize_paths=True)
+            assert sanitized_snap["last_completed"] is not None
+            self.assertNotIn("path", sanitized_snap["last_completed"].get("result") or {})
 
             # Verify output field mapping and history persistence
             h1 = ctrl.get_task(t1["id"])
@@ -747,6 +763,108 @@ class BatchQueueControllerTests(unittest.TestCase):
             assert local_task is not None
             self.assertIn("params", local_task)
             self.assertIn("role_path", local_task["params"])
+
+
+class MultiItemQueueOutputAndGalleryTests(unittest.TestCase):
+    def test_multi_item_batch_saves_outputs_handles_non_ascii_and_updates_gallery(self) -> None:
+        from studio import app as studio_app
+
+        with TemporaryDirectory() as td:
+            root = Path(td)
+            out_dir = root / "outputs"
+            for sub in ("images", "videos", "swaps", "uploads", "cache"):
+                (out_dir / sub).mkdir(parents=True, exist_ok=True)
+            mdir = root / "models"
+            (mdir / "diffusion_models").mkdir(parents=True, exist_ok=True)
+            (mdir / "vae").mkdir(parents=True, exist_ok=True)
+            (mdir / "text_encoders").mkdir(parents=True, exist_ok=True)
+
+            history_file = root / "history.json"
+            hist_store = TaskHistoryStore(history_file, max_items=50)
+            seen_events: list[dict[str, Any]] = []
+            local_tasks = studio_app.TaskManager()
+
+            def _notify(snap: dict[str, Any]) -> None:
+                seen_events.append(snap)
+
+            ctrl = BatchQueueController(hist_store, local_tasks.run_queued_render, on_queue_change=_notify)
+
+            def fake_run_cmd(cmd: list[str], **kw) -> int:
+                out_arg = cmd[cmd.index("-o") + 1]
+                # Simulate tela.exe failing if given non-ASCII -o directly on Windows
+                if any(ord(ch) > 127 for ch in out_arg):
+                    return 1
+                out_p = Path(out_arg)
+                out_p.parent.mkdir(parents=True, exist_ok=True)
+                out_p.write_bytes(b"fake-video-bytes")
+                return 0
+
+            cfg = {"models_dir": str(mdir), "comfyui_fallback": True}
+            doc = {"gpu_cc": 120, "tela_version": "0.5.18", "vram_total_gb": 32.0, "vram_free_gb": 30.0, "commit_avail_gb": 60.0}
+            fake_plan_base = {
+                "ok": True,
+                "cmd": ["tela.exe", "render", "-o", "placeholder"],
+                "effective": {"checkpoint": "fl2va.safetensors", "lora": "none", "use_window": False},
+                "vram_plan": {"summary": "ok"},
+                "conflicts": [],
+                "has_errors": False,
+                "has_warnings": False,
+            }
+
+            def fake_compile_video(req_obj, cfg_arg, doc_arg, *, out_path_str="", **kw):
+                plan = dict(fake_plan_base)
+                plan["cmd"] = ["tela.exe", "render", "-o", out_path_str]
+                return plan
+
+            with patch.object(studio_app, "OUTPUT_DIR", out_dir), \
+                 patch.object(studio_app, "DEBUG_LOG_FILE", out_dir / "latest_debug.log"), \
+                 patch.object(studio_app, "TASKS", local_tasks), \
+                 patch.object(studio_app, "QUEUE_CTRL", ctrl), \
+                 patch.object(local_tasks, "run_cmd", side_effect=fake_run_cmd), \
+                 patch.object(studio_app, "compile_video_plan", side_effect=fake_compile_video):
+                # Queue 3 valid items (2 with auto empty out_name + 1 with non-ASCII out_name) + 1 failing item
+                req_auto = studio_app.VideoGenReq(prompt="auto shot", out_name="")
+                req_zh = studio_app.VideoGenReq(prompt="chinese name", out_name="ep01/中文镜头")
+                req_fail = studio_app.VideoGenReq(prompt="broken shot", shots=[])  # empty shots if shots submode -> fails
+
+                t1 = ctrl.enqueue_render("video", "vid1", studio_app._worker_gen_video, (req_auto, cfg, doc), prompt="p1")
+                time.sleep(0.01)
+                t2 = ctrl.enqueue_render("video", "vid2", studio_app._worker_gen_video, (req_auto, cfg, doc), prompt="p2")
+                t3 = ctrl.enqueue_render("video", "vid3_zh", studio_app._worker_gen_video, (req_zh, cfg, doc), prompt="p3")
+                t4 = ctrl.enqueue_render(
+                    "video",
+                    "vid4_fail",
+                    studio_app._worker_gen_video,
+                    (studio_app.VideoGenReq(video_submode="shots", shots=[]), cfg, doc),
+                    prompt="p4",
+                )
+
+                self.assertTrue(ctrl.wait_idle(timeout=5.0))
+
+                snap = ctrl.snapshot()
+                self.assertEqual(snap["completion_seq"], 4)
+                self.assertEqual(ctrl.get_task(t1["id"])["status"], "done")
+                self.assertEqual(ctrl.get_task(t2["id"])["status"], "done")
+                self.assertEqual(ctrl.get_task(t3["id"])["status"], "done")
+                self.assertEqual(ctrl.get_task(t4["id"])["status"], "failed")
+
+                # Both auto outputs must exist cleanly without collision overwrite, and Chinese output must exist
+                vid_files = sorted(p.relative_to(out_dir / "videos").as_posix() for p in (out_dir / "videos").rglob("*.mp4"))
+                self.assertEqual(len(vid_files), 3)
+                self.assertIn("ep01/中文镜头.mp4", vid_files)
+
+                # Gallery API must return all 3 saved videos even though the 4th queued task failed
+                gal = studio_app.api_gallery("video")["items"]
+                self.assertEqual(len(gal), 3)
+                self.assertTrue(any(x["rel"] == "ep01/中文镜头.mp4" for x in gal))
+
+                # Multi-item queue events must report completion_seq monotonically with per-item last_completed
+                comp_seqs: list[int] = []
+                for s in seen_events:
+                    seq_v = int(s.get("completion_seq") or 0)
+                    if seq_v > 0 and s.get("last_completed") and (not comp_seqs or comp_seqs[-1] != seq_v):
+                        comp_seqs.append(seq_v)
+                self.assertEqual(comp_seqs, [1, 2, 3, 4])
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
-# Tela Studio v0.4.5
+# Tela Studio v0.4.6
 
 [![Language: English | 简体中文 | 繁體中文](https://img.shields.io/badge/Language-EN%20%7C%20%E7%AE%80%E4%BD%93%20%7C%20%E7%B9%81%E9%AB%94-blue)](#language-support--多语言支持)
-[![Release: v0.4.5](https://img.shields.io/badge/Release-v0.4.5-2563EB)](https://github.com/panxxpan/Tela-H3-Studio/releases)
+[![Release: v0.4.6](https://img.shields.io/badge/Release-v0.4.6-2563EB)](https://github.com/panxxpan/Tela-H3-Studio/releases)
 [![Engine: tela v0.5.18](https://img.shields.io/badge/Best%20Engine-tela%20v0.5.18-10B981)](https://github.com/sfumato-ai/tela/releases)
 
 **English** | [简体中文](./README.zh-CN.md) | [Changelog](./CHANGELOG.md)
@@ -23,8 +23,11 @@ Tela Studio is an unofficial local web workbench for [sfumato-ai/tela](https://g
 - Switching languages affects presentation only — model identifiers, user prompts, CLI flags, and generation payloads stay 100% identical.
 - See the [localization guide](./docs/I18N.md) for the i18n architecture, `tools/audit_i18n.py` maintenance workflow, and adding new languages.
 
-## What's New in v0.4.5
+## What's New in v0.4.6
 
+- **Multi-Item Queue Output Saving & Gallery Refresh Fix**:
+  - Fixed queued batch completions getting skipped during `<1ms` task transitions via monotonic `completion_seq` tracking + deduplicated SSE `queue_event: "done"` broadcasts, refreshing the right-side Gallery (`<= 24` cards), Stage, and History on every intermediate completion and trailing failure.
+  - Added ASCII-safe temporary staging (`_prepare_render_out_path` / `_finalize_render_out_path`) for `tela.exe` outputs, `@shots`, and unique per-task Swap guide files so Chinese / non-ASCII output names or workspace paths save reliably to `outputs/`, extended `_1`/`_2` collision auto-incrementing to empty `out_name` fallbacks, deep-copied queued payloads, and reused cached GPU probes while busy.
 - **Full `tela v0.5.18` Compatibility (`v0.5.9–v0.5.18`)**:
   - Unlocked **NVFP4-AWQ Qwen3-VL** (`text=nvfp4`) on **RTX 30 / 40 series (`sm_86` / `sm_89`)** via bf16-dequant on `tela >= 0.5.11` (`nvfp4a8` remains RTX 50 Blackwell).
   - Unlocked combining `--first-frame` / `--last-frame` with `--ref` inside Storyboard shots on `tela >= 0.5.13`.
@@ -52,7 +55,7 @@ Tela Studio is an unofficial local web workbench for [sfumato-ai/tela](https://g
 
 ## Installation
 
-1. Download `Tela-H3-Studio-v0.4.5.zip` from [Releases](https://github.com/panxxpan/Tela-H3-Studio/releases) (or click **Code → Download ZIP**) and extract it.
+1. Download `Tela-H3-Studio-v0.4.6.zip` from [Releases](https://github.com/panxxpan/Tela-H3-Studio/releases) (or click **Code → Download ZIP**) and extract it.
 2. Copy `studio/`, `run_tela.py`, and `启动Tela创作中台.bat` into your extracted `tela` folder alongside `bin`:
 
    ```text

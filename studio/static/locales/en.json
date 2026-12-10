@@ -1559,7 +1559,7 @@
   "action.close": "Close",
   "console.started": "Started",
   "console.keep_open": "Keep this background window open; close the browser to exit",
-  "bootstrap.title": "Tela Studio · MiniMax-H3 Workbench v0.4.5",
+  "bootstrap.title": "Tela Studio · MiniMax-H3 Workbench v0.4.6",
   "bootstrap.python_missing": "[Setup] Python 3.9+ not found. Downloading official portable Python 3.12 (11MB) from the Huawei mirror...",
   "bootstrap.download_source": "  -> Download source: {0}",
   "bootstrap.fallback": "  -> Switching to fallback source...",
@@ -3365,5 +3365,8 @@
   "代理连接错误": "proxy connection errors",
   "请检查系统代理或取消勾选": "check proxy settings or disable",
   "拦截后再点击重试": "inspection and click Retry",
-  "支持断点续传": "supports resume"
+  "支持断点续传": "supports resume",
+  "队列中有一项任务失败，请查看日志": "A queued task failed; check the logs for details",
+  "队列中有一项任务失败": "A queued task failed",
+  "请查看日志": "check the logs"
 }

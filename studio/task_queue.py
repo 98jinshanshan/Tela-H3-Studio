@@ -109,34 +109,32 @@ def clean_out_rel(raw: str) -> str:
 def resolve_out_path(base_dir: Path, raw_name: str, auto_name: str, ext: str) -> Path:
     """Resolve a safe output path under ``base_dir`` with collision auto-incrementing.
 
-    - Uses :func:`clean_out_rel` on ``raw_name``; falls back to ``base_dir / auto_name`` if empty.
+    - Uses :func:`clean_out_rel` on ``raw_name``; falls back to ``auto_name`` if empty.
     - Strips matching ``ext`` (case-insensitive) from the filename stem; falls back if stem is empty.
     - Ensures the resolved target path stays strictly inside ``base_dir.resolve()``.
-    - Auto-increments ``{stem}_1{ext}``, ``{stem}_2{ext}``, ... if the target already exists.
+    - Auto-increments ``{stem}_1{ext}``, ``{stem}_2{ext}``, ... if the target already exists
+      (for both custom filenames and auto-generated fallback filenames).
     - Creates parent directories before returning the target :class:`Path`.
     """
     base_path = Path(base_dir)
     ext_norm = ext if not ext or ext.startswith(".") else f".{ext}"
 
+    def _split_stem(leaf_name: str) -> str:
+        if ext_norm and leaf_name.lower().endswith(ext_norm.lower()):
+            return leaf_name[: -len(ext_norm)].strip().rstrip(". ").strip()
+        return leaf_name.strip().rstrip(". ").strip()
+
     rel = clean_out_rel(raw_name)
+    parent_parts: list[str] = []
     if not rel:
-        fallback = base_path / auto_name
-        fallback.parent.mkdir(parents=True, exist_ok=True)
-        return fallback
-
-    parts = rel.split("/")
-    parent_parts = [f"_{p}" if p.upper() in _WIN_RESERVED_NAMES else p for p in parts[:-1]]
-    leaf = parts[-1]
-
-    if ext_norm and leaf.lower().endswith(ext_norm.lower()):
-        stem = leaf[: -len(ext_norm)]
+        stem = _split_stem(auto_name) or "output"
     else:
-        stem = leaf
-    stem = stem.strip().rstrip(". ").strip()
-    if not stem or stem in (".", ".."):
-        fallback = base_path / auto_name
-        fallback.parent.mkdir(parents=True, exist_ok=True)
-        return fallback
+        parts = rel.split("/")
+        parent_parts = [f"_{p}" if p.upper() in _WIN_RESERVED_NAMES else p for p in parts[:-1]]
+        stem = _split_stem(parts[-1])
+        if not stem or stem in (".", ".."):
+            parent_parts = []
+            stem = _split_stem(auto_name) or "output"
 
     if stem.upper() in _WIN_RESERVED_NAMES:
         stem = f"_{stem}"
@@ -526,6 +524,8 @@ class BatchQueueController:
         self.paused: bool = False
         self.system_busy: bool = False
         self.system_title: str = ""
+        self.last_completed: dict[str, Any] | None = None
+        self._completion_seq: int = 0
 
         self._worker_running: bool = False
         self._worker_thread: threading.Thread | None = None
@@ -582,6 +582,12 @@ class BatchQueueController:
             "pending_count": pending_count,
             "total_queued": (1 if active_pub is not None else 0) + pending_count,
             "history_count": self.history_store.count(),
+            "completion_seq": self._completion_seq,
+            "last_completed": (
+                public_task(self.last_completed, include_params=False, sanitize_paths=sanitize_paths)
+                if self.last_completed is not None
+                else None
+            ),
         }
 
     def _maybe_start_worker_locked(self) -> None:
@@ -654,6 +660,7 @@ class BatchQueueController:
         item["output_rel"] = output_rel
 
     def _pump_loop(self) -> None:
+        prior_in_pump = False
         while True:
             with self._lock:
                 if self.paused or self.system_busy or not self.pending:
@@ -661,6 +668,7 @@ class BatchQueueController:
                     self._idle_event.set()
                     break
                 item = self.pending.pop(0)
+                item["_pump_continuing"] = prior_in_pump
                 item["status"] = "running"
                 item["started_at"] = datetime.datetime.now().isoformat(timespec="seconds")
                 item["progress_text"] = "正在启动..."
@@ -682,8 +690,11 @@ class BatchQueueController:
             with self._lock:
                 self._apply_outcome_locked(item, outcome, elapsed)
                 self.history_store.prepend(public_task(item, include_params=True, sanitize_paths=False))
+                self._completion_seq += 1
+                self.last_completed = public_task(item, include_params=False, sanitize_paths=False)
                 self.active = None
                 snap_done = self._snapshot_locked()
+            prior_in_pump = True
             self._notify(snap_done)
 
     def acquire_system_task(self, title: str) -> None:

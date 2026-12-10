@@ -198,7 +198,7 @@ test('Beginner swap blur_mode syncs and drag-drop prevents navigation while uplo
 
 test('Storyboard Dual-Mode cleanly separates Frame+Text cuts and RefMod Pack mode plus v0.4.5 UI controls',async()=>{
   const html=read('studio/static/index.html');
-  assert.ok(html.includes('<title>Tela Studio v0.4.5</title>'));
+  assert.ok(html.includes('<title>Tela Studio v0.4.6</title>'));
   assert.ok(html.includes('id="bShotFirstDrop"')&&html.includes('id="bShotLastDrop"'));
   assert.ok(html.includes('id="pShotFirstDrop"')&&html.includes('id="pShotLastDrop"'));
   assert.ok(html.includes('id="bShotsModeSeg"')&&html.includes('id="pShotsModeSeg"'));
@@ -338,4 +338,67 @@ test('v0.4.5 multi-ref drag-reorder, Pika follow-shot-1 preservation, RefMod man
   const catHtml=forms.get('mgrCatalogList').innerHTML;
   assert.ok(catHtml.includes('cat-row cat-req'));
   assert.ok(catHtml.indexOf('Video VAE')<catHtml.indexOf('Optional'));
+});
+
+test('multi-item queue refreshes gallery on every intermediate completion and handles trailing failure cleanly',async()=>{
+  const html=read('studio/static/index.html');
+  const f=await fixture(); const forms=new Map();
+  const makeCls=()=>({set:new Set(),toggle(c,force){const on=force===undefined?!this.set.has(c):!!force;if(on)this.set.add(c);else this.set.delete(c);return on;},add(...cs){cs.forEach(c=>this.set.add(c));},remove(...cs){cs.forEach(c=>this.set.delete(c));},contains(c){return this.set.has(c);}});
+  const getEl=id=>{
+    if(!forms.has(id)) forms.set(id,{id,value:'auto',checked:true,open:false,src:'',href:'',innerHTML:'',textContent:'',options:[],selectedOptions:[],dataset:{},classList:makeCls(),addEventListener(){},querySelector:()=>null,querySelectorAll:()=>[],appendChild(){},getAttribute:()=>''});
+    return forms.get(id);
+  };
+  f.context.document.getElementById=getEl;
+  f.context.document.querySelectorAll=()=>[];
+  f.context.window.addEventListener=()=>{};
+  f.context.setTimeout=()=>{}; f.context.clearTimeout=()=>{};
+  f.context.setInterval=()=>1; f.context.clearInterval=()=>{};
+  let galleryCalls=0;
+  let mockGallery=[];
+  const sseCtor=function(){ this.close=()=>{}; };
+  f.context.EventSource=sseCtor;
+  f.context.fetch=async(url)=>{
+    if(url==='/api/gallery'){
+      galleryCalls++;
+      return {ok:true,json:async()=>({items:mockGallery})};
+    }
+    if(url==='/api/queue/pause'){
+      return {ok:true,json:async()=>({ok:true,paused:false,queue:{paused:false,active:{id:'q2',title:'Item 2'},pending:[],pending_count:1,total_queued:2,completion_seq:1}})};
+    }
+    return {ok:true,json:async()=>({ok:true})};
+  };
+  f.context.I18n=f.i18n;
+  vm.runInContext(html.match(/<script>([\s\S]*?)<\/script>/)[1],f.context);
+
+  // Boot at completion_seq=0 on video tab, then Item 1 finishes while Item 2 is ALREADY active
+  vm.runInContext("task='video'; lastSeenCompletionSeq=0;",f.context);
+  mockGallery=[{kind:'video',name:'shot1.mp4',rel:'shot1.mp4',url:'/outputs/videos/shot1.mp4',orientation:'landscape',meta:{size:'1312x736',seconds:5},size_mb:4.2}];
+  await vm.runInContext(`syncGalleryForCompletedTask({
+    active:{id:'q2',title:'Shot 2'},
+    pending_count:0,
+    total_queued:1,
+    completion_seq:1,
+    last_completed:{id:'q1',kind:'video',status:'done',output_name:'shot1.mp4',output_rel:'shot1.mp4',result_url:'/outputs/videos/shot1.mp4',result:{kind:'video',name:'shot1.mp4',rel:'shot1.mp4',url:'/outputs/videos/shot1.mp4'}}
+  })`,f.context);
+
+  assert.equal(galleryCalls,1);
+  assert.ok(forms.get('galRow').innerHTML.includes('shot1.mp4'));
+  assert.equal(vm.runInContext("activeStageItem && activeStageItem.name",f.context),'shot1.mp4');
+
+  // If Item 2 later fails (with Item 1 still in gallery), gallery renders failure toast once and keeps Item 1 visible
+  mockGallery=[{kind:'video',name:'shot1.mp4',rel:'shot1.mp4',url:'/outputs/videos/shot1.mp4',orientation:'landscape',meta:{size:'1312x736',seconds:5},size_mb:4.2}];
+  await vm.runInContext(`syncGalleryForCompletedTask({
+    active:{id:'q3',title:'Shot 3'},
+    pending_count:0,
+    total_queued:1,
+    completion_seq:2,
+    last_completed:{id:'q2',kind:'video',title:'Shot 2',status:'failed',error:'OOM'}
+  })`,f.context);
+  assert.equal(galleryCalls,2);
+  assert.ok(forms.get('toast').textContent.includes('OOM'));
+
+  // Resuming a paused queue restarts watcher when sseSource is null
+  vm.runInContext("sseSource=null; queueSnap={paused:true,pending_count:1};",f.context);
+  await vm.runInContext("toggleQueuePause()",f.context);
+  assert.ok(vm.runInContext("Boolean(sseSource)",f.context));
 });

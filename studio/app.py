@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Tela Studio v0.4.5 — Visual Workbench & Production Backend for sfumato-ai/tela v0.5.18 (abi v5)."""
+"""Tela Studio v0.4.6 — Visual Workbench & Production Backend for sfumato-ai/tela v0.5.18 (abi v5)."""
 
 from __future__ import annotations
 
@@ -24,6 +24,7 @@ import socket
 import struct
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import traceback
@@ -90,7 +91,7 @@ from studio.mcp_server import (
     resolve_opaque_media_id,
 )
 
-STUDIO_VERSION = "0.4.5"
+STUDIO_VERSION = "0.4.6"
 RECOMMENDED_TELA_VERSION = "0.5.1"
 BEST_TELA_VERSION = "0.5.18"
 os.environ.setdefault("CUDA_DEVICE_ORDER", "PCI_BUS_ID")
@@ -1827,7 +1828,7 @@ class TaskManager:
                 f"{prefix}⚠ 提示：当前时间窗数多于 || 提示词段数，多出窗口将复用原提示词；长视频建议用 || 拆分各段剧情。"
             )
 
-    def _begin_task_runtime(self, task_type: str, title: str) -> None:
+    def _begin_task_runtime(self, task_type: str, title: str, *, preserve_debug_log: bool = False) -> None:
         with self.lock:
             self.running = True
             self.task_type = task_type
@@ -1844,10 +1845,12 @@ class TaskManager:
             self._last_hud_milestone = ""
             self._broadcast({"clear_hud": True})
             try:
-                DEBUG_LOG_FILE.write_text(
-                    f"=== Tela Studio v{STUDIO_VERSION} Debug Log ({datetime.datetime.now().isoformat()}) ===\n",
-                    encoding="utf-8",
-                )
+                header = f"=== Tela Studio v{STUDIO_VERSION} Debug Log ({datetime.datetime.now().isoformat()}) ===\n"
+                if preserve_debug_log and DEBUG_LOG_FILE.is_file():
+                    with open(DEBUG_LOG_FILE, "a", encoding="utf-8") as lf:
+                        lf.write(f"\n=== Queue Task: {title} ({datetime.datetime.now().isoformat()}) ===\n")
+                else:
+                    DEBUG_LOG_FILE.write_text(header, encoding="utf-8")
             except OSError:
                 pass
 
@@ -1857,7 +1860,7 @@ class TaskManager:
         kind = str(item.get("kind") or "generate")
         target_fn = item.get("_fn")
         target_args = item.get("_args") or ()
-        self._begin_task_runtime("generate", title)
+        self._begin_task_runtime("generate", title, preserve_debug_log=bool(item.get("_pump_continuing")))
         self._broadcast({"queue_event": "start", "task_id": item.get("id", ""), "title": title})
         self.log(f"▶ 开始任务：{title} (类型={kind})")
         self.log(f"[调试信息] Python={sys.executable} | 工作目录={ROOT_DIR}")
@@ -2087,10 +2090,24 @@ class TaskManager:
 
 TASKS = TaskManager()
 TASK_HISTORY = TaskHistoryStore(TASK_HISTORY_FILE, max_items=500)
+_LAST_BROADCAST_COMP_SEQ = 0
+
+
+def _broadcast_queue_change(snap: dict[str, Any]) -> None:
+    global _LAST_BROADCAST_COMP_SEQ
+    comp_seq = int(snap.get("completion_seq") or 0)
+    payload: dict[str, Any] = {"queue_updated": True, "queue": snap}
+    if comp_seq > _LAST_BROADCAST_COMP_SEQ and snap.get("active") is None and snap.get("last_completed"):
+        _LAST_BROADCAST_COMP_SEQ = comp_seq
+        payload["queue_event"] = "done"
+        payload["completed"] = snap["last_completed"]
+    TASKS._broadcast(payload)
+
+
 QUEUE_CTRL = BatchQueueController(
     history_store=TASK_HISTORY,
     run_render_item=TASKS.run_queued_render,
-    on_queue_change=lambda snap: TASKS._broadcast({"queue_updated": True, "queue": snap}),
+    on_queue_change=_broadcast_queue_change,
     max_remote_pending=20,
 )
 MCP_SERVER = McpServerManager()
@@ -9030,9 +9047,45 @@ def api_polish_prompt(req: PolishPromptReq) -> dict[str, Any]:
 # ==============================================================================
 # Three Generation Pipelines: Image, Video+Audio, and Character Swap
 # ==============================================================================
+def _safe_tela_io_dir() -> Path:
+    """Returns an ASCII-safe temp/cache folder for CLI args passed to tela.exe on Windows."""
+    cache_dir = OUTPUT_DIR / "cache"
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    if os.name != "nt" or str(cache_dir).isascii():
+        return cache_dir
+    fallback = Path(tempfile.gettempdir()) / "tela_studio_io"
+    if str(fallback).isascii():
+        fallback.mkdir(parents=True, exist_ok=True)
+        return fallback
+    return cache_dir
+
+
+def _prepare_render_out_path(out_path: Path) -> tuple[Path, bool]:
+    """Stages -o to an ASCII temp filename on Windows when out_path contains non-ASCII characters."""
+    if os.name != "nt" or str(out_path).isascii():
+        return out_path, False
+    stage_dir = _safe_tela_io_dir()
+    ext = out_path.suffix or ".mp4"
+    stage_path = stage_dir / f"stage_{datetime.datetime.now().strftime('%m%d_%H%M%S')}_{uuid.uuid4().hex[:8]}{ext}"
+    return stage_path, True
+
+
+def _finalize_render_out_path(tela_target: Path, final_out_path: Path, staged: bool) -> None:
+    if not staged:
+        return
+    if not tela_target.is_file():
+        return
+    final_out_path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        shutil.move(str(tela_target), str(final_out_path))
+    except OSError:
+        shutil.copy2(str(tela_target), str(final_out_path))
+        tela_target.unlink(missing_ok=True)
+
+
 def _write_utf8_prompt_file(prefix: str, prompt_text: str) -> Path:
     ts = datetime.datetime.now().strftime("%m%d_%H%M%S_%f")
-    pfile = OUTPUT_DIR / "cache" / f"{prefix}_{ts}_prompt.txt"
+    pfile = _safe_tela_io_dir() / f"{prefix}_{ts}_prompt.txt"
     pfile.write_text(prompt_text.strip(), encoding="utf-8")
     TASKS.log(f"[PROMPT UTF-8] {prompt_text.strip()[:500]}")
     return pfile
@@ -9260,11 +9313,12 @@ def _worker_gen_image(req: ImageGenReq, cfg: dict[str, Any], doc: dict[str, Any]
         neg_file = _write_utf8_prompt_file("img_neg", req.prompt_neg)
         neg_arg = f"@{neg_file}"
 
+    tela_out_path, is_staged = _prepare_render_out_path(out_path)
     plan = compile_image_plan(
         req,
         cfg,
         doc,
-        out_path_str=str(out_path),
+        out_path_str=str(tela_out_path),
         prompt_arg=f"@{pfile}",
         neg_prompt_arg=neg_arg,
         is_preview=False,
@@ -9281,7 +9335,13 @@ def _worker_gen_image(req: ImageGenReq, cfg: dict[str, Any], doc: dict[str, Any]
         TASKS.log(f"执行静帧局部重绘 / FaceFix ({size}, 底座: {final_ckpt}, denoise={req.denoise:g}) ...")
     else:
         TASKS.log(f"执行超清生图 ({size}, 底座: {final_ckpt}, 参考图={len(refs)}) ...")
-    rc = TASKS.run_cmd(plan["cmd"], env=_tela_runtime_env(cfg), capture_tela_hud=True)
+    try:
+        rc = TASKS.run_cmd(plan["cmd"], env=_tela_runtime_env(cfg), capture_tela_hud=True)
+        if rc == 0:
+            _finalize_render_out_path(tela_out_path, out_path, is_staged)
+    finally:
+        if is_staged:
+            tela_out_path.unlink(missing_ok=True)
     if rc != 0 or not out_path.is_file():
         raise RuntimeError(f"生图失败：{TASKS.last_tela_error() or '请点击上方日志查看详情'}")
 
@@ -9382,7 +9442,7 @@ def _worker_gen_video(req: VideoGenReq, cfg: dict[str, Any], doc: dict[str, Any]
         norm_shots, shot_errs = _normalize_shots_payload(req.shots, shots_follow_first=follow_first)
         if shot_errs or not norm_shots:
             raise RuntimeError("故事板参数无效：" + ("；".join(shot_errs) if shot_errs else "至少需要 1 个分镜"))
-        shots_file = OUTPUT_DIR / "cache" / f"vid_{ts}_shots.json"
+        shots_file = _safe_tela_io_dir() / f"vid_{ts}_{uuid.uuid4().hex[:6]}_shots.json"
         shots_file.write_text(json.dumps({"shots": norm_shots}, ensure_ascii=False, indent=2), encoding="utf-8")
         shots_arg = f"@{shots_file}"
         TASKS.log(f"[SHOTS JSON] 已生成 {len(norm_shots)} 镜连续故事板（跟随第1镜={follow_first}）：{shots_file.name}")
@@ -9395,11 +9455,12 @@ def _worker_gen_video(req: VideoGenReq, cfg: dict[str, Any], doc: dict[str, Any]
         neg_file = _write_utf8_prompt_file("vid_neg", req.prompt_neg)
         neg_arg = f"@{neg_file}"
 
+    tela_out_path, is_staged = _prepare_render_out_path(out_path)
     plan = compile_video_plan(
         eff_req,
         cfg,
         doc,
-        out_path_str=str(out_path),
+        out_path_str=str(tela_out_path),
         prompt_arg=prompt_arg,
         neg_prompt_arg=neg_arg,
         shots_arg=shots_arg,
@@ -9415,7 +9476,13 @@ def _worker_gen_video(req: VideoGenReq, cfg: dict[str, Any], doc: dict[str, Any]
         TASKS.log(f"▶ 启用长视频 Context Window 分窗渲染 (窗口={eff['window_frames']}帧, 重叠={eff['window_overlap']}帧)")
 
     TASKS.log(f"执行视频渲染 (子模式={submode}, 底座={effective_ckpt}, 尺寸={target_size}, 目标={req.seconds:g}秒 → 对齐 {frames}帧/{frames/24.0:.2f}秒) ...")
-    rc = TASKS.run_cmd(plan["cmd"], env=_tela_runtime_env(cfg), capture_tela_hud=True)
+    try:
+        rc = TASKS.run_cmd(plan["cmd"], env=_tela_runtime_env(cfg), capture_tela_hud=True)
+        if rc == 0:
+            _finalize_render_out_path(tela_out_path, out_path, is_staged)
+    finally:
+        if is_staged:
+            tela_out_path.unlink(missing_ok=True)
     if rc != 0 or not out_path.is_file():
         raise RuntimeError(f"视频生成失败：{TASKS.last_tela_error() or '请点击上方日志查看详情'}")
 
@@ -9484,7 +9551,7 @@ def _worker_gen_swap(req: SwapGenReq, cfg: dict[str, Any], doc: dict[str, Any]) 
     out_url = outputs_url(out_path, OUTPUT_DIR) or f"/outputs/swaps/{out_rel}"
     orig_ref_path = out_path.with_name(f"{out_path.stem}_orig_ref.mp4")
     orig_url = outputs_url(orig_ref_path, OUTPUT_DIR)
-    guide_input_path = OUTPUT_DIR / "cache" / f"{stem}_guide_in.mp4"
+    guide_input_path = _safe_tela_io_dir() / f"guide_{ts}_{uuid.uuid4().hex[:6]}_in.mp4"
 
     time_args: list[str] = []
     if req.duration_mode == "preview_5s":
@@ -9561,6 +9628,7 @@ def _worker_gen_swap(req: SwapGenReq, cfg: dict[str, Any], doc: dict[str, Any]) 
         neg_file = _write_utf8_prompt_file("swap_neg", req.prompt_neg)
         neg_arg = f"@{neg_file}"
 
+    tela_out_path, is_staged = _prepare_render_out_path(out_path)
     plan = compile_swap_plan(
         req,
         cfg,
@@ -9569,7 +9637,7 @@ def _worker_gen_swap(req: SwapGenReq, cfg: dict[str, Any], doc: dict[str, Any]) 
         clip_dur=clip_dur,
         final_audio=final_audio,
         guide_input_path_str=str(guide_input_path),
-        out_path_str=str(out_path),
+        out_path_str=str(tela_out_path),
         prompt_arg=f"@{pfile}",
         neg_prompt_arg=neg_arg,
         is_preview=False,
@@ -9586,7 +9654,14 @@ def _worker_gen_swap(req: SwapGenReq, cfg: dict[str, Any], doc: dict[str, Any]) 
 
     eng_tag = "Viggle 视频编辑" if is_viggle_edit else ("Viggle 换人" if (req.swap_engine or "").strip().lower() == "viggle_swap" else "Tela 角色替换")
     TASKS.log(f"第 2/2 步：启动 {eng_tag} ({target_size}, 片段={clip_dur:.1f}s) ...")
-    rc = TASKS.run_cmd(plan["cmd"], env=_tela_runtime_env(cfg), capture_tela_hud=True)
+    try:
+        rc = TASKS.run_cmd(plan["cmd"], env=_tela_runtime_env(cfg), capture_tela_hud=True)
+        if rc == 0:
+            _finalize_render_out_path(tela_out_path, out_path, is_staged)
+    finally:
+        if is_staged:
+            tela_out_path.unlink(missing_ok=True)
+        guide_input_path.unlink(missing_ok=True)
     if rc != 0 or not out_path.is_file():
         raise RuntimeError(f"换人渲染失败：{TASKS.last_tela_error() or '请点击上方日志查看详情'}")
 
@@ -9661,11 +9736,12 @@ def _enqueue_render_batch(
     queued_tasks: list[dict[str, Any]] = []
     for idx, seed_val in enumerate(seeds, 1):
         item_req = req.model_copy(
+            deep=True,
             update={
                 "seed": seed_val,
                 "batch_count": 1,
                 "batch_seed_mode": req.batch_seed_mode,
-            }
+            },
         )
         title = base_title
         if total > 1:
@@ -9707,7 +9783,7 @@ def api_gen_image(req: ImageGenReq) -> dict[str, Any]:
     if not cfg.get("models_dir"):
         raise HTTPException(status_code=400, detail="请先配置模型目录")
     record_session_prompt("image", req.prompt)
-    doc = run_tela_doctor(cfg["models_dir"])
+    doc = get_cached_doctor(cfg["models_dir"], max_age=30.0) if QUEUE_CTRL.is_any_busy() else run_tela_doctor(cfg["models_dir"])
     return _enqueue_render_batch("image", req, cfg, doc, source="webui")
 
 
@@ -9717,7 +9793,7 @@ def api_gen_video(req: VideoGenReq) -> dict[str, Any]:
     if not cfg.get("models_dir"):
         raise HTTPException(status_code=400, detail="请先配置模型目录")
     record_session_prompt("video", req.prompt)
-    doc = run_tela_doctor(cfg["models_dir"])
+    doc = get_cached_doctor(cfg["models_dir"], max_age=30.0) if QUEUE_CTRL.is_any_busy() else run_tela_doctor(cfg["models_dir"])
     return _enqueue_render_batch("video", req, cfg, doc, source="webui")
 
 
@@ -9728,7 +9804,7 @@ def api_gen_swap(req: SwapGenReq) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail="请先配置模型目录")
     if (req.custom_prompt or "").strip():
         record_session_prompt("swap", req.custom_prompt)
-    doc = run_tela_doctor(cfg["models_dir"])
+    doc = get_cached_doctor(cfg["models_dir"], max_age=30.0) if QUEUE_CTRL.is_any_busy() else run_tela_doctor(cfg["models_dir"])
     return _enqueue_render_batch("swap", req, cfg, doc, source="webui")
 
 
