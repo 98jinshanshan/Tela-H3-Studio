@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Tela Studio v0.4.7 — Visual Workbench & Production Backend for sfumato-ai/tela."""
+"""Tela Studio v0.4.8 — Visual Workbench & Production Backend for sfumato-ai/tela."""
 
 from __future__ import annotations
 
@@ -91,7 +91,7 @@ from studio.mcp_server import (
     resolve_opaque_media_id,
 )
 
-STUDIO_VERSION = "0.4.7"
+STUDIO_VERSION = "0.4.8"
 RECOMMENDED_TELA_VERSION = "0.5.1"
 BEST_TELA_VERSION = "0.5.18"
 os.environ.setdefault("CUDA_DEVICE_ORDER", "PCI_BUS_ID")
@@ -5767,7 +5767,7 @@ def compile_video_plan(
         scale=float(getattr(req, "upscaler_scale", 2.0) or 2.0),
         quant=str(getattr(req, "upscaler_quant", "int8") or "int8"),
         detail=float(getattr(req, "upscaler_detail", 1.0) if getattr(req, "upscaler_detail", None) is not None else 1.0),
-        interval=15,
+        interval=int(getattr(req, "upscaler_interval", 15) if getattr(req, "upscaler_interval", None) is not None else 15),
         color_fix=str(getattr(req, "upscaler_color_fix", "lab") or "lab"),
         batch_size=0,
         overlap=0,
@@ -5780,6 +5780,17 @@ def compile_video_plan(
         doc=doc,
         conflicts=conflicts,
     )
+    if submode == "shots" and len(norm_shots) > 1 and upscaler_spec:
+        _add_conflict(
+            conflicts,
+            cid="shots_chained_upscaler_compound",
+            layer="L3",
+            severity="error",
+            hard=True,
+            message="多镜故事板模式 (`--shots`) 在引擎中会逐镜迭代输出分辨率，直接串联 `--upscaler` 会导致后续镜头被连续倍增 (2×→4×→8×)；请先以 1× 渲染合并成片，再点舞台下方「→ 2× 超分」。",
+            fix_label="关闭串联超分",
+            fix_patch={"upscaler": "off"},
+        )
     if upscaler_spec:
         cmd += ["--upscaler", upscaler_spec]
     cmd += extra_tokens
@@ -6373,7 +6384,7 @@ def compile_swap_plan(
         scale=float(getattr(req, "upscaler_scale", 2.0) or 2.0),
         quant=str(getattr(req, "upscaler_quant", "int8") or "int8"),
         detail=float(getattr(req, "upscaler_detail", 1.0) if getattr(req, "upscaler_detail", None) is not None else 1.0),
-        interval=15,
+        interval=int(getattr(req, "upscaler_interval", 15) if getattr(req, "upscaler_interval", None) is not None else 15),
         color_fix=str(getattr(req, "upscaler_color_fix", "lab") or "lab"),
         batch_size=0,
         overlap=0,
@@ -6679,7 +6690,7 @@ def compile_image_plan(
         scale=float(getattr(req, "upscaler_scale", 2.0) or 2.0),
         quant=str(getattr(req, "upscaler_quant", "int8") or "int8"),
         detail=float(getattr(req, "upscaler_detail", 1.0) if getattr(req, "upscaler_detail", None) is not None else 1.0),
-        interval=15,
+        interval=int(getattr(req, "upscaler_interval", 15) if getattr(req, "upscaler_interval", None) is not None else 15),
         color_fix=str(getattr(req, "upscaler_color_fix", "lab") or "lab"),
         batch_size=0,
         overlap=0,
@@ -7403,6 +7414,7 @@ class ImageGenReq(BaseModel):
     upscaler_scale: float = 2.0
     upscaler_quant: str = "int8"
     upscaler_detail: float = 1.0
+    upscaler_interval: int = 15
     upscaler_color_fix: str = "lab"
     upscaler_tile: int = 0
     extra_args: str = ""
@@ -7478,6 +7490,7 @@ class VideoGenReq(BaseModel):
     upscaler_scale: float = 2.0
     upscaler_quant: str = "int8"
     upscaler_detail: float = 1.0
+    upscaler_interval: int = 15
     upscaler_color_fix: str = "lab"
     upscaler_tile: int = 0
     extra_args: str = ""
@@ -7552,6 +7565,7 @@ class SwapGenReq(BaseModel):
     upscaler_scale: float = 2.0
     upscaler_quant: str = "int8"
     upscaler_detail: float = 1.0
+    upscaler_interval: int = 15
     upscaler_color_fix: str = "lab"
     upscaler_tile: int = 0
     extra_args: str = ""
@@ -9311,6 +9325,34 @@ async def api_upload_file(file: UploadFile = File(...)) -> dict[str, Any]:
     }
 
 
+def _resolve_actual_output_size(
+    out_path: Path,
+    fallback_size: str,
+    upscaler_spec: str,
+    scale: float = 2.0,
+    upscaler_family: str = "",
+) -> str:
+    """Resolves actual final output `WxH` dimensions when chained `--upscaler` ran."""
+    if not upscaler_spec:
+        return fallback_size
+    try:
+        info = probe_media_file(out_path)
+        w = int(info.get("width") or 0)
+        h = int(info.get("height") or 0)
+        if w > 0 and h > 0:
+            return f"{w}x{h}"
+    except Exception:
+        pass
+    is_relay = upscaler_family == "relayvsr" or "relayvsr" in upscaler_spec.lower()
+    eff_scale = 2.0 if is_relay else max(0.5, float(scale or 2.0))
+    m = re.match(r"^(\d+)x(\d+)$", str(fallback_size or "").strip(), re.IGNORECASE)
+    if m:
+        rw = max(1, int(round(int(m.group(1)) * eff_scale)))
+        rh = max(1, int(round(int(m.group(2)) * eff_scale)))
+        return f"{rw}x{rh}"
+    return fallback_size
+
+
 def _write_output_meta(out_path: Path, payload: dict[str, Any]) -> None:
     try:
         meta_path = out_path.with_suffix(".meta.json")
@@ -10367,13 +10409,23 @@ def _worker_gen_image(req: ImageGenReq, cfg: dict[str, Any], doc: dict[str, Any]
     if rc != 0 or not out_path.is_file():
         raise RuntimeError(f"生图失败：{TASKS.last_tela_error() or '请点击上方日志查看详情'}")
 
+    actual_size = _resolve_actual_output_size(
+        out_path,
+        size,
+        str(eff.get("upscaler") or ""),
+        float(getattr(req, "upscaler_scale", 2.0) or 2.0),
+        str(eff.get("upscaler_family") or ""),
+    )
     _write_output_meta(out_path, {
         "kind": "image",
         "created_at": datetime.datetime.now().isoformat(timespec="seconds"),
         "checkpoint": final_ckpt,
         "lora": final_lora,
         "used_h3_image_dit": is_h3_img,
-        "size": size,
+        "size": actual_size,
+        "base_size": size,
+        "upscaler": str(eff.get("upscaler") or ""),
+        "upscaler_family": str(eff.get("upscaler_family") or ""),
         "aspect": req.aspect,
         "megapixels": req.megapixels,
         "seed": req.seed,
@@ -10387,7 +10439,7 @@ def _worker_gen_image(req: ImageGenReq, cfg: dict[str, Any], doc: dict[str, Any]
         "name": out_path.name,
         "rel": out_rel,
         "output_rel": out_rel,
-        "size": size,
+        "size": actual_size,
         "used_h3_image_dit": is_h3_img,
     }
 
@@ -10529,12 +10581,22 @@ def _worker_gen_video(req: VideoGenReq, cfg: dict[str, Any], doc: dict[str, Any]
     if rc != 0 or not out_path.is_file():
         raise RuntimeError(f"视频生成失败：{TASKS.last_tela_error() or '请点击上方日志查看详情'}")
 
+    actual_size = _resolve_actual_output_size(
+        out_path,
+        target_size,
+        str(eff.get("upscaler") or ""),
+        float(getattr(req, "upscaler_scale", 2.0) or 2.0),
+        str(eff.get("upscaler_family") or ""),
+    )
     _write_output_meta(out_path, {
         "kind": "video",
         "created_at": datetime.datetime.now().isoformat(timespec="seconds"),
         "checkpoint": effective_ckpt,
         "lora": effective_lora,
-        "size": target_size,
+        "size": actual_size,
+        "base_size": target_size,
+        "upscaler": str(eff.get("upscaler") or ""),
+        "upscaler_family": str(eff.get("upscaler_family") or ""),
         "seconds": req.seconds,
         "frames": frames,
         "seed": req.seed,
@@ -10548,7 +10610,7 @@ def _worker_gen_video(req: VideoGenReq, cfg: dict[str, Any], doc: dict[str, Any]
         "name": out_path.name,
         "rel": out_rel,
         "output_rel": out_rel,
-        "size": target_size,
+        "size": actual_size,
         "seconds": req.seconds,
     }
 
@@ -10719,12 +10781,22 @@ def _worker_gen_swap(req: SwapGenReq, cfg: dict[str, Any], doc: dict[str, Any]) 
         orig_ref_path.unlink(missing_ok=True)
         raise RuntimeError(f"换人渲染失败：{TASKS.last_tela_error() or '请点击上方日志查看详情'}")
 
+    actual_size = _resolve_actual_output_size(
+        out_path,
+        target_size,
+        str(eff.get("upscaler") or ""),
+        float(getattr(req, "upscaler_scale", 2.0) or 2.0),
+        str(eff.get("upscaler_family") or ""),
+    )
     _write_output_meta(out_path, {
         "kind": "swap",
         "created_at": datetime.datetime.now().isoformat(timespec="seconds"),
         "checkpoint": final_ckpt,
         "lora": final_lora,
-        "size": target_size,
+        "size": actual_size,
+        "base_size": target_size,
+        "upscaler": str(eff.get("upscaler") or ""),
+        "upscaler_family": str(eff.get("upscaler_family") or ""),
         "duration": round(clip_dur, 1),
         "seed": req.seed,
         "prompt": final_prompt,
@@ -10738,7 +10810,7 @@ def _worker_gen_swap(req: SwapGenReq, cfg: dict[str, Any], doc: dict[str, Any]) 
         "name": out_path.name,
         "rel": out_rel,
         "output_rel": out_rel,
-        "size": target_size,
+        "size": actual_size,
     }
 
 

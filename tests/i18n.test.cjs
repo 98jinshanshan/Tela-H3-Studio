@@ -198,7 +198,7 @@ test('Beginner swap blur_mode syncs and drag-drop prevents navigation while uplo
 
 test('Storyboard Dual-Mode cleanly separates Frame+Text cuts and RefMod Pack mode plus v0.4.5 UI controls',async()=>{
   const html=read('studio/static/index.html');
-  assert.ok(html.includes('<title>Tela Studio v0.4.7</title>'));
+  assert.ok(html.includes('<title>Tela Studio v0.4.8</title>'));
   assert.ok(html.includes('id="bShotFirstDrop"')&&html.includes('id="bShotLastDrop"'));
   assert.ok(html.includes('id="pShotFirstDrop"')&&html.includes('id="pShotLastDrop"'));
   assert.ok(html.includes('id="bShotsModeSeg"')&&html.includes('id="pShotsModeSeg"'));
@@ -462,4 +462,22 @@ test('v0.4.7 upscale workspace, res_2s, RAM budget UI, object-fit:contain refs, 
   assert.equal(upObj.input_path,'/outputs/videos/demo.mp4');
   assert.equal(upObj.upscaler,'seedvr2-3b');
   assert.equal(upObj.scale,4);
+
+  // Pro pipeline upscaler steps (#pv-5, #ps-4, #pi-4), toggles & fine-tuning payload parity
+  for(const tok of ['id="pv-5"','id="ps-4"','id="pi-4"','id="pvUpToggle"','id="psUpToggle"','id="piUpToggle"']){
+    assert.ok(html.includes(tok),`missing pipeline upscaler control ${tok}`);
+  }
+  vm.runInContext("task='video';mode='pro';toggleChainedUpscale('video',true);syncChainedUpscale('video','detail',0.85);syncChainedUpscale('video','interval',12);",f.context);
+  const vUpPay=JSON.parse(vm.runInContext('JSON.stringify(buildTaskPayload(true))',f.context));
+  assert.equal(vUpPay.upscaler,'relayvsr');
+  assert.equal(vUpPay.upscaler_detail,0.85);
+  assert.equal(vUpPay.upscaler_interval,12);
+  vm.runInContext("toggleChainedUpscale('video',false);",f.context);
+  assert.equal(JSON.parse(vm.runInContext('JSON.stringify(buildTaskPayload(true))',f.context)).upscaler,'off');
+
+  vm.runInContext("task='swap';toggleChainedUpscale('swap',true);syncChainedUpscale('swap','upscaler','seedvr2-7b');syncChainedUpscale('swap','colorFix','wavelet');syncChainedUpscale('swap','tile',768);",f.context);
+  const sUpPay=JSON.parse(vm.runInContext('JSON.stringify(buildTaskPayload(true))',f.context));
+  assert.equal(sUpPay.upscaler,'seedvr2-7b');
+  assert.equal(sUpPay.upscaler_color_fix,'wavelet');
+  assert.equal(sUpPay.upscaler_tile,768);
 });

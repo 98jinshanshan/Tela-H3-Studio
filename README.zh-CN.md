@@ -1,7 +1,7 @@
-# Tela Studio v0.4.7
+# Tela Studio v0.4.8
 
 [![多语言支持 / Language Support: English · 简体中文 · 繁體中文](https://img.shields.io/badge/Language-EN%20%7C%20%E7%AE%80%E4%BD%93%20%7C%20%E7%B9%81%E9%AB%94-blue)](#多语言支持--language-support)
-[![Release: v0.4.7](https://img.shields.io/badge/Release-v0.4.7-2563EB)](https://github.com/panxxpan/Tela-H3-Studio/releases)
+[![Release: v0.4.8](https://img.shields.io/badge/Release-v0.4.8-2563EB)](https://github.com/panxxpan/Tela-H3-Studio/releases)
 [![最佳兼容引擎: tela v0.5.18 / main](https://img.shields.io/badge/Best%20Engine-tela%20v0.5.18%20%2F%20main-10B981)](https://github.com/sfumato-ai/tela/releases)
 
 [English](./README.md) | **简体中文** | [完整更新日志](./CHANGELOG.zh-CN.md)
@@ -23,7 +23,14 @@ Tela Studio 的**新手模式**和**专业模式**均支持简体中文、繁體
 - 语言切换仅影响界面显示，模型标识、用户提示词、CLI 参数和推理载荷保持完全一致。
 - 了解本地化架构、上游更新后的翻译审计流程及添加新语言的方法，请参阅[本地化文档](./docs/I18N.md)。
 
-## 最新更新（v0.4.7）
+## 最新更新（v0.4.8）
+
+- **视频生成 / 换人 / 生图管线级串联超分（方案 A · 保留独立「高清超分」页签）**：
+  - 将生成后直出超分（`--upscaler`）提升为专业模式顶部管线与主卡片独立步骤（视频生成 **`05 高清超分`**、视频换人与超清生图 **`04 高清超分`**），配备一键直出开关（自动 Hard Deload 零叠加显存）、实时分辨率预估胶囊（如 `RelayVSR 2× → 2624x1472`）与分引擎微调项（RelayVSR `detail` / `interval`；SeedVR2 `color-fix` / `tile`）。
+  - 新手模式同步展示直出超分后实际分辨率预测胶囊。
+  - 新增多镜故事板（`--shots`）直出串联超分 L3 护栏，拦截上游逐镜连乘放大（`2×→4×→8×`），并修复生成完成写入 `.meta.json` 的成片真实分辨率记录。
+
+### v0.4.7 更新要点
 
 - **原生适配上游 `tela main` RelayVSR 与 SeedVR2 高清超分**：
   - 跟进上游 [sfumato-ai/tela](https://github.com/sfumato-ai/tela) `main` 分支（`tela 0.5.18`，ABI v5）原生 `--upscaler` 能力，全面适配 **RelayVSR**（图像与视频时序 2× 超分）和 **SeedVR2**（3B/7B 扩散模型超分）。
@@ -69,7 +76,7 @@ Tela Studio 的**新手模式**和**专业模式**均支持简体中文、繁體
 
 ## 安装
 
-1. 前往 [Releases](https://github.com/panxxpan/Tela-H3-Studio/releases) 下载 `Tela-H3-Studio-v0.4.7.zip`（或点 Code → Download ZIP）并解压。
+1. 前往 [Releases](https://github.com/panxxpan/Tela-H3-Studio/releases) 下载 `Tela-H3-Studio-v0.4.8.zip`（或点 Code → Download ZIP）并解压。
 2. 把 `studio/` 文件夹、`run_tela.py` 和 `启动Tela创作中台.bat` 放进 `tela` 解压目录，与 `bin` 同级：
 
    ```text

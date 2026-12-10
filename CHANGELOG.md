@@ -6,6 +6,19 @@ All notable changes to **Tela Studio** are documented in this file.
 
 ---
 
+## v0.4.8 (2026-12-10)
+
+### Pipeline-Integrated Chained Upscaling & Guardrails
+- **Dedicated Pro Pipeline Steps (`#pv-5`, `#ps-4`, `#pi-4`)**:
+  - Promoted post-render `--upscaler` into first-class Pro pipeline rail & step cards (`05 高清超分` in Video Generation; `04 高清超分` in Character Swap and Still Image), featuring a one-click toggle switch (native zero-stacked-VRAM Hard Deload), live output resolution preview (`W×H → 2W×2H` / `4W×4H`), and full per-engine fine-tuning (**RelayVSR** `detail` + `interval`; **SeedVR2** `color-fix` + `tile`).
+  - Added Beginner mode live resolution badges (`#bSwapUpRes`, `#bVidUpRes`, `#bImgUpRes`) synchronized across Pro/Beginner workspaces, workspace preset restoration (`applyMetaParamsToWorkspace`), and quick-fix patching (`applyFixPatch`).
+  - Preserved the standalone **AI Upscale (`#tab-upscale`)** tab and stage/history `"2× Upscale"` handoff buttons for rapid cherry-picking workflows.
+- **Multi-Shot Storyboard Compound Guard & Output Metadata**:
+  - Added L3 hard conflict `shots_chained_upscaler_compound` when enabling chained `--upscaler` on multi-shot `--shots` storyboards (preventing upstream per-shot resolution compounding `2×→4×→8×`).
+  - Wired `upscaler_interval` across `ImageGenReq`, `VideoGenReq`, and `SwapGenReq`, and added `_resolve_actual_output_size()` so `.meta.json` and finished task metadata record the actual upscaled dimensions alongside `base_size`.
+
+---
+
 ## v0.4.7 (2026-12-10)
 
 ### Upstream Engine Adaptation (`sfumato-ai/tela` `main` — RelayVSR & SeedVR2)

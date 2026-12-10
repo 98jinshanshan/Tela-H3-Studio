@@ -6,6 +6,20 @@
 
 ---
 
+## v0.4.8（2026-12-10）
+
+### 管线级串联超分体验升级与防重叠加护栏
+- **视频生成 / 换人 / 生图独立超分管线步骤（保留独立「高清超分」页签）**：
+  - 将生成后直出超分（`--upscaler`）从折叠角落提升至专业模式独立管线步骤与顶部进度轨（视频生成 **`05 高清超分` `#pv-5`**、视频换人 **`04 高清超分` `#ps-4`**、超清生图 **`04 高清超分` `#pi-4`**）。
+  - 提供一键直出开关（引擎原生 Hard Deload 自动清显存接力）、实时输出像素胶囊（如 `RelayVSR 2× → 2624x1472`）及分引擎精细调参（**RelayVSR** `detail` 锐度细节与 `interval` 关键帧间隔；**SeedVR2** `color-fix` 色彩校准与 `tile` 空间分块）。
+  - 新手模式同步新增直出超分实际分辨率胶囊，并与专业模式、历史参数回填（`applyMetaParamsToWorkspace`）和冲突一键修复（`applyFixPatch`）双向互通。
+  - 保留顶部独立「高清超分」页签与舞台/画廊「→ 2× 超分」按钮，方便先 1× 抽卡再精修或处理外部素材。
+- **多镜故事板防连乘护栏与成片真实分辨率元数据**：
+  - 修复多镜故事板（`--shots`）搭配 `--upscaler` 时引擎逐镜迭代写回尺寸导致 `2×→4×→8×` 连续放大翻车的问题，新增 L3 阻断检测 `shots_chained_upscaler_compound`。
+  - 在 `ImageGenReq`、`VideoGenReq`、`SwapGenReq` 补齐 `upscaler_interval` 参数，并在生成后通过 `_resolve_actual_output_size()` 向 `.meta.json` 写入真实放大尺寸 `size` 与 `base_size`。
+
+---
+
 ## v0.4.7（2026-12-10）
 
 ### 上游引擎同步更新（跟进 `sfumato-ai/tela` `main` — RelayVSR 与 SeedVR2）

@@ -563,14 +563,14 @@ class AntiRepetitionAndReleaseV041Tests(unittest.TestCase):
         self.assertIn("多出窗口将复用原提示词", joined)
 
         root = Path(__file__).resolve().parents[1]
-        self.assertEqual(studio_app.STUDIO_VERSION, "0.4.7")
+        self.assertEqual(studio_app.STUDIO_VERSION, "0.4.8")
         self.assertEqual(studio_app.RECOMMENDED_TELA_VERSION, "0.5.1")
         self.assertEqual(studio_app.BEST_TELA_VERSION, "0.5.18")
         bat_txt = (root / "启动Tela创作中台.bat").read_text(encoding="utf-8")
-        self.assertIn("Tela Studio v0.4.7", bat_txt)
+        self.assertIn("Tela Studio v0.4.8", bat_txt)
         for loc in ("en.json", "zh-CN.json", "zh-TW.json"):
             data = json.loads((root / "studio/static/locales" / loc).read_text(encoding="utf-8"))
-            self.assertIn("v0.4.7", data["bootstrap.title"], loc)
+            self.assertIn("v0.4.8", data["bootstrap.title"], loc)
 
     def test_storyboard_shots_first_last_frame_refmod_and_ref_mutex(self):
         norm, errs = studio_app._normalize_shots_payload([
@@ -1338,7 +1338,24 @@ class ReleaseV047UpscalerAndAuditFixesTests(unittest.TestCase):
                 cfg, doc_up, is_preview=True,
             )
             self.assertIn("--upscaler", vid_plan["cmd"])
-            self.assertIn("detail=0.75", vid_plan["cmd"][vid_plan["cmd"].index("--upscaler") + 1])
+            vid_spec = vid_plan["cmd"][vid_plan["cmd"].index("--upscaler") + 1]
+            self.assertIn("detail=0.75", vid_spec)
+            self.assertIn("interval=10", vid_spec)
+
+            # Multi-shot storyboard + chained --upscaler must block compounding resolution across shots
+            multi_shot_plan = studio_app.compile_video_plan(
+                studio_app.VideoGenReq(
+                    video_submode="shots",
+                    shots=[{"prompt": "s1", "seconds": 4.0}, {"prompt": "s2", "seconds": 4.0}],
+                    upscaler="relayvsr",
+                    window_mode="off",
+                ),
+                cfg, doc_up, shots_arg="@shots.json", is_preview=True,
+            )
+            self.assertTrue(
+                any(c["id"] == "shots_chained_upscaler_compound" and c["hard"] for c in multi_shot_plan["conflicts"]),
+                multi_shot_plan["conflicts"],
+            )
 
             img_plan = studio_app.compile_image_plan(
                 studio_app.ImageGenReq(prompt="portrait", upscaler="relayvsr"),
@@ -1347,10 +1364,28 @@ class ReleaseV047UpscalerAndAuditFixesTests(unittest.TestCase):
             self.assertIn("--upscaler", img_plan["cmd"])
 
             swap_plan = studio_app.compile_swap_plan(
-                studio_app.SwapGenReq(role_image="role.png", guide_video="src.mp4", role_desc="girl", upscaler="relayvsr"),
+                studio_app.SwapGenReq(
+                    role_image="role.png", guide_video="src.mp4", role_desc="girl",
+                    upscaler="seedvr2-3b", upscaler_color_fix="wavelet", upscaler_tile=512,
+                ),
                 cfg, doc_up, is_preview=True,
             )
             self.assertIn("--upscaler", swap_plan["cmd"])
+            sw_spec = swap_plan["cmd"][swap_plan["cmd"].index("--upscaler") + 1]
+            self.assertIn("color-fix=wavelet", sw_spec)
+            self.assertIn("tile=512", sw_spec)
+
+            # _resolve_actual_output_size uses probed media size or scales fallback WxH
+            scaled_png = Path(tmp) / "scaled_out.png"
+            scaled_png.write_bytes(b"\x89PNG\r\n\x1a\n" + struct.pack(">I", 13) + b"IHDR" + struct.pack(">II", 2624, 1472) + b"\x08\x02\x00\x00\x00")
+            self.assertEqual(
+                studio_app._resolve_actual_output_size(scaled_png, "1312x736", "relayvsr_x2", 2.0, "relayvsr"),
+                "2624x1472",
+            )
+            self.assertEqual(
+                studio_app._resolve_actual_output_size(Path(tmp) / "nonexistent.mp4", "1312x736", "seedvr2-3b:x4", 4.0, "seedvr2"),
+                "5248x2944",
+            )
 
             # 5. /api/gallery supports 'upscale' kind
             out_dir = Path(tmp) / "outputs"

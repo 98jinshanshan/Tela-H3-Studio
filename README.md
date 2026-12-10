@@ -1,7 +1,7 @@
-# Tela Studio v0.4.7
+# Tela Studio v0.4.8
 
 [![Language: English | 简体中文 | 繁體中文](https://img.shields.io/badge/Language-EN%20%7C%20%E7%AE%80%E4%BD%93%20%7C%20%E7%B9%81%E9%AB%94-blue)](#language-support--多语言支持)
-[![Release: v0.4.7](https://img.shields.io/badge/Release-v0.4.7-2563EB)](https://github.com/panxxpan/Tela-H3-Studio/releases)
+[![Release: v0.4.8](https://img.shields.io/badge/Release-v0.4.8-2563EB)](https://github.com/panxxpan/Tela-H3-Studio/releases)
 [![Engine: tela v0.5.18 / main](https://img.shields.io/badge/Best%20Engine-tela%20v0.5.18%20%2F%20main-10B981)](https://github.com/sfumato-ai/tela/releases)
 
 **English** | [简体中文](./README.zh-CN.md) | [Changelog](./CHANGELOG.md)
@@ -23,7 +23,14 @@ Tela Studio is an unofficial local web workbench for [sfumato-ai/tela](https://g
 - Switching languages affects presentation only — model identifiers, user prompts, CLI flags, and generation payloads stay 100% identical.
 - See the [localization guide](./docs/I18N.md) for the i18n architecture, `tools/audit_i18n.py` maintenance workflow, and adding new languages.
 
-## What's New in v0.4.7
+## What's New in v0.4.8
+
+- **Pipeline-Integrated Chained Upscaling (Option A, while preserving the standalone AI Upscale tab)**:
+  - Promoted `--upscaler` controls out of collapsed subsections into dedicated Pro pipeline steps (**`05 AI Upscale`** for Video, **`04 AI Upscale`** for Swap and Image) with one-click toggle switches, live output resolution preview pills (e.g., `RelayVSR 2× → 2624x1472`), and engine-specific fine-tuning (**RelayVSR** `detail` + `interval`; **SeedVR2** `color-fix` + `tile`).
+  - Added live upscaled output dimension badges in Beginner mode synced across all workflows.
+  - Added an L3 guard (`shots_chained_upscaler_compound`) preventing upstream multi-shot storyboards (`--shots`) from compounding resolution repeatedly (`2×→4×→8×`) when `--upscaler` is enabled, and updated `.meta.json` / gallery metadata to record actual upscaled `size` alongside `base_size`.
+
+### Earlier in v0.4.7
 
 - **Native RelayVSR & SeedVR2 Upscaling (Upstream `tela main` Adaptation)**:
   - Adapted for upstream [sfumato-ai/tela](https://github.com/sfumato-ai/tela) `main` (`tela 0.5.18`, ABI v5) native `--upscaler` support for **RelayVSR** (2D image & temporal video super-resolution, 2×) and **SeedVR2** (3B/7B diffusion upscaler).
@@ -69,7 +76,7 @@ Tela Studio is an unofficial local web workbench for [sfumato-ai/tela](https://g
 
 ## Installation
 
-1. Download `Tela-H3-Studio-v0.4.7.zip` from [Releases](https://github.com/panxxpan/Tela-H3-Studio/releases) (or click **Code → Download ZIP**) and extract it.
+1. Download `Tela-H3-Studio-v0.4.8.zip` from [Releases](https://github.com/panxxpan/Tela-H3-Studio/releases) (or click **Code → Download ZIP**) and extract it.
 2. Copy `studio/`, `run_tela.py`, and `启动Tela创作中台.bat` into your extracted `tela` folder alongside `bin`:
 
    ```text

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Tela Studio v0.4.7</title>
+<title>Tela Studio v0.4.8</title>
 <script data-theme-init>
 (() => {
   try {
@@ -984,7 +984,7 @@
 <header class="topbar">
   <div class="top-l">
     <div class="logo">T</div>
-    <span class="brand">Tela Studio <button type="button" class="ver-tag mono" id="verTag" title="检查版本更新与最佳兼容 Tela 引擎" onclick="openModal('updateModal')">v0.4.7</button></span>
+    <span class="brand">Tela Studio <button type="button" class="ver-tag mono" id="verTag" title="检查版本更新与最佳兼容 Tela 引擎" onclick="openModal('updateModal')">v0.4.8</button></span>
     <button type="button" class="upd-pill hidden" id="topUpdPill" title="查看新版本更新详情" onclick="openModal('updateModal')"></button>
     <button class="gpu-chip" onclick="openModal('modelsModal')">
       <span class="dot" id="topDot"></span>
@@ -1196,7 +1196,10 @@
           </div>
         </div>
         <div>
-          <div class="lbl">生成后直出超分 (<code class="mono">--upscaler</code>)</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:5px;">
+            <div class="lbl" style="margin:0;">生成后直出超分 (<code class="mono">--upscaler</code>)</div>
+            <span class="badge b-blue mono" id="bSwapUpRes"></span>
+          </div>
           <select id="bSwapUpscaler" onchange="syncChainedUpscale('swap', 'upscaler', this.value)">
             <option value="off">关闭（直出原分辨率）</option>
             <option value="relayvsr">RelayVSR ×2 极速超分 (~3s)</option>
@@ -1368,7 +1371,10 @@
           </div>
         </div>
         <div>
-          <div class="lbl">生成后直出超分 (<code class="mono">--upscaler</code>)</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:5px;">
+            <div class="lbl" style="margin:0;">生成后直出超分 (<code class="mono">--upscaler</code>)</div>
+            <span class="badge b-blue mono" id="bVidUpRes"></span>
+          </div>
           <select id="bVidUpscaler" onchange="syncChainedUpscale('video', 'upscaler', this.value)">
             <option value="off">关闭（直出原分辨率）</option>
             <option value="relayvsr">RelayVSR ×2 极速超分 (~3s)</option>
@@ -1469,7 +1475,10 @@
           </div>
         </div>
         <div>
-          <div class="lbl">生成后直出超分 (<code class="mono">--upscaler</code>)</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:5px;">
+            <div class="lbl" style="margin:0;">生成后直出超分 (<code class="mono">--upscaler</code>)</div>
+            <span class="badge b-blue mono" id="bImgUpRes"></span>
+          </div>
           <select id="bImgUpscaler" onchange="syncChainedUpscale('image', 'upscaler', this.value)">
             <option value="off">关闭（直出原分辨率）</option>
             <option value="relayvsr">RelayVSR ×2 极速超分 (~1s)</option>
@@ -2036,23 +2045,71 @@
               <input type="text" class="mono" id="pvExtra" placeholder="如 --cuda-graph on" oninput="schedulePreview()" />
             </div>
           </div>
-          <div style="border-top:1px dashed var(--line);padding-top:9px;margin-top:2px;">
-            <div class="lbl">生成后直出超分 (--upscaler · 自动 Hard Deload 防爆)</div>
+        </div>
+      </section>
+
+      <section class="card collapsed" id="pv-5">
+        <div class="pipe-hd">
+          <div class="step-t"><span class="pipe-tag mono">05</span>生成后直出超分 (<code class="mono">--upscaler</code>)</div>
+          <button type="button" class="btn btn-sm" onclick="event.stopPropagation();openModal('modelsModal')">模型管家</button>
+        </div>
+        <div class="stack" style="gap:10px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--soft);">
+            <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;font-weight:600;margin:0;">
+              <input type="checkbox" id="pvUpToggle" onchange="toggleChainedUpscale('video', this.checked)" style="width:auto;margin:0;" />
+              <span>启用生成后直出超分（自动 Hard Deload 零叠加显存）</span>
+            </label>
+            <span class="badge b-blue mono" id="pvUpResBadge"></span>
+          </div>
+          <div id="pvUpBody" class="stack hidden" style="gap:9px;">
             <div class="g3">
-              <select id="pvUpscaler" onchange="syncChainedUpscale('video', 'upscaler', this.value)">
-                <option value="off">关闭</option>
-                <option value="relayvsr">RelayVSR ×2 (~3s)</option>
-                <option value="seedvr2-3b">SeedVR2 3B</option>
-                <option value="seedvr2-7b">SeedVR2 7B Sharp</option>
-              </select>
-              <select id="pvUpScale" onchange="syncChainedUpscale('video', 'scale', this.value)" title="超分倍率">
-                <option value="2" selected>2×</option>
-                <option value="4">4× (SeedVR2)</option>
-              </select>
-              <select id="pvUpQuant" onchange="syncChainedUpscale('video', 'quant', this.value)" title="超分权重精度">
-                <option value="int8" selected>INT8 / 自动 ConvRot</option>
-                <option value="bf16">BF16 原精度</option>
-              </select>
+              <div>
+                <div class="lbl">超分引擎</div>
+                <select id="pvUpscaler" onchange="syncChainedUpscale('video', 'upscaler', this.value)">
+                  <option value="off">关闭</option>
+                  <option value="relayvsr">RelayVSR ×2 (~3s)</option>
+                  <option value="seedvr2-3b">SeedVR2 3B</option>
+                  <option value="seedvr2-7b">SeedVR2 7B Sharp</option>
+                </select>
+              </div>
+              <div>
+                <div class="lbl">放大倍率</div>
+                <select id="pvUpScale" onchange="syncChainedUpscale('video', 'scale', this.value)" title="超分倍率">
+                  <option value="2" selected>2×</option>
+                  <option value="4">4× (SeedVR2)</option>
+                </select>
+              </div>
+              <div>
+                <div class="lbl">权重精度</div>
+                <select id="pvUpQuant" onchange="syncChainedUpscale('video', 'quant', this.value)" title="超分权重精度">
+                  <option value="int8" selected>INT8 / 自动 ConvRot</option>
+                  <option value="bf16">BF16 原精度</option>
+                </select>
+              </div>
+            </div>
+            <div class="g2" id="pvUpRelayOpts">
+              <div><div class="lbl">锐度细节 detail (0–1)</div><input type="number" class="mono" id="pvUpDetail" value="1.0" min="0" max="1" step="0.05" oninput="syncChainedUpscale('video', 'detail', this.value)" /></div>
+              <div><div class="lbl">关键帧间隔 interval (帧)</div><input type="number" class="mono" id="pvUpInterval" value="15" min="1" max="120" step="1" oninput="syncChainedUpscale('video', 'interval', this.value)" /></div>
+            </div>
+            <div class="g2 hidden" id="pvUpSeedOpts">
+              <div>
+                <div class="lbl">色彩校准 color-fix</div>
+                <select id="pvUpColorFix" onchange="syncChainedUpscale('video', 'colorFix', this.value)">
+                  <option value="lab" selected>lab (默认自然肤色)</option>
+                  <option value="wavelet">wavelet</option>
+                  <option value="adain">adain</option>
+                  <option value="off">off</option>
+                </select>
+              </div>
+              <div>
+                <div class="lbl">空间分块 tile (省显存)</div>
+                <select id="pvUpTile" onchange="syncChainedUpscale('video', 'tile', this.value)">
+                  <option value="0" selected>自动全图</option>
+                  <option value="512">512px</option>
+                  <option value="768">768px</option>
+                  <option value="1024">1024px</option>
+                </select>
+              </div>
             </div>
           </div>
         </div>
@@ -2351,25 +2408,6 @@
                 </select>
               </div>
             </div>
-            <div style="margin-top:9px;">
-              <div class="lbl">生成后直出超分 (--upscaler)</div>
-              <div class="g3">
-                <select id="psUpscaler" onchange="syncChainedUpscale('swap', 'upscaler', this.value)">
-                  <option value="off">关闭</option>
-                  <option value="relayvsr">RelayVSR ×2 (~3s)</option>
-                  <option value="seedvr2-3b">SeedVR2 3B</option>
-                  <option value="seedvr2-7b">SeedVR2 7B Sharp</option>
-                </select>
-                <select id="psUpScale" onchange="syncChainedUpscale('swap', 'scale', this.value)">
-                  <option value="2" selected>2×</option>
-                  <option value="4">4× (SeedVR2)</option>
-                </select>
-                <select id="psUpQuant" onchange="syncChainedUpscale('swap', 'quant', this.value)">
-                  <option value="int8" selected>INT8 / 自动 ConvRot</option>
-                  <option value="bf16">BF16 原精度</option>
-                </select>
-              </div>
-            </div>
             <div class="g2" style="margin-top:9px;">
               <div>
                 <div class="lbl">VAE 解码精度 (无接缝羽化)</div>
@@ -2389,6 +2427,73 @@
               </div>
             </div>
           </details>
+        </div>
+      </section>
+
+      <section class="card collapsed" id="ps-4">
+        <div class="pipe-hd">
+          <div class="step-t"><span class="pipe-tag mono">04</span>生成后直出超分 (<code class="mono">--upscaler</code>)</div>
+          <button type="button" class="btn btn-sm" onclick="event.stopPropagation();openModal('modelsModal')">模型管家</button>
+        </div>
+        <div class="stack" style="gap:10px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--soft);">
+            <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;font-weight:600;margin:0;">
+              <input type="checkbox" id="psUpToggle" onchange="toggleChainedUpscale('swap', this.checked)" style="width:auto;margin:0;" />
+              <span>启用生成后直出超分（自动 Hard Deload 零叠加显存）</span>
+            </label>
+            <span class="badge b-blue mono" id="psUpResBadge"></span>
+          </div>
+          <div id="psUpBody" class="stack hidden" style="gap:9px;">
+            <div class="g3">
+              <div>
+                <div class="lbl">超分引擎</div>
+                <select id="psUpscaler" onchange="syncChainedUpscale('swap', 'upscaler', this.value)">
+                  <option value="off">关闭</option>
+                  <option value="relayvsr">RelayVSR ×2 (~3s)</option>
+                  <option value="seedvr2-3b">SeedVR2 3B</option>
+                  <option value="seedvr2-7b">SeedVR2 7B Sharp</option>
+                </select>
+              </div>
+              <div>
+                <div class="lbl">放大倍率</div>
+                <select id="psUpScale" onchange="syncChainedUpscale('swap', 'scale', this.value)">
+                  <option value="2" selected>2×</option>
+                  <option value="4">4× (SeedVR2)</option>
+                </select>
+              </div>
+              <div>
+                <div class="lbl">权重精度</div>
+                <select id="psUpQuant" onchange="syncChainedUpscale('swap', 'quant', this.value)">
+                  <option value="int8" selected>INT8 / 自动 ConvRot</option>
+                  <option value="bf16">BF16 原精度</option>
+                </select>
+              </div>
+            </div>
+            <div class="g2" id="psUpRelayOpts">
+              <div><div class="lbl">锐度细节 detail (0–1)</div><input type="number" class="mono" id="psUpDetail" value="1.0" min="0" max="1" step="0.05" oninput="syncChainedUpscale('swap', 'detail', this.value)" /></div>
+              <div><div class="lbl">关键帧间隔 interval (帧)</div><input type="number" class="mono" id="psUpInterval" value="15" min="1" max="120" step="1" oninput="syncChainedUpscale('swap', 'interval', this.value)" /></div>
+            </div>
+            <div class="g2 hidden" id="psUpSeedOpts">
+              <div>
+                <div class="lbl">色彩校准 color-fix</div>
+                <select id="psUpColorFix" onchange="syncChainedUpscale('swap', 'colorFix', this.value)">
+                  <option value="lab" selected>lab (默认自然肤色)</option>
+                  <option value="wavelet">wavelet</option>
+                  <option value="adain">adain</option>
+                  <option value="off">off</option>
+                </select>
+              </div>
+              <div>
+                <div class="lbl">空间分块 tile (省显存)</div>
+                <select id="psUpTile" onchange="syncChainedUpscale('swap', 'tile', this.value)">
+                  <option value="0" selected>自动全图</option>
+                  <option value="512">512px</option>
+                  <option value="768">768px</option>
+                  <option value="1024">1024px</option>
+                </select>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
     </div>
@@ -2517,23 +2622,71 @@
             <div><div class="lbl">随机种子 (-1随机)</div><input type="number" class="mono" id="piSeed" value="-1" oninput="updateCli()" /></div>
             <div><div class="lbl">附加 CLI 参数</div><input type="text" class="mono" id="piExtra" placeholder="可选" oninput="updateCli()" /></div>
           </div>
-          <div style="border-top:1px dashed var(--line);padding-top:9px;">
-            <div class="lbl">生成后直出超分 (--upscaler)</div>
+        </div>
+      </section>
+
+      <section class="card collapsed" id="pi-4">
+        <div class="pipe-hd">
+          <div class="step-t"><span class="pipe-tag mono">04</span>生成后直出超分 (<code class="mono">--upscaler</code>)</div>
+          <button type="button" class="btn btn-sm" onclick="event.stopPropagation();openModal('modelsModal')">模型管家</button>
+        </div>
+        <div class="stack" style="gap:10px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--soft);">
+            <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;font-weight:600;margin:0;">
+              <input type="checkbox" id="piUpToggle" onchange="toggleChainedUpscale('image', this.checked)" style="width:auto;margin:0;" />
+              <span>启用生成后直出超分（自动 Hard Deload 零叠加显存）</span>
+            </label>
+            <span class="badge b-blue mono" id="piUpResBadge"></span>
+          </div>
+          <div id="piUpBody" class="stack hidden" style="gap:9px;">
             <div class="g3">
-              <select id="piUpscaler" onchange="syncChainedUpscale('image', 'upscaler', this.value)">
-                <option value="off">关闭</option>
-                <option value="relayvsr">RelayVSR ×2 (~1s)</option>
-                <option value="seedvr2-3b">SeedVR2 3B</option>
-                <option value="seedvr2-7b">SeedVR2 7B Sharp</option>
-              </select>
-              <select id="piUpScale" onchange="syncChainedUpscale('image', 'scale', this.value)">
-                <option value="2" selected>2×</option>
-                <option value="4">4× (SeedVR2)</option>
-              </select>
-              <select id="piUpQuant" onchange="syncChainedUpscale('image', 'quant', this.value)">
-                <option value="int8" selected>INT8 / 自动 ConvRot</option>
-                <option value="bf16">BF16 原精度</option>
-              </select>
+              <div>
+                <div class="lbl">超分引擎</div>
+                <select id="piUpscaler" onchange="syncChainedUpscale('image', 'upscaler', this.value)">
+                  <option value="off">关闭</option>
+                  <option value="relayvsr">RelayVSR ×2 (~1s)</option>
+                  <option value="seedvr2-3b">SeedVR2 3B</option>
+                  <option value="seedvr2-7b">SeedVR2 7B Sharp</option>
+                </select>
+              </div>
+              <div>
+                <div class="lbl">放大倍率</div>
+                <select id="piUpScale" onchange="syncChainedUpscale('image', 'scale', this.value)">
+                  <option value="2" selected>2×</option>
+                  <option value="4">4× (SeedVR2)</option>
+                </select>
+              </div>
+              <div>
+                <div class="lbl">权重精度</div>
+                <select id="piUpQuant" onchange="syncChainedUpscale('image', 'quant', this.value)">
+                  <option value="int8" selected>INT8 / 自动 ConvRot</option>
+                  <option value="bf16">BF16 原精度</option>
+                </select>
+              </div>
+            </div>
+            <div id="piUpRelayOpts">
+              <div class="lbl">锐度细节 detail (0–1)</div>
+              <input type="number" class="mono" id="piUpDetail" value="1.0" min="0" max="1" step="0.05" oninput="syncChainedUpscale('image', 'detail', this.value)" />
+            </div>
+            <div class="g2 hidden" id="piUpSeedOpts">
+              <div>
+                <div class="lbl">色彩校准 color-fix</div>
+                <select id="piUpColorFix" onchange="syncChainedUpscale('image', 'colorFix', this.value)">
+                  <option value="lab" selected>lab (默认自然肤色)</option>
+                  <option value="wavelet">wavelet</option>
+                  <option value="adain">adain</option>
+                  <option value="off">off</option>
+                </select>
+              </div>
+              <div>
+                <div class="lbl">空间分块 tile (省显存)</div>
+                <select id="piUpTile" onchange="syncChainedUpscale('image', 'tile', this.value)">
+                  <option value="0" selected>自动全图</option>
+                  <option value="512">512px</option>
+                  <option value="768">768px</option>
+                  <option value="1024">1024px</option>
+                </select>
+              </div>
             </div>
           </div>
         </div>
@@ -3521,6 +3674,7 @@ const state = {
     aspect: 'auto', mp: '0.98', durMode: 'preview_5s', startSec: 4.0,
     lora: 'auto', loraStr: 1.0, customPrompt: '',
     upscaler: 'off', upscalerScale: 2, upscalerQuant: 'int8',
+    upscalerDetail: 1.0, upscalerInterval: 15, upscalerColorFix: 'lab', upscalerTile: 0, lastUpscaler: 'relayvsr',
     outName: '', batchCount: 1, batchSeedMode: 'random'
   },
   video: {
@@ -3540,6 +3694,7 @@ const state = {
     prompt: '', aspect: '16:9', mp: '0.98', seconds: 5,
     audioMode: 'generate', lora: 'auto', loraStr: 1.0,
     upscaler: 'off', upscalerScale: 2, upscalerQuant: 'int8',
+    upscalerDetail: 1.0, upscalerInterval: 15, upscalerColorFix: 'lab', upscalerTile: 0, lastUpscaler: 'relayvsr',
     proCustomized: false,
     outName: '', batchCount: 1, batchSeedMode: 'random'
   },
@@ -3552,6 +3707,7 @@ const state = {
     refmods: [],
     prompt: '', aspect: '9:16', mp: '4mp', lora: 'none', loraStr: 0.8,
     upscaler: 'off', upscalerScale: 2, upscalerQuant: 'int8',
+    upscalerDetail: 1.0, upscalerInterval: 15, upscalerColorFix: 'lab', upscalerTile: 0, lastUpscaler: 'relayvsr',
     outName: '', batchCount: 1, batchSeedMode: 'random'
   },
   upscale: {
@@ -3631,7 +3787,7 @@ async function apiJson(url, opts = {}) {
 async function loadStatus() {
   try {
     appStatus = await apiJson('/api/status');
-    document.getElementById('verTag').textContent = 'v' + (appStatus.version || '0.4.7');
+    document.getElementById('verTag').textContent = 'v' + (appStatus.version || '0.4.8');
     const wasBooted = !!window._booted;
     const savedUiMode = appStatus.config?.user_ui_mode;
     if (savedUiMode && !wasBooted) mode = savedUiMode === 'pro' ? 'pro' : 'beginner';
@@ -4230,17 +4386,20 @@ function renderProRail() {
       ['01', '流派与底座', '配方 · DiT · LoRA', 'pv-1'],
       ['02', '素材与剧本', '参考 · AI写词 · 音轨', 'pv-2'],
       ['03', '画布与滑窗', '官方像素 · 长视频', 'pv-3'],
-      ['04', '采样与防冲突', 'Sigmas · Spark · 实验', 'pv-4']
+      ['04', '采样与防冲突', 'Sigmas · Spark · 实验', 'pv-4'],
+      ['05', '高清超分', 'RelayVSR · SeedVR2 · 直出', 'pv-5']
     ],
     swap: [
       ['01', '换人/编辑引擎', 'Ref2VA · Viggle · 缓存', 'ps-1'],
       ['02', '素材与指令', '角色 · 锚点 · AI识别', 'ps-2'],
-      ['03', '画幅与防爆', '滑窗 · 试片 · 羽化VAE', 'ps-3']
+      ['03', '画幅与防爆', '滑窗 · 试片 · 羽化VAE', 'ps-3'],
+      ['04', '高清超分', 'RelayVSR · SeedVR2 · 直出', 'ps-4']
     ],
     image: [
       ['01', '生图底座', 'H3-Image · 2D VAE', 'pi-1'],
       ['02', '画面与参考图', 'AI写词 · 1–9张合拍', 'pi-2'],
-      ['03', '像素与采样', '4K/5K · 步数 · 种子', 'pi-3']
+      ['03', '像素与采样', '4K/5K · 步数 · 种子', 'pi-3'],
+      ['04', '高清超分', 'RelayVSR · SeedVR2 · 直出', 'pi-4']
     ],
     upscale: [
       ['01', '输入与引擎', 'RelayVSR · SeedVR2', 'pu-1'],
@@ -4319,6 +4478,8 @@ function updateStepSummaries() {
   if (state.swap.extraRefs?.length) swapMatParts.push(`+${state.swap.extraRefs.length}图`);
   setCardSummary('ps-2', swapMatParts.join(' · '));
   setCardSummary('ps-3', `${state.swap.aspect || 'auto'} · ${state.swap.mp || '0.5'}MP · ${state.swap.durMode === 'preview_5s' ? '5s试片' : '全长'}`);
+  const swUp = _calcUpscaledSizeLabel('swap');
+  setCardSummary('ps-4', swUp.enabled ? `${swUp.engLabel} ${swUp.scale}× → ${swUp.outSize}` : `关闭 · ${swUp.baseSize}`);
 
   // Video cards
   const activeR = recipes.find(r => r.id === activeRecipeId);
@@ -4345,6 +4506,8 @@ function updateStepSummaries() {
   const pvStepTxt = pvKnotPts >= 2 ? `${pvKnotPts - 1}步(Sigmas)` : (pvSteps > 0 ? `${pvSteps}步` : '自动步');
   const pvCfg = document.getElementById('pvCfg')?.value || '1.0';
   setCardSummary('pv-4', `${pvSamp} · ${pvStepTxt} · CFG ${pvCfg}`);
+  const vidUp = _calcUpscaledSizeLabel('video');
+  setCardSummary('pv-5', vidUp.enabled ? `${vidUp.engLabel} ${vidUp.scale}× → ${vidUp.outSize}` : `关闭 · ${vidUp.baseSize}`);
 
   // Image cards
   const piCkpt = document.getElementById('piCkpt')?.value || 'auto';
@@ -4353,6 +4516,8 @@ function updateStepSummaries() {
   setCardSummary('pi-2', `${imgRefsCnt ? `参考 ${imgRefsCnt}图 · ` : ''}${state.image.prompt?.trim() ? '提示词 ✓' : '待写词'}`);
   const iSize = IMAGE_SIZES[`${state.image.aspect}|${state.image.mp}`] || '';
   setCardSummary('pi-3', `${iSize ? iSize + ' · ' : ''}${(state.image.mp || '4mp').toUpperCase()}`);
+  const imgUp = _calcUpscaledSizeLabel('image');
+  setCardSummary('pi-4', imgUp.enabled ? `${imgUp.engLabel} ${imgUp.scale}× → ${imgUp.outSize}` : `关闭 · ${imgUp.baseSize}`);
 
   // Upscale cards
   const u = state.upscale;
@@ -4593,6 +4758,7 @@ function syncSwapField(field, val) {
   document.getElementById('pSwapSizePill').textContent = `${state.swap.aspect === 'auto' ? '自动(' + aspShow + ')' : aspShow} · ${px}`;
   updateSwapPinsHint();
   updateSwapCustomPreview();
+  _refreshChainedUpscaleUi('swap');
   refreshOom();
   updateCli();
 }
@@ -5277,6 +5443,7 @@ function syncVidField(field, val, opts = {}) {
   if (bSnap) bSnap.textContent = `→ ${f}f (${realSec}s)`;
   document.getElementById('pvGeoInfo').textContent = `${sz} · ${state.video.mp}MP · ${f} 帧 (${realSec}s)`;
   document.getElementById('pVidCustomFramesLbl').textContent = `目标 ${state.video.seconds}s → 贴合最近 17k+5 网格：${f} 帧 (实际 ${realSec}s)`;
+  _refreshChainedUpscaleUi('video');
   schedulePreview();
 }
 
@@ -5295,33 +5462,124 @@ function syncImgField(field, val) {
   const sz = getImageSize(state.image.aspect, state.image.mp);
   document.getElementById('bImgSizePill').textContent = sz;
   document.getElementById('pImgSizePill').textContent = `${state.image.aspect} · ${state.image.mp.toUpperCase()} (${sz})`;
+  _refreshChainedUpscaleUi('image');
   schedulePreview();
 }
 
-function syncChainedUpscale(kind, field, val) {
+function _calcUpscaledSizeLabel(kind) {
+  const st = state[kind] || {};
+  let baseSize = '1312x736';
+  if (kind === 'swap') {
+    const aspShow = st.aspect === 'auto' ? (st.vidMeta?.suggested_aspect || '9:16') : st.aspect;
+    baseSize = getVideoSize(aspShow, st.mp || '0.98');
+  } else if (kind === 'video') {
+    baseSize = getVideoSize(st.aspect || '16:9', st.mp || '0.98');
+  } else if (kind === 'image') {
+    baseSize = getImageSize(st.aspect || '9:16', st.mp || '4mp');
+  }
+  const up = String(st.upscaler || 'off').trim();
+  const low = up.toLowerCase();
+  const enabled = !!up && low !== 'off' && low !== 'none';
+  const isRelay = !low.includes('seedvr2');
+  const scale = isRelay ? 2 : (Number(st.upscalerScale) || 2);
+  let outSize = baseSize;
+  const m = String(baseSize).match(/^(\d+)x(\d+)$/i);
+  if (enabled && m) {
+    outSize = `${Math.round(Number(m[1]) * scale)}x${Math.round(Number(m[2]) * scale)}`;
+  }
+  const engLabel = low.includes('seedvr2-7b') ? 'SeedVR2 7B' : (low.includes('seedvr2') ? 'SeedVR2 3B' : 'RelayVSR');
+  return { enabled, baseSize, outSize, scale, isRelay, engLabel };
+}
+
+function _refreshChainedUpscaleUi(kind) {
   const st = state[kind];
   if (!st) return;
-  if (field === 'upscaler') st.upscaler = String(val || 'off');
-  else if (field === 'scale') st.upscalerScale = Number(val) || 2;
-  else if (field === 'quant') st.upscalerQuant = String(val || 'int8');
-  const mapIds = {
-    swap: { upscaler: ['bSwapUpscaler', 'psUpscaler'], scale: ['psUpScale'], quant: ['psUpQuant'] },
-    video: { upscaler: ['bVidUpscaler', 'pvUpscaler'], scale: ['pvUpScale'], quant: ['pvUpQuant'] },
-    image: { upscaler: ['bImgUpscaler', 'piUpscaler'], scale: ['piUpScale'], quant: ['piUpQuant'] }
+  const cfgMap = {
+    swap: { bRes: 'bSwapUpRes', toggle: 'psUpToggle', badge: 'psUpResBadge', body: 'psUpBody', scale: 'psUpScale', relay: 'psUpRelayOpts', seed: 'psUpSeedOpts' },
+    video: { bRes: 'bVidUpRes', toggle: 'pvUpToggle', badge: 'pvUpResBadge', body: 'pvUpBody', scale: 'pvUpScale', relay: 'pvUpRelayOpts', seed: 'pvUpSeedOpts' },
+    image: { bRes: 'bImgUpRes', toggle: 'piUpToggle', badge: 'piUpResBadge', body: 'piUpBody', scale: 'piUpScale', relay: 'piUpRelayOpts', seed: 'piUpSeedOpts' }
   }[kind];
-  if (mapIds?.[field]) {
-    const v = field === 'scale' ? String(st.upscalerScale) : (field === 'quant' ? st.upscalerQuant : st.upscaler);
-    mapIds[field].forEach(id => { const el = document.getElementById(id); if (el) el.value = v; });
+  if (!cfgMap) return;
+  const info = _calcUpscaledSizeLabel(kind);
+  const tEl = document.getElementById(cfgMap.toggle);
+  if (tEl) tEl.checked = info.enabled;
+  const bBody = document.getElementById(cfgMap.body);
+  if (bBody) bBody.classList.toggle('hidden', !info.enabled);
+  const txt = info.enabled ? `${info.engLabel} ${info.scale}× → ${info.outSize}` : `直出 ${info.baseSize}`;
+  const bResEl = document.getElementById(cfgMap.bRes);
+  if (bResEl) {
+    bResEl.textContent = txt;
+    bResEl.className = `badge mono ${info.enabled ? 'b-green' : 'b-blue'}`;
   }
-  const scaleIds = { swap: 'psUpScale', video: 'pvUpScale', image: 'piUpScale' };
-  const sEl = document.getElementById(scaleIds[kind]);
-  if (sEl && String(st.upscaler || '').startsWith('relay')) {
+  const pResEl = document.getElementById(cfgMap.badge);
+  if (pResEl) {
+    pResEl.textContent = txt;
+    pResEl.className = `badge mono ${info.enabled ? 'b-green' : 'b-blue'}`;
+  }
+  const rEl = document.getElementById(cfgMap.relay);
+  const sdEl = document.getElementById(cfgMap.seed);
+  if (rEl) rEl.classList.toggle('hidden', !info.isRelay);
+  if (sdEl) sdEl.classList.toggle('hidden', info.isRelay);
+  const sEl = document.getElementById(cfgMap.scale);
+  if (sEl && info.enabled && info.isRelay) {
     st.upscalerScale = 2;
     sEl.value = '2';
     sEl.disabled = true;
   } else if (sEl) {
     sEl.disabled = false;
   }
+  updateStepSummaries();
+}
+
+function toggleChainedUpscale(kind, enabled) {
+  const st = state[kind];
+  if (!st) return;
+  if (enabled) {
+    const next = (st.upscaler && st.upscaler !== 'off') ? st.upscaler : (st.lastUpscaler || 'relayvsr');
+    syncChainedUpscale(kind, 'upscaler', next);
+  } else {
+    syncChainedUpscale(kind, 'upscaler', 'off');
+  }
+}
+
+function syncChainedUpscale(kind, field, val) {
+  const st = state[kind];
+  if (!st) return;
+  if (field === 'upscaler') {
+    const v = String(val || 'off');
+    if (v !== 'off') st.lastUpscaler = v;
+    st.upscaler = v;
+  } else if (field === 'scale') st.upscalerScale = Number(val) || 2;
+  else if (field === 'quant') st.upscalerQuant = String(val || 'int8');
+  else if (field === 'detail') {
+    const n = Number(val);
+    st.upscalerDetail = Math.max(0, Math.min(1, Number.isFinite(n) ? n : 1.0));
+  } else if (field === 'interval') {
+    st.upscalerInterval = Math.max(1, Math.min(120, Math.round(Number(val) || 15)));
+  } else if (field === 'colorFix') st.upscalerColorFix = String(val || 'lab');
+  else if (field === 'tile') st.upscalerTile = Math.max(0, Math.round(Number(val) || 0));
+
+  const mapIds = {
+    swap: { upscaler: ['bSwapUpscaler', 'psUpscaler'], scale: ['psUpScale'], quant: ['psUpQuant'], detail: ['psUpDetail'], interval: ['psUpInterval'], colorFix: ['psUpColorFix'], tile: ['psUpTile'] },
+    video: { upscaler: ['bVidUpscaler', 'pvUpscaler'], scale: ['pvUpScale'], quant: ['pvUpQuant'], detail: ['pvUpDetail'], interval: ['pvUpInterval'], colorFix: ['pvUpColorFix'], tile: ['pvUpTile'] },
+    image: { upscaler: ['bImgUpscaler', 'piUpscaler'], scale: ['piUpScale'], quant: ['piUpQuant'], detail: ['piUpDetail'], colorFix: ['piUpColorFix'], tile: ['piUpTile'] }
+  }[kind];
+  if (mapIds?.[field]) {
+    const vMap = {
+      upscaler: st.upscaler,
+      scale: String(st.upscalerScale),
+      quant: st.upscalerQuant,
+      detail: String(st.upscalerDetail),
+      interval: String(st.upscalerInterval),
+      colorFix: st.upscalerColorFix,
+      tile: String(st.upscalerTile)
+    };
+    mapIds[field].forEach(id => {
+      const el = document.getElementById(id);
+      if (el && document.activeElement !== el) el.value = vMap[field];
+    });
+  }
+  _refreshChainedUpscaleUi(kind);
   schedulePreview();
 }
 
@@ -7049,6 +7307,10 @@ function buildTaskPayload(forSubmit = false) {
       upscaler: state.swap.upscaler || 'off',
       upscaler_scale: Number(state.swap.upscalerScale) || 2,
       upscaler_quant: state.swap.upscalerQuant || 'int8',
+      upscaler_detail: Number.isFinite(Number(state.swap.upscalerDetail)) ? Number(state.swap.upscalerDetail) : 1.0,
+      upscaler_interval: Number(state.swap.upscalerInterval) || 15,
+      upscaler_color_fix: state.swap.upscalerColorFix || 'lab',
+      upscaler_tile: Number(state.swap.upscalerTile) || 0,
       extra_args: isPro ? document.getElementById('psExtra').value : '',
       expert_override: isPro && expertOverride
     };
@@ -7163,6 +7425,10 @@ function buildTaskPayload(forSubmit = false) {
       upscaler: state.video.upscaler || 'off',
       upscaler_scale: Number(state.video.upscalerScale) || 2,
       upscaler_quant: state.video.upscalerQuant || 'int8',
+      upscaler_detail: Number.isFinite(Number(state.video.upscalerDetail)) ? Number(state.video.upscalerDetail) : 1.0,
+      upscaler_interval: Number(state.video.upscalerInterval) || 15,
+      upscaler_color_fix: state.video.upscalerColorFix || 'lab',
+      upscaler_tile: Number(state.video.upscalerTile) || 0,
       extra_args: isPro ? document.getElementById('pvExtra').value : '',
       expert_override: isPro && expertOverride
     };
@@ -7198,6 +7464,10 @@ function buildTaskPayload(forSubmit = false) {
     upscaler: state.image.upscaler || 'off',
     upscaler_scale: Number(state.image.upscalerScale) || 2,
     upscaler_quant: state.image.upscalerQuant || 'int8',
+    upscaler_detail: Number.isFinite(Number(state.image.upscalerDetail)) ? Number(state.image.upscalerDetail) : 1.0,
+    upscaler_interval: Number(state.image.upscalerInterval) || 15,
+    upscaler_color_fix: state.image.upscalerColorFix || 'lab',
+    upscaler_tile: Number(state.image.upscalerTile) || 0,
     extra_args: isPro ? document.getElementById('piExtra').value : '',
     expert_override: isPro && expertOverride
   };
@@ -7263,6 +7533,10 @@ async function applyFixPatch(patch) {
     if (patch.upscaler != null) syncChainedUpscale('video', 'upscaler', patch.upscaler);
     if (patch.upscaler_scale != null) syncChainedUpscale('video', 'scale', patch.upscaler_scale);
     if (patch.upscaler_quant != null) syncChainedUpscale('video', 'quant', patch.upscaler_quant);
+    if (patch.upscaler_detail != null) syncChainedUpscale('video', 'detail', patch.upscaler_detail);
+    if (patch.upscaler_interval != null) syncChainedUpscale('video', 'interval', patch.upscaler_interval);
+    if (patch.upscaler_color_fix != null) syncChainedUpscale('video', 'colorFix', patch.upscaler_color_fix);
+    if (patch.upscaler_tile != null) syncChainedUpscale('video', 'tile', patch.upscaler_tile);
     if (patch.ai_split_beats != null) {
       await aiVideoPrompt(null, { forceBeats: Number(patch.ai_split_beats) });
     }
@@ -7292,6 +7566,10 @@ async function applyFixPatch(patch) {
     if (patch.upscaler != null) syncChainedUpscale('swap', 'upscaler', patch.upscaler);
     if (patch.upscaler_scale != null) syncChainedUpscale('swap', 'scale', patch.upscaler_scale);
     if (patch.upscaler_quant != null) syncChainedUpscale('swap', 'quant', patch.upscaler_quant);
+    if (patch.upscaler_detail != null) syncChainedUpscale('swap', 'detail', patch.upscaler_detail);
+    if (patch.upscaler_interval != null) syncChainedUpscale('swap', 'interval', patch.upscaler_interval);
+    if (patch.upscaler_color_fix != null) syncChainedUpscale('swap', 'colorFix', patch.upscaler_color_fix);
+    if (patch.upscaler_tile != null) syncChainedUpscale('swap', 'tile', patch.upscaler_tile);
     if (patch.extra_args != null) document.getElementById('psExtra').value = patch.extra_args;
   } else {
     if (patch.checkpoint != null) document.getElementById('piCkpt').value = patch.checkpoint;
@@ -7303,6 +7581,9 @@ async function applyFixPatch(patch) {
     if (patch.upscaler != null) syncChainedUpscale('image', 'upscaler', patch.upscaler);
     if (patch.upscaler_scale != null) syncChainedUpscale('image', 'scale', patch.upscaler_scale);
     if (patch.upscaler_quant != null) syncChainedUpscale('image', 'quant', patch.upscaler_quant);
+    if (patch.upscaler_detail != null) syncChainedUpscale('image', 'detail', patch.upscaler_detail);
+    if (patch.upscaler_color_fix != null) syncChainedUpscale('image', 'colorFix', patch.upscaler_color_fix);
+    if (patch.upscaler_tile != null) syncChainedUpscale('image', 'tile', patch.upscaler_tile);
     if (patch.extra_args != null) document.getElementById('piExtra').value = patch.extra_args;
   }
   toast('已一键修复参数冲突');
@@ -8272,6 +8553,10 @@ function applyMetaParamsToWorkspace(kind, p) {
     syncChainedUpscale('video', 'upscaler', p.upscaler || 'off');
     if (p.upscaler_scale != null) syncChainedUpscale('video', 'scale', p.upscaler_scale);
     if (p.upscaler_quant != null) syncChainedUpscale('video', 'quant', p.upscaler_quant);
+    if (p.upscaler_detail != null) syncChainedUpscale('video', 'detail', p.upscaler_detail);
+    if (p.upscaler_interval != null) syncChainedUpscale('video', 'interval', p.upscaler_interval);
+    if (p.upscaler_color_fix != null) syncChainedUpscale('video', 'colorFix', p.upscaler_color_fix);
+    if (p.upscaler_tile != null) syncChainedUpscale('video', 'tile', p.upscaler_tile);
     if (p.extra_args != null) document.getElementById('pvExtra').value = p.extra_args;
     activeRecipeId = '';
     state.video.proCustomized = true;
@@ -8320,6 +8605,9 @@ function applyMetaParamsToWorkspace(kind, p) {
     syncChainedUpscale('image', 'upscaler', p.upscaler || 'off');
     if (p.upscaler_scale != null) syncChainedUpscale('image', 'scale', p.upscaler_scale);
     if (p.upscaler_quant != null) syncChainedUpscale('image', 'quant', p.upscaler_quant);
+    if (p.upscaler_detail != null) syncChainedUpscale('image', 'detail', p.upscaler_detail);
+    if (p.upscaler_color_fix != null) syncChainedUpscale('image', 'colorFix', p.upscaler_color_fix);
+    if (p.upscaler_tile != null) syncChainedUpscale('image', 'tile', p.upscaler_tile);
     if (p.extra_args != null) document.getElementById('piExtra').value = p.extra_args;
     schedulePreview(true);
   } else if (kind === 'swap') {
@@ -8383,6 +8671,10 @@ function applyMetaParamsToWorkspace(kind, p) {
     syncChainedUpscale('swap', 'upscaler', p.upscaler || 'off');
     if (p.upscaler_scale != null) syncChainedUpscale('swap', 'scale', p.upscaler_scale);
     if (p.upscaler_quant != null) syncChainedUpscale('swap', 'quant', p.upscaler_quant);
+    if (p.upscaler_detail != null) syncChainedUpscale('swap', 'detail', p.upscaler_detail);
+    if (p.upscaler_interval != null) syncChainedUpscale('swap', 'interval', p.upscaler_interval);
+    if (p.upscaler_color_fix != null) syncChainedUpscale('swap', 'colorFix', p.upscaler_color_fix);
+    if (p.upscaler_tile != null) syncChainedUpscale('swap', 'tile', p.upscaler_tile);
     if (p.extra_args != null) document.getElementById('psExtra').value = p.extra_args;
     schedulePreview(true);
   }
@@ -9538,7 +9830,7 @@ function syncUpdateMetaFromStatus() {
     updateInfo = {
       ok: null,
       status: 'idle',
-      current_version: u.current_version || appStatus.version || '0.4.7',
+      current_version: u.current_version || appStatus.version || '0.4.8',
       latest_version: '',
       update_available: false,
       git_managed: !!u.git_managed,
@@ -9588,7 +9880,7 @@ function renderTopUpdatePill() {
 function renderUpdateModal() {
   const info = updateInfo || {};
   const localMeta = appStatus?.update || {};
-  const curVer = info.current_version || localMeta.current_version || appStatus?.version || '0.4.7';
+  const curVer = info.current_version || localMeta.current_version || appStatus?.version || '0.4.8';
   const latVer = info.latest_version || '';
   const avail = !!info.update_available;
   const skipped = !!info.skipped;
