@@ -22,7 +22,19 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 UPDATE_RESTART_EXIT_CODE = 42
 
 
+def _ensure_utf8_stdio() -> None:
+    os.environ["PYTHONUTF8"] = "1"
+    os.environ["PYTHONIOENCODING"] = "utf-8"
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            if hasattr(stream, "reconfigure"):
+                stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+
+
 def _ensure_root_path() -> None:
+    _ensure_utf8_stdio()
     if ROOT not in sys.path:
         sys.path.insert(0, ROOT)
     try:
@@ -54,8 +66,11 @@ def _apply_staged_update() -> int:
     updater_py = Path(ROOT) / "studio" / "updater.py"
     if not updater_py.is_file():
         return 1
+    env = os.environ.copy()
+    env["PYTHONUTF8"] = "1"
+    env["PYTHONIOENCODING"] = "utf-8"
     cmd = [sys.executable, str(updater_py), "--apply", "--root", ROOT]
-    proc = subprocess.run(cmd, cwd=ROOT)
+    proc = subprocess.run(cmd, cwd=ROOT, env=env)
     return int(proc.returncode)
 
 
@@ -63,6 +78,8 @@ def _run_supervisor(extra_args: list[str]) -> int:
     _ensure_root_path()
     env = os.environ.copy()
     env["TELA_SUPERVISED"] = "1"
+    env["PYTHONUTF8"] = "1"
+    env["PYTHONIOENCODING"] = "utf-8"
     if not env.get("TELA_PORT"):
         env["TELA_PORT"] = str(_pick_free_port(17860))
 

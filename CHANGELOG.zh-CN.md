@@ -6,6 +6,52 @@
 
 ---
 
+## v0.4.11（2026-12-11）
+
+### 官方 H3 写词 Skill、GBK↔UTF-8 修复、21:9 画幅、无限多 LoRA、故事板拆镜/重抽、调度器预设与日志自动滚动修复
+- **随项目内置官方 MiniMax-H3 写词规范 Skill（[Issue #25](https://github.com/panxxpan/Tela-H3-Studio/issues/25)）**：
+  - 新增 `studio/skills/h3-prompt-writing/`（`SKILL.md`、`references/base-en.txt`、`references/ref-en.txt`），严格基于 `Path(__file__).resolve().parent` 加载，不依赖用户目录或运行时外链下载。
+  - 新增统一写词路由、Prompt 构建与校验模块 `studio/h3_prompt_skill.py`，由 `/api/ai-write-prompt` 与 `/api/polish-prompt` 共用：
+    - `T2VA / I2VA / FL2VA / L2VA`（含 FL2VA 按图数与 `frame_role` 动态识别）仅注入 `base-en.txt`；`video_multiref` 与 `swap + h3_6section` 仅注入 `ref-en.txt`；`H3-Image`、`viggle_edit`、精简换人及「AI 识别」严格不加载 H3 视频 Skill。
+    - 统一设置 `max_tokens=3000`，对字段顺序、首尾帧对齐行、禁止 Markdown 代码块与 `||` 分窗数量执行严格校验，首次不合格自动带错误详情重试 1 次；重试仍不合格则在返回值 `h3_validation` 与前端 Toast 明确提示。
+    - 任一 Skill 文件缺失/为空/编码损坏时直接返回 HTTP 500 明确报错，绝不静默降级；响应返回 `skill_id`、`h3_input_mode`、`h3_guide`、`h3_validation` 便于排障。
+- **中文 Windows GBK（CP936）↔ UTF-8 全链路兼容修复（[Issue #27](https://github.com/panxxpan/Tela-H3-Studio/issues/27)）**：
+  - 在 `启动Tela创作中台.bat`、`studio/bootstrap.ps1`、`run_tela.py`、`studio/updater.py` 与 `studio/app.py` 全链路强制启用 `chcp 65001`、`PYTHONUTF8=1`、`PYTHONIOENCODING=utf-8` 与 UTF-8 标准流。
+  - 为用户配置/配方/提示词读取及 `studio/mcp_server.py` 防火墙命令输出补齐 UTF-8 → GB18030 安全解码。
+  - 对所有含中文/非 ASCII 字符的 CLI 路径（`--ref`、`--first-frame`、`--last-frame`、`--mask`、`--audio`、`--canvas`、`-i` 等）自动做纯 ASCII 临时中转，并对故事板 `@shots` JSON 启用 `ensure_ascii=True` + 纯 ASCII UTF-8 `@file` 提示词落盘，彻底规避 `tela <= v0.5.18` 在中文 Windows 下的 CP936 编码崩溃。
+  - 最佳兼容引擎同步至 **`tela v0.5.19`**，并在失败日志分析中新增 GBK/UTF-8 编码错误定位提示。
+- **21:9 超宽电影画幅支持（[PR #28](https://github.com/panxxpan/Tela-H3-Studio/pull/28)）**：
+  - 为视频生成 / 换人全 8 档像素（`0.38`–`2.0MP`）与超清生图 3 档（`4mp`/`8mp`/`16mp`）补齐 32 倍数对齐的 `21:9` 分辨率表、素材比例自动识别（`ratio >= 2.05`）、MCP 工具说明与三语界面选项，感谢 **[@pokedo0](https://github.com/pokedo0)**。
+- **无限叠串多 LoRA 支持（[Issue #23](https://github.com/panxxpan/Tela-H3-Studio/issues/23)）**：
+  - 新增 `_normalize_extra_loras()` 与多 `--lora file:strength` 连续透传，支持视频、换人与生图三大工作台动态追加任意数量 LoRA（独立权重与 `auto`/`branch`/`fold`/`ref` 模式），兼容已有 `lora2` 字段并新增多加速 LoRA 叠串 L3 防呆提示。
+- **故事板逐镜抽卡、尾帧串联、自动拆镜与无损拼接（[Issue #13](https://github.com/panxxpan/Tela-H3-Studio/issues/13)）**：
+  - 支持在故事板卡片直接触发**单抽本镜 / 重抽本镜**、一键提取上一镜尾帧接入当前镜首帧，并展示逐镜已出片状态。
+  - 新增 `_split_storyboard_video_by_shots()`（由 `shots_split_export` 控制）按 24fps 累计帧边界将整条故事板成片自动拆分为独立单镜 `.mp4` 与 `.meta.json`；新增 `POST /api/storyboard/concat` 一键流拷贝拼接（不兼容时自动平滑重编码兜底）。
+- **调度器预设、`--knots` 生成、专家模式持久化、配方全保真与子模式引导（[Issue #26](https://github.com/panxxpan/Tela-H3-Studio/issues/26)）**：
+  - 新增 `generate_scheduler_knots()` 与前端 `computeSchedulerKnots()`，支持 `linear`、`simple`、`sgm_uniform`、`karras`、`beta` 五种预设一键生成严格递减 `--knots`（同时保留手动微调 Custom Knots）。
+  - 通过 `/api/settings` 持久化保存「自由实验模式（`expert_override_default`）」，修复自定义配方（`applyRecipe` / `saveCurrentAsRecipe`）完整还原底层模型、定量与 LoRA 模式、`extra_loras`、`steps` 与 `scheduler_preset`，并在视频子模式区增加一行场景选择引导。
+- **实时日志自动滚动修复与发布包完整性加固**：
+  - 通过 `overflow-anchor: none`、上翻自动暂停跟踪（`logAutoScroll`）+「↓ 跳到底部」悬浮按钮、`requestAnimationFrame` 展开/跨弹窗挂载重对齐及 2,000 行 DOM 上限（`MAX_TERM_LINES`），彻底解决长任务日志停滞与回看跳回底部的问题。
+  - `tools/build_release.py` 构建后自动调用 `studio.updater.validate_update_archive()` 作为强门禁（并新增 `--verify <zip>` 校验参数），杜绝 `studio_config.json` 或 `__pycache__` 混入发布包，并对 H3 写词 Skill 四件套实施原子完整性校验。
+
+---
+
+## v0.4.9（2026-12-10）
+
+### 自定义时长修复与 Studio ↔ `tela` 全链路深度审计
+- **视频自定义时长（`durCustomMode`）修复**：
+  - 引入显式 `durCustomMode` 状态标志与 `syncVidField('seconds', ..., { keepCustom: true })`，彻底修复选择「自定义秒数」后输入过程（含清空重输、偶合预设秒数或含小数输入）触发下拉框自动回弹并隐藏输入框的 Bug。
+- **核心 CLI 编译与路径解析对齐**：
+  - **局部重绘（Inpaint）`--frames` 自动对齐底图时长**：上传 `--canvas` 底板视频后自动按画布真实帧数对齐 `17k+5` / `4k+1` 网格，不再退回默认 5 秒。
+  - **ComfyUI 回退模型库与环境透传**：在 `render`、`quantize`、`refmod` 子进程统一保留 `TELA_MODELS`，存在外部 ComfyUI 共享目录时省略 `--models` 以免遮蔽多目录发现；显式输出 `--cuda-graph auto` 对齐 UI 默认值。
+  - **VAE 与文本编码器精度解析**：强制 `--video-vae-decode` 先于 `--quant vae-video-dec=...` 输出避免路径被覆盖；新增 `_resolve_auto_text_encoder_cli` 修正全局 `text_quant` 与兼容项 `text_int4` 解析优先级；文本编码器改为全键扫描区分 BF16 与 INT8 权重；`_worker_build_refmod()` 补齐显存/内存预算与配置对齐。
+- **独立超分、故事板、换人与设置加固**：
+  - **独立超分全链路打通与面板净化**：统一 `task_queue.py`、`mcp_server.py` 与历史记录/画廊的 `output_path` 传递与尾帧续拍支持；对齐 SeedVR2 默认修饰参数（`overlap=2`、`tile-overlap=64`、`noise=1.0`，且 `0` 值不再被吞掉）与 F32 权重 `quant=bf16` 支持；优化独立超分 Preflight 弹窗仅展示超分专属标签。
+  - **故事板与换人护栏**：完整保留逐镜 `frames` / `seed` / `cfg` / `lora` / `sampler` / `steps` / `knots` / `shift` / `ref`，规范化标量 `--shift`（`X → X/3`）并校验 `steps >= 1`、补齐逐镜 `refmod` 状态重置；按 `17k+5` 校验 `--pins` 并拦截分窗与 `keyframe-until`/`--ref-mask` 互斥；支持子目录 CodecOPSD 识别与严格 `pcrg[:drop[:sigma]]` 范围校验；清理多参音频后缀及换人模糊失败残留临时文件。
+  - **设置与多卡切换稳定性**：修复多卡切换失败时下拉框回滚失效的问题；对非显存/内存编辑的设置保存自动安全钳位过期自定义上限；将 MCP `submit_video` `seconds` 上限对齐至 `600` 秒并补全热更新核心文件清单。
+
+---
+
 ## v0.4.8（2026-12-10）
 
 ### 管线级串联超分体验升级与防重叠加护栏

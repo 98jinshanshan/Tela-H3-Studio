@@ -47,6 +47,10 @@ REQUIRED_IN_ZIP = (
     "启动Tela创作中台.bat",
     "studio/__init__.py",
     "studio/app.py",
+    "studio/h3_prompt_skill.py",
+    "studio/skills/h3-prompt-writing/SKILL.md",
+    "studio/skills/h3-prompt-writing/references/base-en.txt",
+    "studio/skills/h3-prompt-writing/references/ref-en.txt",
     "studio/task_queue.py",
     "studio/mcp_server.py",
     "studio/updater.py",
@@ -139,7 +143,8 @@ def build_zip(root: Path, output_path: Path | None = None) -> Path:
         for full, arc in entries:
             zf.write(full, arcname=arc)
 
-    # Verify archive integrity and absence of forbidden user/runtime files
+    # Verify archive integrity, absence of forbidden user/runtime files, and full
+    # compatibility with studio/updater.py's self-update whitelist & core-file contract.
     with zipfile.ZipFile(out, "r") as zf:
         bad = zf.testzip()
         if bad is not None:
@@ -155,6 +160,11 @@ def build_zip(root: Path, output_path: Path | None = None) -> Path:
                 raise RuntimeError(f"Forbidden runtime file leaked into release archive: {name}")
 
     sha256 = hashlib.sha256(out.read_bytes()).hexdigest()
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from studio.updater import validate_update_archive
+
+    validate_update_archive(out, expected_sha256=sha256, require_core_files=True)
     size_bytes = out.stat().st_size
     size_kb = size_bytes / 1024.0
     min_tela, best_tela = read_tela_compat_versions(root)
@@ -187,9 +197,26 @@ def build_zip(root: Path, output_path: Path | None = None) -> Path:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Build a clean Tela Studio release archive.")
+    parser = argparse.ArgumentParser(description="Build or verify a clean Tela Studio release archive.")
     parser.add_argument("--output", "-o", type=Path, default=None, help="Output zip file path")
+    parser.add_argument(
+        "--verify",
+        type=Path,
+        default=None,
+        help="Verify an existing release zip against studio/updater.py whitelist & core-file rules without rebuilding",
+    )
     args = parser.parse_args(argv)
+    if args.verify is not None:
+        if str(ROOT) not in sys.path:
+            sys.path.insert(0, str(ROOT))
+        from studio.updater import validate_update_archive
+
+        info = validate_update_archive(args.verify, require_core_files=True)
+        print(
+            f"OK: {args.verify.name} passed updater validation "
+            f"({info['file_count']} files, SHA-256: {info['sha256']})"
+        )
+        return 0
     build_zip(ROOT, args.output)
     return 0
 

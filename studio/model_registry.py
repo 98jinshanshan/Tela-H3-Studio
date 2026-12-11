@@ -944,8 +944,8 @@ def inspect_upscaler_header(file_path: Path) -> dict[str, Any]:
         dt = str(qkv0.get("dtype") or "").upper()
         if dt == "I8":
             res["precision"] = "int8"
-        elif dt in ("BF16", "F16"):
-            res["precision"] = "bf16" if dt == "BF16" else "fp16"
+        elif dt in ("BF16", "F16", "F32"):
+            res["precision"] = "bf16" if dt in ("BF16", "F32") else "fp16"
             res["supports_bf16_optout"] = True
         else:
             res["precision"] = "fp8" if dt == "F8_E4M3" else (dt.lower() or "other")
@@ -1045,16 +1045,15 @@ def inspect_text_encoder_header(
         return res
 
     keys = [k for k in header.keys() if k != "__metadata__"]
-    sample_keys = keys[:150]
     is_nvfp4 = (
         "nvfp4" in name_low
         or "awq" in name_low
-        or any("weight_scale_2" in k or ".qzeros" in k for k in sample_keys)
+        or any("weight_scale_2" in k or ".qzeros" in k for k in keys)
     )
     is_w4a8 = (not is_nvfp4) and (
         "int4" in name_low
         or "w4a8" in name_low
-        or any(("q_weight" in k or "qweight" in k) for k in sample_keys)
+        or any(("q_weight" in k or "qweight" in k) for k in keys)
     )
     if is_nvfp4:
         res["precision"] = "nvfp4_awq" if "awq" in name_low else "nvfp4"
@@ -1068,7 +1067,20 @@ def inspect_text_encoder_header(
     elif is_w4a8:
         res["precision"] = "w4a8"
     else:
-        res["precision"] = "int8"
+        # BF16 Qwen3-VL encoders are valid (`--quant text=bf16`, h3/options.cpp) — classify
+        # honestly by inspecting ALL tensor dtypes: quantized int8/fp8 markers anywhere win,
+        # otherwise BF16/F16 weights (real BF16 encoders commonly mix in F32 norm/scale
+        # tensors, so an exact {BF16}-only sample set would misclassify them as int8).
+        all_dtypes = {
+            str((header.get(k) or {}).get("dtype") or "").upper()
+            for k in keys
+        }
+        if "int8" in name_low or "convrot" in name_low or bool(all_dtypes & {"I8", "U8", "F8_E4M3", "F8_E5M2"}):
+            res["precision"] = "int8"
+        elif "bf16" in name_low or bool(all_dtypes & {"BF16", "F16"}):
+            res["precision"] = "bf16"
+        else:
+            res["precision"] = "int8"
 
     res["valid"] = True
     return res
@@ -1583,6 +1595,31 @@ def scan_models_directory(
                 continue
             seen_refmods.add(rm_key)
             meta = hdr.get("__metadata__") if isinstance(hdr.get("__metadata__"), dict) else {}
+            # tela writes structured refmod info as a JSON string under refmod_meta /
+            # audio_refmod_meta (h3/refmod.cpp) — parse it with legacy top-key fallback.
+            rm_meta: dict[str, Any] = {}
+            for meta_key in ("refmod_meta", "audio_refmod_meta"):
+                raw_rm = meta.get(meta_key)
+                if isinstance(raw_rm, str) and raw_rm.strip():
+                    try:
+                        parsed_rm = json.loads(raw_rm)
+                    except (ValueError, TypeError):
+                        parsed_rm = None
+                    if isinstance(parsed_rm, dict):
+                        rm_meta.update(parsed_rm)
+                        break
+                elif isinstance(raw_rm, dict):
+                    rm_meta.update(raw_rm)
+                    break
+
+            def _rm_field(*names: str) -> str:
+                for src in (rm_meta, meta):
+                    for n in names:
+                        val = src.get(n)
+                        if val is not None and str(val).strip():
+                            return str(val).strip()
+                return ""
+
             keys = [k.lower() for k in hdr.keys() if k != "__metadata__"]
             has_audio = any("audio" in k for k in keys) or str(meta.get("has_audio", "")).lower() in ("1", "true")
             has_visual = any(("image" in k or "video" in k or "visual" in k or "latent" in k) for k in keys) or not has_audio
@@ -1591,9 +1628,10 @@ def scan_models_directory(
                 "filename": rel_rm,
                 "abs_path": str(p),
                 "size_mb": round(p.stat().st_size / (1024**2), 2),
-                "concept": str(meta.get("concept") or ""),
-                "retention": str(meta.get("retention") or ""),
-                "label": str(meta.get("name") or p.stem),
+                "concept": _rm_field("concept"),
+                "retention": _rm_field("retention"),
+                "label": _rm_field("name", "label") or p.stem,
+                "description": _rm_field("description", "desc"),
                 "has_audio": has_audio,
                 "has_visual": has_visual,
                 "from_fallback": is_fb,

@@ -6,6 +6,53 @@ All notable changes to **Tela Studio** are documented in this file.
 
 ---
 
+## v0.4.11 (2026-12-11)
+
+### Official H3 Prompt Skill, GBK↔UTF-8 Fix, 21:9 Aspect, Multi-LoRA, Storyboard Split/Re-Roll, Scheduler Presets & Log Scroll Fix
+- **Bundled Official MiniMax-H3 Prompt Skill ([Issue #25](https://github.com/panxxpan/Tela-H3-Studio/issues/25))**:
+  - Bundled `studio/skills/h3-prompt-writing/SKILL.md`, `references/base-en.txt`, and `references/ref-en.txt` directly inside the project (loaded strictly relative to `Path(__file__).resolve().parent`, with zero external user-home dependencies).
+  - Added unified routing, prompt assembly, validation, and repair in `studio/h3_prompt_skill.py` shared by `/api/ai-write-prompt` and `/api/polish-prompt`:
+    - Routes `T2VA`, `I2VA`, `FL2VA`, `L2VA` (including dynamic FL2VA routing by image count and `frame_role`) to `references/base-en.txt` only; routes `video_multiref` and `swap + h3_6section` to `references/ref-en.txt` only; keeps `image`, `viggle_edit`, `swap + concise`, and AI Vision (`analyze_media`) strictly isolated.
+    - Enforces `max_tokens=3000`, validates section headers & order, keyframe alignment lines (`0.00` / `{eff_sec:.2f}`), no Markdown fences, and `||` multi-window beat counts, with 1 automatic corrective retry and surfaced UI warning toast if still imperfect.
+    - Fails explicitly (HTTP 500) if any skill file is missing/empty/corrupt instead of silently falling back, and returns `skill_id`, `h3_input_mode`, `h3_guide`, and `h3_validation` metadata.
+- **Chinese Windows GBK (CP936) ↔ UTF-8 Compatibility ([Issue #27](https://github.com/panxxpan/Tela-H3-Studio/issues/27))**:
+  - Enabled `chcp 65001`, `PYTHONUTF8=1`, `PYTHONIOENCODING=utf-8`, and UTF-8 stdio reconfiguration across `启动Tela创作中台.bat`, `studio/bootstrap.ps1`, `run_tela.py`, `studio/updater.py`, and `studio/app.py`.
+  - Added UTF-8 → GB18030 safe decoding for user config/recipe/prompt files and PowerShell firewall commands (`studio/mcp_server.py`).
+  - Added automatic ASCII-safe temporary staging for non-ASCII CLI inputs (`--ref`, `--first-frame`, `--last-frame`, `--mask`, `--audio`, `--canvas`, `-i`, etc.) and serialized storyboard `@shots` JSON with `ensure_ascii=True` + pure-ASCII UTF-8 `@file` prompt staging, eliminating `No mapping for the Unicode character exists in the target multi-byte code page.` crashes on `tela <= v0.5.18`.
+  - Bumped `BEST_TELA_VERSION` to **`0.5.19`** (matching upstream `sfumato-ai/tela` v0.5.19 UTF-8 manifest fix) and added actionable GBK/UTF-8 error diagnostics in `TASKS.last_tela_error()`.
+- **21:9 Ultrawide Aspect Ratio Support ([PR #28](https://github.com/panxxpan/Tela-H3-Studio/pull/28))**:
+  - Added 32-aligned `21:9` resolution tables across all 8 Video/Swap MP tiers (`0.38`–`2.0`) and 3 Still Image tiers (`4mp`/`8mp`/`16mp`), aspect auto-classification (`ratio >= 2.05`), MCP tool docs, and trilingual UI selectors. Thanks to **[@pokedo0](https://github.com/pokedo0)**.
+- **Unlimited Multi-LoRA Stacking ([Issue #23](https://github.com/panxxpan/Tela-H3-Studio/issues/23))**:
+  - Added `_normalize_extra_loras()` and repeated `--lora file:strength` compilation across Video, Swap, and Image pipelines, folding legacy `lora2` and preserving full multi-LoRA order and mount modes (`auto`/`branch`/`fold`/`ref`).
+  - Added unlimited `+ Additional LoRA` rows (`#pvExtraLorasList`, `#psExtraLorasList`, `#piExtraLorasList`) in the Pro UI with L3 warnings for stacking multiple acceleration LoRAs or folding on quantized DiTs.
+- **Storyboard Per-Shot Render, Chaining, Auto-Split & Lossless Concat ([Issue #13](https://github.com/panxxpan/Tela-H3-Studio/issues/13))**:
+  - Added per-shot independent **Render / Re-roll Shot** actions, one-click **Chain Prev Last Frame** into the next shot's `first_frame`, and tracked per-shot output clips directly on shot cards.
+  - Added `_split_storyboard_video_by_shots()` (controlled by `shots_split_export`) to split rendered multi-shot MP4s along exact 24fps cumulative frame boundaries with `.meta.json` sidecars, plus `POST /api/storyboard/concat` (`api_storyboard_concat`) supporting stream-copy concat with automatic H.264 re-encode fallback.
+- **Scheduler Presets, Persistent Expert Mode, Custom Recipe Fidelity & Submode Guidance ([Issue #26](https://github.com/panxxpan/Tela-H3-Studio/issues/26))**:
+  - Added `generate_scheduler_knots()` (and JS `computeSchedulerKnots()`) supporting `linear`, `simple`, `sgm_uniform`, `karras`, and `beta` presets compiled into strictly decreasing `--knots` schedules (keeping editable Custom Knots).
+  - Persisted **Free Experiment (`expert_override_default`)** across restarts via `POST /api/settings`, updated `applyRecipe()` / `saveCurrentAsRecipe()` to restore exact custom checkpoints, quant/LoRA modes, `extra_loras`, `steps`, and `scheduler_preset`, and added 1-line Video submode guidance banners.
+- **Live Log Auto-Scroll & Packaging Integrity Gate**:
+  - Fixed live log scroll stagnation and jump-back when revealing `#logPanel` or reparenting `#taskBanner` via `overflow-anchor: none`, user scroll-up auto-pause (`logAutoScroll`), floating `#btnScrollLogBottom` button, `requestAnimationFrame` scroll synchronization, and a 2,000-line DOM node cap (`MAX_TERM_LINES`).
+  - Integrated `studio.updater.validate_update_archive()` as a hard post-build gate in `tools/build_release.py` (`--verify <zip>`) and enforced atomic completeness of the 4 H3 skill files (`studio/h3_prompt_skill.py` + `SKILL.md` + `base-en.txt` + `ref-en.txt`).
+
+---
+
+## v0.4.9 (2026-12-10)
+
+### Custom Duration & Comprehensive Studio ↔ `tela` Alignment Audit
+- **Video Custom Duration Fix (`durCustomMode`)**:
+  - Added an explicit `durCustomMode` state flag and `{ keepCustom: true }` option in `syncVidField('seconds', ...)`, eliminating the regression where choosing `Custom...` or clearing/editing values (including preset-matching numbers or empty intermediate states) snapped `#bVidDurPreset` / `#pVidDurPreset` back to a preset and hid the custom seconds input.
+- **Core CLI & Path Resolution Fixes**:
+  - **Inpaint `--frames` Auto-Alignment**: Automatically aligns Inpaint generation `--frames` to the uploaded canvas video frame count (`17k+5` / `4k+1` grid) when `--canvas` is probed, instead of defaulting to 5s.
+  - **ComfyUI Fallback & Env Forwarding**: Preserved `TELA_MODELS` across subprocess launches (`render`, `quantize`, `refmod`) and omitted `--models <primary>` when external ComfyUI fallback roots exist so upstream multi-root discovery continues working without read/write pollution; passed `--cuda-graph auto` explicitly to match UI defaults.
+  - **VAE & Text Encoder Precision Fidelity**: Emitted `--video-vae-decode` before `--quant vae-video-dec=...` so precision overrides never reset nested VAE paths; fixed global `text_quant` / legacy `text_int4` resolution precedence (`_resolve_auto_text_encoder_cli`), added full-key BF16/INT8 text-encoder inspection (`inspect_text_encoder_header`), and forwarded VRAM/RAM budget flags to `_worker_build_refmod()`.
+- **Upscale, Storyboard, Swap & Settings Hardening**:
+  - **Standalone Upscale Artifacts & Preflight**: Synced finished upscale `output_path` across `task_queue.py`, `mcp_server.py`, and gallery/history "2× Upscale" & last-frame handoffs; aligned SeedVR2 default modifiers (`overlap=2`, `tile-overlap=64`, `noise=1.0`, emitting explicit `0` values cleanly) and F32 checkpoint `quant=bf16` support; cleaned up standalone Upscale preflight summary chips (`openPreflightModal`).
+  - **Storyboard & Swap Safety**: Preserved per-shot overrides (`frames`, `seed`, `cfg`, `lora`, `sampler`, `steps`, `knots`, `shift`, `ref`), normalized bare scalar `--shift` (`X → X/3`), validated shot `steps >= 1`, reset trailing `refmod` state between shots, snapped `--pins` bounds to `17k+5` with windowed `keyframe-until` / `--ref-mask` mutex guards, detected nested CodecOPSD LoRAs, strictly validated `pcrg[:drop[:sigma]]`, stripped multi-ref audio `:suffix` tokens, and unlinked temporary blur files on swap failure.
+  - **Settings & Multi-GPU Polish**: Fixed `onSwitchGpuDevice` dropdown rollback after failed switches (`active_gpu_device`), clamped stale custom VRAM/RAM budgets on unrelated Settings saves, raised MCP `submit_video` `seconds` bound to `600`, and updated updater core file lists.
+
+---
+
 ## v0.4.8 (2026-12-10)
 
 ### Pipeline-Integrated Chained Upscaling & Guardrails

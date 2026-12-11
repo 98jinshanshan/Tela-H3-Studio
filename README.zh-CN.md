@@ -1,8 +1,8 @@
-# Tela Studio v0.4.8
+# Tela Studio v0.4.11
 
 [![多语言支持 / Language Support: English · 简体中文 · 繁體中文](https://img.shields.io/badge/Language-EN%20%7C%20%E7%AE%80%E4%BD%93%20%7C%20%E7%B9%81%E9%AB%94-blue)](#多语言支持--language-support)
-[![Release: v0.4.8](https://img.shields.io/badge/Release-v0.4.8-2563EB)](https://github.com/panxxpan/Tela-H3-Studio/releases)
-[![最佳兼容引擎: tela v0.5.18 / main](https://img.shields.io/badge/Best%20Engine-tela%20v0.5.18%20%2F%20main-10B981)](https://github.com/sfumato-ai/tela/releases)
+[![Release: v0.4.11](https://img.shields.io/badge/Release-v0.4.11-2563EB)](https://github.com/panxxpan/Tela-H3-Studio/releases)
+[![最佳兼容引擎: tela v0.5.19 / main](https://img.shields.io/badge/Best%20Engine-tela%20v0.5.19%20%2F%20main-10B981)](https://github.com/sfumato-ai/tela/releases)
 
 [English](./README.md) | **简体中文** | [完整更新日志](./CHANGELOG.zh-CN.md)
 
@@ -23,7 +23,30 @@ Tela Studio 的**新手模式**和**专业模式**均支持简体中文、繁體
 - 语言切换仅影响界面显示，模型标识、用户提示词、CLI 参数和推理载荷保持完全一致。
 - 了解本地化架构、上游更新后的翻译审计流程及添加新语言的方法，请参阅[本地化文档](./docs/I18N.md)。
 
-## 最新更新（v0.4.8）
+## 最新更新（v0.4.11）
+
+- **内置官方 MiniMax-H3 写词规范 Skill（[Issue #25](https://github.com/panxxpan/Tela-H3-Studio/issues/25)）**：
+  - 随项目完整内置 `studio/skills/h3-prompt-writing/`（`SKILL.md`、`references/base-en.txt`、`references/ref-en.txt`）与统一路由模块 `studio/h3_prompt_skill.py`，同时接入 `/api/ai-write-prompt` 与 `/api/polish-prompt`。
+  - 后端自动区分 `T2VA / I2VA / FL2VA / L2VA`（注入 `base-en.txt`）与 `Ref2VA / 六段式换人`（注入 `ref-en.txt`），与生图 / Viggle 编辑 / 精简换人 / AI 识别严格隔离；统一 `max_tokens=3000`、执行字段顺序/首行对齐/无代码块/`||` 分窗校验与 1 次自动纠错重试，并在热更新中校验四件套完整性。
+- **中文 Windows GBK（CP936）↔ UTF-8 全链路编码加固（[Issue #27](https://github.com/panxxpan/Tela-H3-Studio/issues/27)）**：
+  - 在启动脚本、守护进程、更新器与后端全链路启用 `chcp 65001` 与 `PYTHONUTF8=1`；为配置文件/配方/日志解码补齐 UTF-8 → GB18030 兜底；对所有非 ASCII 路径与多镜故事板中文提示词采用纯 ASCII UTF-8 `@file` 中转（`ensure_ascii=True`），彻底解决中文系统调用 `tela.exe` 报 GBK/UTF-8 编码错问题，并将最佳兼容引擎同步至 **`tela v0.5.19`**。
+- **新增 21:9 超宽电影画幅支持（[PR #28](https://github.com/panxxpan/Tela-H3-Studio/pull/28)）**：
+  - 全面支持视频生成（0.38–2.0MP）、视频换人与超清生图（4MP/8MP/16MP）的 32 倍数对齐 `21:9` 分辨率阶梯、上传素材比例自动识别（`ratio >= 2.05`）、MCP 工具说明与三语界面选项，感谢 **[@pokedo0](https://github.com/pokedo0)**。
+- **无限叠串多 LoRA 支持（[Issue #23](https://github.com/panxxpan/Tela-H3-Studio/issues/23)）**：
+  - 在专业视频、换人与生图工作台提供「+ 追加更多 LoRA」动态叠加面板（独立模型 + 强度 + `auto`/`branch`/`fold`/`ref` 挂载模式），向后兼容 `lora2` 并提供多加速 LoRA 叠串 L3 防呆提醒。
+- **故事板逐镜抽卡、尾帧串联、自动拆镜与无损拼接（[Issue #13](https://github.com/panxxpan/Tela-H3-Studio/issues/13)）**：
+  - 支持单镜独立渲染/重抽、一键提取上一镜尾帧接入当前首帧、整条故事板生成后自动拆分为逐镜 `.mp4`（`shots_split_export`），以及通过 `POST /api/storyboard/concat` 一键流拷贝/重编码拼接已出分镜。
+- **调度器预设、`--knots` 曲线、专家模式持久化、配方全保真与子模式引导（[Issue #26](https://github.com/panxxpan/Tela-H3-Studio/issues/26)）**：
+  - 新增 `linear` / `simple` / `sgm_uniform` / `karras` / `beta` 调度器预设并实时生成合规 `--knots`；支持重启持久保留「自由实验模式（`expert_override_default`）」；自定义配方完整还原底层模型、追加 LoRA、步数与调度器；在视频子模式区增加一行场景选择引导。
+- **实时日志自动滚动修复与发布包强门禁自检**：
+  - 修复长日志不随输出自动滚到底部及回看位置跳跃问题（新增 `overflow-anchor: none`、上翻智能暂停+「跳到底部」悬浮按钮、`requestAnimationFrame` 展开同步与 2,000 行 DOM 上限）；`tools/build_release.py` 构建后自动调用 `studio.updater.validate_update_archive()`（新增 `--verify <zip>`），杜绝配置泄漏与半成品 Skill 包。
+
+### v0.4.9 更新要点
+
+- **修复视频自定义时长回弹失效**：引入显式 `durCustomMode` 状态锁，彻底解决新手/专业模式下选择自定义秒数及清空/修改数值时自动切回预设并隐藏输入框的问题。
+- **全链路 `tela` 引擎参数对齐与审计加固**：修复局部重绘 `--frames` 底图帧数对齐、ComfyUI 回退目录发现（`TELA_MODELS` 与 `--models` 策略）、`--video-vae-decode` 传参顺序、`text_quant` 编码器优先级、独立超分历史/尾帧/MCP 全链路与 SeedVR2 `0` 值参数透传、故事板逐镜保真与 `shift`/`refmod` 重置、`--pins` `17k+5` 与分窗互斥、`--cuda-graph auto`、`refmod` 显存/内存预算转发、CodecOPSD/`pcrg` 校验、BF16 编码器全键扫描、多卡切换失败回滚及独立超分 Preflight 精简展示。
+
+### v0.4.8 更新要点
 
 - **视频生成 / 换人 / 生图管线级串联超分（方案 A · 保留独立「高清超分」页签）**：
   - 将生成后直出超分（`--upscaler`）提升为专业模式顶部管线与主卡片独立步骤（视频生成 **`05 高清超分`**、视频换人与超清生图 **`04 高清超分`**），配备一键直出开关（自动 Hard Deload 零叠加显存）、实时分辨率预估胶囊（如 `RelayVSR 2× → 2624x1472`）与分引擎微调项（RelayVSR `detail` / `interval`；SeedVR2 `color-fix` / `tile`）。
@@ -72,11 +95,11 @@ Tela Studio 的**新手模式**和**专业模式**均支持简体中文、繁體
 - **磁盘空间**：预留 40GB 以上空间放模型（4-bit Qwen3-VL 与 Viggle INT4 体积均减半，且支持只读复用 ComfyUI 目录已有模型）。
 - **系统内存**：物理内存不超过 32GB 的电脑，建议把 Windows 虚拟内存设为 45GB–65GB（放在固态硬盘上），界面会自动读取本机真实可用提交内存给出防爆提醒。
 - **Python**：Python 3.9 以上。没装也没关系，首次启动会自动下载免安装版 Python 3.12。
-- **Tela 引擎**：到 [tela Releases](https://github.com/sfumato-ai/tela/releases) 下载 `tela-windows-x86_64-cu134.zip`（CUDA 13+ 驱动）或 `tela-windows-x86_64-cu128.zip` 并解压（若使用原生 **RelayVSR / SeedVR2** 超分，需使用最新 `tela main` 构建版）。最佳兼容 **tela v0.5.18 / main**（通过严格 L0 版本门禁向后兼容 `v0.5.1+`）。
+- **Tela 引擎**：到 [tela Releases](https://github.com/sfumato-ai/tela/releases) 下载 `tela-windows-x86_64-cu134.zip`（CUDA 13+ 驱动）或 `tela-windows-x86_64-cu128.zip` 并解压（若使用原生 **RelayVSR / SeedVR2** 超分，需使用最新 `tela main` 构建版）。最佳兼容 **tela v0.5.19 / main**（通过严格 L0 版本门禁向后兼容 `v0.5.1+`）。
 
 ## 安装
 
-1. 前往 [Releases](https://github.com/panxxpan/Tela-H3-Studio/releases) 下载 `Tela-H3-Studio-v0.4.8.zip`（或点 Code → Download ZIP）并解压。
+1. 前往 [Releases](https://github.com/panxxpan/Tela-H3-Studio/releases) 下载 `Tela-H3-Studio-v0.4.11.zip`（或点 Code → Download ZIP）并解压。
 2. 把 `studio/` 文件夹、`run_tela.py` 和 `启动Tela创作中台.bat` 放进 `tela` 解压目录，与 `bin` 同级：
 
    ```text

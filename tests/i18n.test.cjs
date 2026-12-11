@@ -198,7 +198,7 @@ test('Beginner swap blur_mode syncs and drag-drop prevents navigation while uplo
 
 test('Storyboard Dual-Mode cleanly separates Frame+Text cuts and RefMod Pack mode plus v0.4.5 UI controls',async()=>{
   const html=read('studio/static/index.html');
-  assert.ok(html.includes('<title>Tela Studio v0.4.8</title>'));
+  assert.ok(html.includes('<title>Tela Studio v0.4.11</title>'));
   assert.ok(html.includes('id="bShotFirstDrop"')&&html.includes('id="bShotLastDrop"'));
   assert.ok(html.includes('id="pShotFirstDrop"')&&html.includes('id="pShotLastDrop"'));
   assert.ok(html.includes('id="bShotsModeSeg"')&&html.includes('id="pShotsModeSeg"'));
@@ -480,4 +480,181 @@ test('v0.4.7 upscale workspace, res_2s, RAM budget UI, object-fit:contain refs, 
   assert.equal(sUpPay.upscaler,'seedvr2-7b');
   assert.equal(sUpPay.upscaler_color_fix,'wavelet');
   assert.equal(sUpPay.upscaler_tile,768);
+});
+
+test('v0.4.11 log auto-scroll, scheduler presets, multi-LoRA, storyboard split, and custom recipe fidelity',async()=>{
+  const vm=require('vm');
+  const f=await fixture();
+  const forms=new Map();
+  const makeCls=(init=[])=>({
+    set:new Set(init),
+    toggle(c,force){const on=force===undefined?!this.set.has(c):!!force;if(on)this.set.add(c);else this.set.delete(c);return on;},
+    add(...cs){cs.forEach(c=>this.set.add(c));},
+    remove(...cs){cs.forEach(c=>this.set.delete(c));},
+    contains(c){return this.set.has(c);}
+  });
+  const getEl=id=>{
+    if(!forms.has(id)){
+      const listeners={};
+      forms.set(id,{
+        id,
+        value:id==='pvLora2'?'':'auto',
+        checked:false,
+        innerHTML:'',
+        _text:'',
+        get textContent(){return this._text;},
+        set textContent(v){this._text=String(v??'');if(!this._text)this.childNodes=[];},
+        options:[],
+        selectedOptions:[],
+        dataset:{},
+        style:{},
+        scrollTop:0,
+        scrollHeight:0,
+        clientHeight:0,
+        childNodes:[],
+        classList:makeCls(id==='logPanel'||id==='btnScrollLogBottom'?['hidden']:[]),
+        _listeners:listeners,
+        addEventListener(ev,fn){(listeners[ev]=listeners[ev]||[]).push(fn);},
+        closest:()=>null,
+        scrollIntoView:()=>{},
+        querySelector:()=>null,
+        querySelectorAll:()=>[],
+        appendChild(c){this.childNodes.push(c);return c;},
+        removeChild(c){const i=this.childNodes.indexOf(c);if(i>=0)this.childNodes.splice(i,1);return c;},
+        getAttribute:()=>'',
+        focus(){}
+      });
+    }
+    return forms.get(id);
+  };
+  f.context.document.getElementById=getEl;
+  f.context.document.createElement=()=>({className:'',textContent:'',style:{},classList:makeCls(),select(){},remove(){}});
+  f.context.document.createDocumentFragment=undefined;
+  f.context.document.querySelector=()=>({after(){},classList:makeCls(),dataset:{}});
+  f.context.document.querySelectorAll=()=>[];
+  f.context.window.addEventListener=()=>{};
+  let rafQ=[];
+  const flushRaf=()=>{while(rafQ.length){const fn=rafQ.shift();fn();}};
+  f.context.requestAnimationFrame=fn=>{rafQ.push(fn);return rafQ.length;};
+  f.context.cancelAnimationFrame=()=>{rafQ=[];};
+  f.context.setTimeout=()=>1;
+  f.context.clearTimeout=()=>{};
+
+  const script=read('studio/static/index.html').match(/<script>([\s\S]*?)<\/script>/)[1];
+  f.context.I18n=f.i18n;
+  vm.runInContext(script,f.context);
+
+  // 1. Log auto-scroll: reveal -> bottom lock -> user scroll up -> jump to bottom -> openLastTaskLog ordering -> 2000 cap
+  const termBox=getEl('termBox');
+  const logPanel=getEl('logPanel');
+  const btnScroll=getEl('btnScrollLogBottom');
+  termBox.clientHeight=200;
+  termBox.scrollHeight=1000;
+  termBox.scrollTop=0;
+
+  vm.runInContext('toggleLogBox()',f.context);
+  flushRaf();
+  assert.equal(logPanel.classList.contains('hidden'),false);
+  assert.equal(termBox.scrollTop,1000);
+  assert.equal(btnScroll.classList.contains('hidden'),true);
+
+  // Simulate user scrolling up well away from bottom (> 36px clears programmatic scroll guard)
+  termBox.scrollTop=100;
+  for(const fn of (termBox._listeners.scroll||[])) fn();
+  assert.equal(vm.runInContext('logAutoScroll',f.context),false);
+  assert.equal(btnScroll.classList.contains('hidden'),false);
+
+  vm.runInContext('jumpLogToBottom()',f.context);
+  flushRaf();
+  assert.equal(vm.runInContext('logAutoScroll',f.context),true);
+  assert.equal(termBox.scrollTop,1000);
+  assert.equal(btnScroll.classList.contains('hidden'),true);
+
+  // Verify openLastTaskLog unhides logPanel BEFORE renderAllTermLines & caps at MAX_TERM_LINES=2000
+  logPanel.classList.add('hidden');
+  termBox.scrollTop=0;
+  vm.runInContext(`
+    const _origRenderAll = renderAllTermLines;
+    renderAllTermLines = function(lines) {
+      globalThis.__panelVisibleDuringRender = !document.getElementById('logPanel').classList.contains('hidden');
+      return _origRenderAll(lines);
+    };
+    apiJson = async (url) => {
+      if (url === '/api/logs/full') return { lines: ['line 1', 'line 2'] };
+      if (url === '/api/task') return { running: false, title: 'T', elapsed_text: '1.2s' };
+      return { ok: true };
+    };
+  `,f.context);
+  await vm.runInContext('openLastTaskLog()',f.context);
+  flushRaf();
+  assert.equal(f.context.__panelVisibleDuringRender,true);
+  assert.equal(termBox.scrollTop,1000);
+
+  const manyLines=Array.from({length:2500},(_,i)=>`row_${i}`);
+  f.context.__manyLines=manyLines;
+  vm.runInContext('renderAllTermLines(__manyLines)',f.context);
+  assert.equal(vm.runInContext('taskLogRawLines.length',f.context),2000);
+  assert.equal(termBox.childNodes.length,2000);
+  assert.equal(vm.runInContext('taskLogRawLines[0]',f.context),'row_500');
+
+  // 2. Scheduler presets produce 21 strictly decreasing knots in [0, 1]
+  for(const preset of ['linear','simple','sgm_uniform','karras','beta']){
+    const csv=vm.runInContext(`computeSchedulerKnots('${preset}', 20, '3.0')`,f.context);
+    const nums=csv.split(',').map(Number);
+    assert.equal(nums.length,21,preset);
+    assert.equal(nums[0],1,preset);
+    assert.equal(nums[nums.length-1],0,preset);
+    for(let i=1;i<nums.length;i++) assert.ok(nums[i]<nums[i-1],`${preset} step ${i}`);
+  }
+
+  // 3. Multi-LoRA (#23) & Storyboard split export (#13) payload serialization
+  vm.runInContext(`
+    mode='pro'; task='video';
+    state.video.extraLoras=[];
+    addExtraLora('video', { file: 'styleA.safetensors', strength: 0.65, mode: 'branch' });
+    addExtraLora('video', { file: 'styleB.safetensors', strength: 0.45, mode: 'auto' });
+    setVidSubmode('shots');
+    syncShotsSplitExport(true);
+  `,f.context);
+  const vPay=JSON.parse(vm.runInContext('JSON.stringify(buildTaskPayload(true))',f.context));
+  assert.deepEqual(vPay.extra_loras,[
+    {file:'styleA.safetensors',strength:0.65,mode:'branch'},
+    {file:'styleB.safetensors',strength:0.45,mode:'auto'}
+  ]);
+  assert.equal(vPay.shots_split_export,true);
+
+  // 4. Custom recipe fidelity (#26)
+  getEl('pvCkpt').options=[{value:'auto'},{value:'custom_dit.safetensors'}];
+  getEl('pvScheduler').options=[{value:''},{value:'karras'},{value:'custom'}];
+  getEl('pvDitQuant').options=[{value:'auto'},{value:'int8'}];
+  getEl('pvAttnQuant').options=[{value:'auto'},{value:'fp8'}];
+  getEl('pvLoraMode').options=[{value:'auto'},{value:'branch'}];
+  getEl('pvLora').options=[{value:'none'},{value:'auto'}];
+  vm.runInContext(`
+    recipes.push({
+      id: 'user_custom_0411',
+      name: 'My Custom 0411',
+      builtin: false,
+      params: {
+        expert_override: true,
+        checkpoint: 'custom_dit.safetensors',
+        dit_quant: 'int8',
+        attn_quant: 'fp8',
+        lora: 'none',
+        lora_mode: 'branch',
+        extra_loras: [{ file: 'styleA.safetensors', strength: 0.6, mode: 'branch' }],
+        steps: 14,
+        scheduler_preset: 'karras',
+        knots: '1,0.5,0'
+      }
+    });
+    applyRecipe('user_custom_0411', { preserveCanvas: true });
+  `,f.context);
+  assert.equal(vm.runInContext('expertOverride',f.context),true);
+  assert.equal(getEl('pvCkpt').value,'custom_dit.safetensors');
+  assert.equal(getEl('pvSteps').value,14);
+  assert.equal(getEl('pvScheduler').value,'karras');
+  assert.equal(getEl('pvDitQuant').value,'int8');
+  assert.equal(vm.runInContext('state.video.extraLoras.length',f.context),1);
+  assert.equal(vm.runInContext('state.video.extraLoras[0].file',f.context),'styleA.safetensors');
 });

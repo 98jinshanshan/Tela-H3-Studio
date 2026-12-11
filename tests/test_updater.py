@@ -33,9 +33,19 @@ def _make_valid_release_zip(dst: Path, version_tag: str = "0.3.7", extra_files: 
         "启动Tela创作中台.bat": b"@echo off\r\ntitle Tela Studio\r\n",
         "studio/__init__.py": b"",
         "studio/app.py": f'STUDIO_VERSION = "{version_tag}"\n'.encode("utf-8"),
+        "studio/h3_prompt_skill.py": (ROOT / "studio/h3_prompt_skill.py").read_bytes(),
+        "studio/skills/h3-prompt-writing/SKILL.md": (ROOT / "studio/skills/h3-prompt-writing/SKILL.md").read_bytes(),
+        "studio/skills/h3-prompt-writing/references/base-en.txt": (
+            ROOT / "studio/skills/h3-prompt-writing/references/base-en.txt"
+        ).read_bytes(),
+        "studio/skills/h3-prompt-writing/references/ref-en.txt": (
+            ROOT / "studio/skills/h3-prompt-writing/references/ref-en.txt"
+        ).read_bytes(),
         "studio/updater.py": (ROOT / "studio/updater.py").read_bytes(),
         "studio/i18n.py": b"# i18n\n",
         "studio/model_registry.py": b"# registry\n",
+        "studio/task_queue.py": b"# task queue\n",
+        "studio/mcp_server.py": b"# mcp server\n",
         "studio/bootstrap.ps1": f"# Tela Studio v{version_tag}\n".encode("utf-8"),
         "studio/static/index.html": f"<title>Tela Studio v{version_tag}</title>\n".encode("utf-8"),
         "studio/static/i18n.js": b"// i18n\n",
@@ -441,7 +451,48 @@ class UpdaterSecurityAndLifecycleTests(unittest.TestCase):
             val = updater.validate_update_archive(built, expected_sha256=manifest["sha256"])
             self.assertEqual(val["sha256"], manifest["sha256"])
             self.assertIn("studio/updater.py", val["files"])
+            for rel in updater.H3_SKILL_BUNDLE_FILES:
+                self.assertIn(rel, val["files"])
+            self.assertNotIn("studio_config.json", val["files"])
+            self.assertFalse(any("__pycache__" in f or f.endswith(".pyc") for f in val["files"]))
             self.assertIn(manifest["sha256"], sums_file.read_text(encoding="utf-8"))
+
+            # Confirm `--verify` CLI passes on clean zip and rejects a zip leaking studio_config.json
+            self.assertEqual(build_release.main(["--verify", str(built)]), 0)
+            dirty_zip = Path(td) / "dirty.zip"
+            _make_valid_release_zip(dirty_zip, "0.4.9", extra_files={"studio_config.json": b"{}"})
+            with self.assertRaises(ValueError):
+                build_release.main(["--verify", str(dirty_zip)])
+
+    def test_validate_rejects_partial_h3_skill_bundle(self):
+        with TemporaryDirectory() as td:
+            # 1. Partial zip (require_core_files=False) with h3_prompt_skill.py but missing ref-en.txt
+            partial_code_only = Path(td) / "partial_code.zip"
+            with zipfile.ZipFile(partial_code_only, "w") as zf:
+                zf.writestr("studio/h3_prompt_skill.py", "# skill module\n")
+                zf.writestr("studio/skills/h3-prompt-writing/SKILL.md", "# skill\n")
+                zf.writestr("studio/skills/h3-prompt-writing/references/base-en.txt", "# base\n")
+            with self.assertRaises(ValueError):
+                updater.validate_update_archive(partial_code_only, require_core_files=False)
+
+            # 2. Partial zip with docs only (missing studio/h3_prompt_skill.py)
+            partial_docs_only = Path(td) / "partial_docs.zip"
+            with zipfile.ZipFile(partial_docs_only, "w") as zf:
+                zf.writestr("studio/skills/h3-prompt-writing/SKILL.md", "# skill\n")
+                zf.writestr("studio/skills/h3-prompt-writing/references/base-en.txt", "# base\n")
+                zf.writestr("studio/skills/h3-prompt-writing/references/ref-en.txt", "# ref\n")
+            with self.assertRaises(ValueError):
+                updater.validate_update_archive(partial_docs_only, require_core_files=False)
+
+            # 3. Zip containing an empty SKILL.md
+            empty_skill = Path(td) / "empty_skill.zip"
+            _make_valid_release_zip(
+                empty_skill,
+                "0.4.11",
+                extra_files={"studio/skills/h3-prompt-writing/SKILL.md": b""},
+            )
+            with self.assertRaises(ValueError):
+                updater.validate_update_archive(empty_skill, require_core_files=True)
 
     def test_rollback_protects_oldest_backup_from_pruning(self):
         with TemporaryDirectory() as td:

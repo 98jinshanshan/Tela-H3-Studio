@@ -1,8 +1,8 @@
-# Tela Studio v0.4.8
+# Tela Studio v0.4.11
 
 [![Language: English | 简体中文 | 繁體中文](https://img.shields.io/badge/Language-EN%20%7C%20%E7%AE%80%E4%BD%93%20%7C%20%E7%B9%81%E9%AB%94-blue)](#language-support--多语言支持)
-[![Release: v0.4.8](https://img.shields.io/badge/Release-v0.4.8-2563EB)](https://github.com/panxxpan/Tela-H3-Studio/releases)
-[![Engine: tela v0.5.18 / main](https://img.shields.io/badge/Best%20Engine-tela%20v0.5.18%20%2F%20main-10B981)](https://github.com/sfumato-ai/tela/releases)
+[![Release: v0.4.11](https://img.shields.io/badge/Release-v0.4.11-2563EB)](https://github.com/panxxpan/Tela-H3-Studio/releases)
+[![Engine: tela v0.5.19 / main](https://img.shields.io/badge/Best%20Engine-tela%20v0.5.19%20%2F%20main-10B981)](https://github.com/sfumato-ai/tela/releases)
 
 **English** | [简体中文](./README.zh-CN.md) | [Changelog](./CHANGELOG.md)
 
@@ -23,7 +23,30 @@ Tela Studio is an unofficial local web workbench for [sfumato-ai/tela](https://g
 - Switching languages affects presentation only — model identifiers, user prompts, CLI flags, and generation payloads stay 100% identical.
 - See the [localization guide](./docs/I18N.md) for the i18n architecture, `tools/audit_i18n.py` maintenance workflow, and adding new languages.
 
-## What's New in v0.4.8
+## What's New in v0.4.11
+
+- **Bundled Official MiniMax-H3 Prompt Skill ([Issue #25](https://github.com/panxxpan/Tela-H3-Studio/issues/25))**:
+  - Shipped `studio/skills/h3-prompt-writing/` (`SKILL.md`, `references/base-en.txt`, `references/ref-en.txt`) and a unified backend router (`studio/h3_prompt_skill.py`) shared by `/api/ai-write-prompt` and `/api/polish-prompt`.
+  - Automatically routes `T2VA` / `I2VA` / `FL2VA` / `L2VA` to `base-en.txt` and `Ref2VA` / H3 6-section swap to `ref-en.txt` (while keeping H3-Image, Viggle Edit, concise swap, and AI Vision isolated), with `max_tokens=3000`, schema/alignment/`||`-beat validation + 1 automatic corrective retry, structured metadata (`skill_id`, `h3_input_mode`, `h3_guide`, `h3_validation`), and atomic self-updater integrity checks.
+- **Chinese Windows GBK (CP936) ↔ UTF-8 Hardening ([Issue #27](https://github.com/panxxpan/Tela-H3-Studio/issues/27))**:
+  - Forced `chcp 65001`, `PYTHONUTF8=1`, and UTF-8 stdio across launcher scripts, supervisor, updater, and backend; added UTF-8 → GB18030 safe text decoding; staged non-ASCII CLI inputs and storyboard shot prompts to pure-ASCII UTF-8 `@file` paths (`ensure_ascii=True`) so `tela <= v0.5.18` no longer crashes with CP936 mapping errors; updated recommended best engine to **`tela v0.5.19`**.
+- **21:9 Ultrawide Aspect Ratio Support ([PR #28](https://github.com/panxxpan/Tela-H3-Studio/pull/28))**:
+  - Added 32-aligned `21:9` resolution tiers across Video (`0.38`–`2.0 MP`), Character Swap, and Still Image (`4mp`/`8mp`/`16mp`), auto aspect classification (`ratio >= 2.05`), MCP schemas, and trilingual UI options. Thanks to **[@pokedo0](https://github.com/pokedo0)**.
+- **Unlimited Multi-LoRA Stacking ([Issue #23](https://github.com/panxxpan/Tela-H3-Studio/issues/23))**:
+  - Added dynamic `+ Additional LoRA` stacking controls (model + independent strength + `auto`/`branch`/`fold`/`ref` mount mode) across Pro Video, Character Swap, and Image workspaces while keeping `lora2` backward compatibility and L3 multiple acceleration-LoRA warnings.
+- **Storyboard Per-Shot Render, Chaining, Auto-Split & Lossless Concat ([Issue #13](https://github.com/panxxpan/Tela-H3-Studio/issues/13))**:
+  - Added per-shot **Render / Re-roll Shot**, one-click **Chain Prev Last Frame** into the next shot's start frame, automatic individual shot MP4 splitting after storyboard generation (`shots_split_export`), and lossless/fallback **Concatenate Rendered Shots** (`POST /api/storyboard/concat`).
+- **Scheduler Presets, Persistent Expert Mode, Custom Recipe Fidelity & Mode Hints ([Issue #26](https://github.com/panxxpan/Tela-H3-Studio/issues/26))**:
+  - Added `linear` / `simple` / `sgm_uniform` / `karras` / `beta` scheduler presets generating strictly decreasing `--knots` schedules, persistent **Free Experiment (`expert_override_default`)** across restarts, exact checkpoint/extra-LoRA/steps/scheduler restoration in custom recipes, and 1-line video submode selection hints.
+- **Live Log Auto-Scroll & Packaging Integrity Gate**:
+  - Fixed live task log auto-scroll stalling/jumping with `overflow-anchor: none`, smart scroll-up pause + floating **Jump to bottom** button, `requestAnimationFrame` reveal/reparent sync, and a 2,000-line DOM cap; wired `studio.updater.validate_update_archive()` into `tools/build_release.py` (`--verify <zip>`) to guard against `studio_config.json` leaks and incomplete skill bundles.
+
+### Earlier in v0.4.9
+
+- **Video Custom Duration Fix (`durCustomMode`)**: Fixed custom seconds input snapping back to presets or hiding mid-edit in both Beginner and Pro modes.
+- **Studio ↔ `tela` Engine Alignment & Audit Fixes**: Fixed Inpaint `--frames` canvas alignment, ComfyUI fallback discovery (`TELA_MODELS` / `--models`), `--video-vae-decode` flag ordering, global `text_quant` / `text_int4` encoder precedence, standalone Upscale history/last-frame/MCP artifact handoffs & SeedVR2 `0`-value modifiers, storyboard per-shot fidelity / scalar `--shift` / `refmod` reset, `--pins` `17k+5` bounds, `--cuda-graph auto`, `refmod`/`quantize` worker budgets, CodecOPSD & `pcrg` validation, full-key BF16 encoder detection, and GPU switch rollback.
+
+### Earlier in v0.4.8
 
 - **Pipeline-Integrated Chained Upscaling (Option A, while preserving the standalone AI Upscale tab)**:
   - Promoted `--upscaler` controls out of collapsed subsections into dedicated Pro pipeline steps (**`05 AI Upscale`** for Video, **`04 AI Upscale`** for Swap and Image) with one-click toggle switches, live output resolution preview pills (e.g., `RelayVSR 2× → 2624x1472`), and engine-specific fine-tuning (**RelayVSR** `detail` + `interval`; **SeedVR2** `color-fix` + `tile`).
@@ -72,11 +95,11 @@ Tela Studio is an unofficial local web workbench for [sfumato-ai/tela](https://g
 - **Disk Space**: 40 GB+ free space for models (4-bit Qwen3-VL & Viggle INT4 cut footprint roughly in half; existing ComfyUI models can be reused read-only via zero-space discovery in **Settings** / **Models**).
 - **System Memory**: On machines with 32 GB RAM or less, set a 45–65 GB Windows page file on SSD. Tela Studio reads real available commit memory and VRAM for live OOM protection.
 - **Python**: Python 3.9+ (portable Python 3.12 is downloaded automatically on first launch if missing).
-- **Tela Engine**: Download `tela-windows-x86_64-cu134.zip` (CUDA 13+ drivers) or `tela-windows-x86_64-cu128.zip` from [tela Releases](https://github.com/sfumato-ai/tela/releases) (or build upstream `main` for native **RelayVSR** / **SeedVR2** upscaling) and extract it. Best compatible with **tela v0.5.18 / main** (backward compatible with `v0.5.1+` via automatic L0 version gating).
+- **Tela Engine**: Download `tela-windows-x86_64-cu134.zip` (CUDA 13+ drivers) or `tela-windows-x86_64-cu128.zip` from [tela Releases](https://github.com/sfumato-ai/tela/releases) (or build upstream `main` for native **RelayVSR** / **SeedVR2** upscaling) and extract it. Best compatible with **tela v0.5.19 / main** (backward compatible with `v0.5.1+` via automatic L0 version gating).
 
 ## Installation
 
-1. Download `Tela-H3-Studio-v0.4.8.zip` from [Releases](https://github.com/panxxpan/Tela-H3-Studio/releases) (or click **Code → Download ZIP**) and extract it.
+1. Download `Tela-H3-Studio-v0.4.11.zip` from [Releases](https://github.com/panxxpan/Tela-H3-Studio/releases) (or click **Code → Download ZIP**) and extract it.
 2. Copy `studio/`, `run_tela.py`, and `启动Tela创作中台.bat` into your extracted `tela` folder alongside `bin`:
 
    ```text

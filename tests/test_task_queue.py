@@ -159,7 +159,11 @@ class LastFrameExtractionTests(unittest.TestCase):
             # Invalid kind
             with self.assertRaises(ValueError) as ctx:
                 extract_video_last_frame(out_dir, up_dir, "image", "pic.png")
-            self.assertIn("仅支持从视频或换人成片提取尾帧", str(ctx.exception))
+            self.assertIn("仅支持从视频、换人或超分成片提取尾帧", str(ctx.exception))
+            # Image artifacts requested via an allowed video-like kind are rejected clearly
+            with self.assertRaises(ValueError) as ctx_img:
+                extract_video_last_frame(out_dir, up_dir, "upscale", "pic.png")
+            self.assertIn("仅支持从视频成片提取尾帧", str(ctx_img.exception))
 
             with self.assertRaises(ValueError):
                 extract_video_last_frame(out_dir, up_dir, "audio", "a.mp4")

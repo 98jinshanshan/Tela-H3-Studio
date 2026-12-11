@@ -69,6 +69,7 @@ KIND_FOLDER_MAP: dict[str, str] = {
     "image": "images",
     "video": "videos",
     "swap": "swaps",
+    "upscale": "upscales",
 }
 _FOLDER_TO_KIND: dict[str, str] = {v: k for k, v in KIND_FOLDER_MAP.items()}
 
@@ -107,7 +108,7 @@ _VIDEO_SUBMODES = ("single", "multiref", "fl2va", "inpaint")
 _DIFF_DIFFUSION_MODES = ("auto", "on", "off")
 _SWAP_ENGINES = ("ref2va", "viggle_swap", "viggle_edit")
 _SWAP_DURATION_MODES = ("preview_5s", "full")
-_HISTORY_KINDS = ("", "image", "video", "swap")
+_HISTORY_KINDS = ("", "image", "video", "swap", "upscale")
 
 # ==============================================================================
 # 1. Token & Network Security Utilities
@@ -333,6 +334,17 @@ def configure_lan_firewall_rule(port: int, enable: bool = True) -> dict[str, Any
             "-ErrorAction Stop"
         )
 
+    def _decode_ps_output(raw: Any) -> str:
+        if isinstance(raw, str):
+            return raw
+        if not raw:
+            return ""
+        data = bytes(raw)
+        try:
+            return data.decode("utf-8")
+        except UnicodeDecodeError:
+            return data.decode("gb18030", errors="replace")
+
     try:
         if _is_windows_admin():
             proc = subprocess.run(
@@ -342,16 +354,17 @@ def configure_lan_firewall_rule(port: int, enable: bool = True) -> dict[str, Any
                     "-ExecutionPolicy",
                     "Bypass",
                     "-Command",
-                    ps_script,
+                    "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; " + ps_script,
                 ],
                 capture_output=True,
-                text=True,
+                text=False,
                 timeout=30,
                 check=False,
             )
         else:
             encoded = base64.b64encode(ps_script.encode("utf-16-le")).decode("ascii")
             elevated_cmd = (
+                "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; "
                 "$ErrorActionPreference = 'Stop'; "
                 "try { "
                 "$p = Start-Process -FilePath powershell.exe "
@@ -371,7 +384,7 @@ def configure_lan_firewall_rule(port: int, enable: bool = True) -> dict[str, Any
                     elevated_cmd,
                 ],
                 capture_output=True,
-                text=True,
+                text=False,
                 timeout=60,
                 check=False,
             )
@@ -381,7 +394,7 @@ def configure_lan_firewall_rule(port: int, enable: bool = True) -> dict[str, Any
         return {"ok": False, "message": f"无法启动 PowerShell 配置防火墙：{exc}"}
 
     if proc.returncode != 0:
-        err_text = (proc.stderr or proc.stdout or "").strip()
+        err_text = (_decode_ps_output(proc.stderr) or _decode_ps_output(proc.stdout) or "").strip()
         detail = f"：{err_text}" if err_text else ""
         return {"ok": False, "message": f"防火墙规则配置失败（退出码 {proc.returncode}）{detail}"}
 
@@ -442,7 +455,7 @@ def _parse_opaque_media_id(media_id: str) -> tuple[str, str]:
             raise ValueError(_OPAQUE_ID_ERR)
         prefix, rest = kind, sub_rel
 
-    if prefix not in ("upload", "image", "video", "swap"):
+    if prefix not in ("upload", "image", "video", "swap", "upscale"):
         raise ValueError(_OPAQUE_ID_ERR)
 
     if rest.startswith("/") or rest.endswith("/") or "//" in rest:
@@ -460,7 +473,7 @@ def _parse_opaque_media_id(media_id: str) -> tuple[str, str]:
 
 
 def resolve_opaque_media_id(media_id: str, upload_dir: Path, output_dir: Path) -> Path:
-    """Resolve an opaque media ID (``upload:``, ``image:``, ``video:``, ``swap:``) safely.
+    """Resolve an opaque media ID (``upload:``, ``image:``, ``video:``, ``swap:``, ``upscale:``) safely.
 
     Rejects raw host paths, path traversal, symlink escapes, and disallowed extensions.
     """
@@ -527,7 +540,7 @@ MCP_TOOL_SCHEMAS: list[dict[str, Any]] = [
             "type": "object",
             "properties": {
                 "prompt": {"type": "string", "description": "正向画面提示词。"},
-                "aspect": {"type": "string", "description": "画幅比例，如 9:16、16:9、3:4、1:1。"},
+                "aspect": {"type": "string", "description": "画幅比例，如 9:16、16:9、21:9、3:4、1:1。"},
                 "megapixels": {"type": "string", "description": "分辨率档位，如 4mp、8mp、16mp。"},
                 "checkpoint": {"type": "string", "description": "底座模型名或 auto。"},
                 "lora": {"type": "string", "description": "LoRA 文件名或 none/auto。"},
@@ -583,9 +596,9 @@ MCP_TOOL_SCHEMAS: list[dict[str, Any]] = [
                     "enum": list(_VIDEO_SUBMODES),
                     "description": "视频模式：single / multiref / fl2va / inpaint。",
                 },
-                "aspect": {"type": "string", "description": "画幅比例，如 16:9、9:16、1:1。"},
+                "aspect": {"type": "string", "description": "画幅比例，如 16:9、21:9、9:16、1:1。"},
                 "megapixels": {"type": "string", "description": "分辨率档位，如 0.5、0.7、0.98、1.5。"},
-                "seconds": {"type": "number", "description": "目标视频时长（秒，1~60）。"},
+                "seconds": {"type": "number", "description": "目标视频时长（秒，1~600）。"},
                 "checkpoint": {"type": "string", "description": "底座模型名或 auto。"},
                 "lora": {"type": "string", "description": "LoRA 文件名或 auto/none。"},
                 "lora_strength": {"type": "number", "description": "LoRA 权重强度（-4.0 ~ 4.0）。"},
@@ -676,13 +689,13 @@ MCP_TOOL_SCHEMAS: list[dict[str, Any]] = [
     },
     {
         "name": "extract_last_frame",
-        "description": "从已完成的视频或换人产物（video:<rel> / swap:<rel>）提取末帧图像，返回可用于续镜的 upload:... 媒体 ID。",
+        "description": "从已完成的视频、换人或超分产物（video:<rel> / swap:<rel> / upscale:<rel>）提取末帧图像，返回可用于续镜的 upload:... 媒体 ID。",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "output_id": {
                     "type": "string",
-                    "description": "产物 ID，格式必须为 video:<rel> 或 swap:<rel>。",
+                    "description": "产物 ID，格式必须为 video:<rel>、swap:<rel> 或 upscale:<rel>。",
                 },
             },
             "required": ["output_id"],
@@ -1095,7 +1108,7 @@ def _handle_submit_video(bridge: McpBridge, args: dict[str, Any]) -> dict[str, A
     if v_out is not None:
         payload["out_name"] = _validate_out_name(v_out)
 
-    v_seconds = _optional_float(args, "seconds", 1.0, 60.0)
+    v_seconds = _optional_float(args, "seconds", 1.0, 600.0)
     if v_seconds is not None:
         payload["seconds"] = v_seconds
     v_lora_str = _optional_float(args, "lora_strength", -4.0, 4.0)
@@ -1220,8 +1233,8 @@ def _handle_extract_last_frame(bridge: McpBridge, args: dict[str, Any]) -> dict[
     _reject_unexpected_keys(args, frozenset({"output_id"}), "extract_last_frame")
     output_id = _require_str(args, "output_id", max_len=512)
     kind, rel = _parse_opaque_media_id(output_id)
-    if kind not in ("video", "swap"):
-        raise ValueError("extract_last_frame 仅支持 video:<rel> 或 swap:<rel> 格式的产物 ID")
+    if kind not in ("video", "swap", "upscale"):
+        raise ValueError("extract_last_frame 仅支持 video:<rel>、swap:<rel> 或 upscale:<rel> 格式的产物 ID")
     resolve_opaque_media_id(output_id, bridge.upload_dir, bridge.output_dir)
     return _sanitize_bridge_output(bridge.extract_last_frame(kind, rel))
 

@@ -53,9 +53,16 @@ _SENSITIVE_PATH_KEYS: frozenset[str] = frozenset(
         "first_path",
         "last_path",
         "audio_path",
+        "audio_file",
         "multi_items",
         "ref_images",
+        "ref_items",
         "extra_refs",
+        "ref_mask",
+        "canvas_path",
+        "mask_path",
+        "input_path",
+        "output_path",
         "params",
     }
 )
@@ -196,15 +203,15 @@ def extract_video_last_frame(
     rel_or_name: str,
     ffmpeg_bin: str = "ffmpeg",
 ) -> dict[str, Any]:
-    """Extract the final frame of a generated video/swap clip as a PNG in ``upload_dir``.
+    """Extract the final frame of a generated video/swap/upscale clip as a PNG in ``upload_dir``.
 
     Runs a fast two-stage FFmpeg extraction:
     1. Tail seek (``-sseof -1.0``) + ``reverse`` + ``-frames:v 1``
     2. Full-clip ``reverse`` + ``-frames:v 1`` fallback for very short clips or seek errors.
     """
     kind_norm = (kind or "").strip().lower()
-    if kind_norm not in ("video", "swap"):
-        raise ValueError("仅支持从视频或换人成片提取尾帧")
+    if kind_norm not in ("video", "swap", "upscale"):
+        raise ValueError("仅支持从视频、换人或超分成片提取尾帧")
 
     raw = (rel_or_name or "").strip()
     if (
@@ -216,6 +223,8 @@ def extract_video_last_frame(
         or Path(raw).is_absolute()
     ):
         raise ValueError("无效的视频文件名")
+    if Path(raw).suffix.lower() in (".png", ".jpg", ".jpeg", ".webp"):
+        raise ValueError("仅支持从视频成片提取尾帧，图片产物无尾帧")
 
     folder_dir = (Path(output_dir) / KIND_TO_FOLDER[kind_norm]).resolve()
     target = (folder_dir / raw).resolve()
@@ -660,6 +669,10 @@ class BatchQueueController:
         item["orig_url"] = orig_url
         item["output_name"] = output_name
         item["output_rel"] = output_rel
+        # Persist the host output path so the WebUI history pane can hand the artifact
+        # straight into standalone upscaling (stripped again for LAN/MCP consumers
+        # via public_task(..., sanitize_paths=True) -> _SENSITIVE_PATH_KEYS).
+        item["output_path"] = str(res_dict.get("path") or "")
 
     def _pump_loop(self) -> None:
         prior_in_pump = False

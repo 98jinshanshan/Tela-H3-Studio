@@ -563,14 +563,14 @@ class AntiRepetitionAndReleaseV041Tests(unittest.TestCase):
         self.assertIn("多出窗口将复用原提示词", joined)
 
         root = Path(__file__).resolve().parents[1]
-        self.assertEqual(studio_app.STUDIO_VERSION, "0.4.8")
+        self.assertEqual(studio_app.STUDIO_VERSION, "0.4.11")
         self.assertEqual(studio_app.RECOMMENDED_TELA_VERSION, "0.5.1")
-        self.assertEqual(studio_app.BEST_TELA_VERSION, "0.5.18")
+        self.assertEqual(studio_app.BEST_TELA_VERSION, "0.5.19")
         bat_txt = (root / "启动Tela创作中台.bat").read_text(encoding="utf-8")
-        self.assertIn("Tela Studio v0.4.8", bat_txt)
+        self.assertIn("Tela Studio v0.4.11", bat_txt)
         for loc in ("en.json", "zh-CN.json", "zh-TW.json"):
             data = json.loads((root / "studio/static/locales" / loc).read_text(encoding="utf-8"))
-            self.assertIn("v0.4.8", data["bootstrap.title"], loc)
+            self.assertIn("v0.4.11", data["bootstrap.title"], loc)
 
     def test_storyboard_shots_first_last_frame_refmod_and_ref_mutex(self):
         norm, errs = studio_app._normalize_shots_payload([
@@ -650,7 +650,10 @@ class ReleaseV043AndTela058Tests(unittest.TestCase):
         caps_0518 = studio_app.compute_tela_capabilities("0.5.18")
         for key in ("text_nvfp4_ampere", "shot_ref_with_frames", "vae_audio_auto"):
             self.assertTrue(caps_0518[key], key)
-        self.assertFalse(caps_0518["recommend_upgrade_best"])
+        self.assertTrue(caps_0518["recommend_upgrade_best"])
+
+        caps_0519 = studio_app.compute_tela_capabilities("0.5.19")
+        self.assertFalse(caps_0519["recommend_upgrade_best"])
 
         caps_051 = studio_app.compute_tela_capabilities("0.5.1")
         self.assertFalse(caps_051["needs_upgrade"])
@@ -1395,6 +1398,68 @@ class ReleaseV047UpscalerAndAuditFixesTests(unittest.TestCase):
                 up_gal = studio_app.api_gallery("upscale")["items"]
             self.assertEqual(len(up_gal), 1)
             self.assertEqual(up_gal[0]["kind"], "upscale")
+
+    def test_21_9_aspect_support_across_video_swap_image_and_frontend(self):
+        # All video & image MP tiers must expose 32-aligned 21:9 sizes
+        for mp, mapping in studio_app.VIDEO_SIZE_MAP.items():
+            self.assertIn("21:9", mapping)
+            sz = studio_app.resolve_video_size("21:9", mp)
+            self.assertEqual(sz, mapping["21:9"])
+            w, h = [int(x) for x in sz.split("x")]
+            self.assertGreater(w, h)
+            self.assertEqual((w % 32, h % 32), (0, 0))
+
+        for mp in ("4mp", "8mp", "16mp"):
+            self.assertIn(("21:9", mp), studio_app.IMAGE_SIZE_MAP)
+            w, h = [int(x) for x in studio_app.IMAGE_SIZE_MAP[("21:9", mp)].split("x")]
+            self.assertGreater(w, h)
+            self.assertEqual((w % 32, h % 32), (0, 0))
+
+        self.assertEqual(
+            studio_app._classify_aspect_for_dimensions(2560, 1080),
+            ("21:9", studio_app.VIDEO_SIZE_MAP["0.98"]["21:9"], "landscape"),
+        )
+        self.assertEqual(studio_app._classify_aspect_for_dimensions(1920, 1080)[0], "16:9")
+        self.assertEqual(studio_app._snap_aspect("21:9 (Ultrawide)"), "21:9")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "models"
+            _write_dit_safetensors(root / "diffusion_models" / "minimax_h3_fl2va_int4.safetensors")
+            _write_dit_safetensors(root / "diffusion_models" / "minimax_h3_image_v1_int4.safetensors", audio=False, pdd_steps=6)
+            _write_dummy_safetensors(root / "vae" / "minimax_h3_video_vae_int8_convrot.safetensors")
+            _write_dummy_safetensors(root / "vae" / "minimax_h3_audio_vae_fp32.safetensors")
+            _write_dummy_safetensors(root / "vae" / "minimax_h3_image_vae.safetensors")
+            cfg = _dummy_cfg(root)
+            doc = _dummy_doc(tela_version="0.5.19")
+
+            vid_plan = studio_app.compile_video_plan(
+                studio_app.VideoGenReq(prompt="cinematic pan", aspect="21:9", mp="0.98"),
+                cfg, doc, is_preview=True,
+            )
+            self.assertEqual(vid_plan["cmd"][vid_plan["cmd"].index("--size") + 1], "1504x640")
+
+            swap_plan = studio_app.compile_swap_plan(
+                studio_app.SwapGenReq(role_image="role.png", guide_video="src.mp4", aspect="21:9", mp="0.98"),
+                cfg, doc, is_preview=True,
+            )
+            self.assertEqual(swap_plan["cmd"][swap_plan["cmd"].index("--size") + 1], "1504x640")
+
+            img_plan = studio_app.compile_image_plan(
+                studio_app.ImageGenReq(prompt="wide shot", aspect="21:9", megapixels="4mp"),
+                cfg, doc, is_preview=True,
+            )
+            self.assertEqual(img_plan["cmd"][img_plan["cmd"].index("--size") + 1], "3040x1312")
+
+        import re
+        html = (Path(studio_app.STUDIO_DIR) / "static" / "index.html").read_text(encoding="utf-8")
+        for sel_id in ("bSwapAspect", "pSwapAspect", "bVidAspect", "pVidAspect", "bImgAspect", "pImgAspect"):
+            m = re.search(rf'<select[^>]*id="{sel_id}"[^>]*>(.*?)</select>', html, re.S)
+            self.assertIsNotNone(m, sel_id)
+            self.assertIn('value="21:9"', m.group(1), sel_id)
+        for sz in studio_app.VIDEO_SIZE_MAP.values():
+            self.assertIn(f"'21:9':'{sz['21:9']}'", html)
+        for mp in ("4mp", "8mp", "16mp"):
+            self.assertIn(f"'21:9|{mp}':'{studio_app.IMAGE_SIZE_MAP[('21:9', mp)]}'", html)
 
 
 if __name__ == "__main__":
