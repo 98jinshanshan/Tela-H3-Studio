@@ -527,7 +527,7 @@ MCP_TOOL_SCHEMAS: list[dict[str, Any]] = [
             "type": "object",
             "properties": {
                 "prompt": {"type": "string", "description": "正向画面提示词。"},
-                "aspect": {"type": "string", "description": "画幅比例，如 9:16、16:9、3:4、1:1。"},
+                "aspect": {"type": "string", "description": "画幅比例，如 9:16、16:9、21:9、3:4、1:1。"},
                 "megapixels": {"type": "string", "description": "分辨率档位，如 4mp、8mp、16mp。"},
                 "checkpoint": {"type": "string", "description": "底座模型名或 auto。"},
                 "lora": {"type": "string", "description": "LoRA 文件名或 none/auto。"},
@@ -583,7 +583,7 @@ MCP_TOOL_SCHEMAS: list[dict[str, Any]] = [
                     "enum": list(_VIDEO_SUBMODES),
                     "description": "视频模式：single / multiref / fl2va / inpaint。",
                 },
-                "aspect": {"type": "string", "description": "画幅比例，如 16:9、9:16、1:1。"},
+                "aspect": {"type": "string", "description": "画幅比例，如 16:9、21:9、9:16、1:1。"},
                 "megapixels": {"type": "string", "description": "分辨率档位，如 0.5、0.7、0.98、1.5。"},
                 "seconds": {"type": "number", "description": "目标视频时长（秒，1~60）。"},
                 "checkpoint": {"type": "string", "description": "底座模型名或 auto。"},
