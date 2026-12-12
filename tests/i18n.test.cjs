@@ -198,7 +198,7 @@ test('Beginner swap blur_mode syncs and drag-drop prevents navigation while uplo
 
 test('Storyboard Dual-Mode cleanly separates Frame+Text cuts and RefMod Pack mode plus v0.4.5 UI controls',async()=>{
   const html=read('studio/static/index.html');
-  assert.ok(html.includes('<title>Tela Studio v0.4.11</title>'));
+  assert.ok(html.includes('<title>Tela Studio v0.4.13</title>'));
   assert.ok(html.includes('id="bShotFirstDrop"')&&html.includes('id="bShotLastDrop"'));
   assert.ok(html.includes('id="pShotFirstDrop"')&&html.includes('id="pShotLastDrop"'));
   assert.ok(html.includes('id="bShotsModeSeg"')&&html.includes('id="pShotsModeSeg"'));
@@ -463,23 +463,56 @@ test('v0.4.7 upscale workspace, res_2s, RAM budget UI, object-fit:contain refs, 
   assert.equal(upObj.upscaler,'seedvr2-3b');
   assert.equal(upObj.scale,4);
 
-  // Pro pipeline upscaler steps (#pv-5, #ps-4, #pi-4), toggles & fine-tuning payload parity
-  for(const tok of ['id="pv-5"','id="ps-4"','id="pi-4"','id="pvUpToggle"','id="psUpToggle"','id="piUpToggle"']){
+  // Pro pipeline SelfLift (#pv-5, #ps-4) & pixel upscaler (#pv-6, #ps-5, #pi-4) + beginner SelfLift parity
+  for(const tok of [
+    'id="pv-5"','id="pv-6"','id="ps-4"','id="ps-5"','id="pi-4"',
+    'id="bVidLatentUpscaler"','id="bSwapLatentUpscaler"','id="pvChainBanner"','id="psChainBanner"',
+    'id="pvUpToggle"','id="psUpToggle"','id="piUpToggle"'
+  ]){
     assert.ok(html.includes(tok),`missing pipeline upscaler control ${tok}`);
   }
-  vm.runInContext("task='video';mode='pro';toggleChainedUpscale('video',true);syncChainedUpscale('video','detail',0.85);syncChainedUpscale('video','interval',12);",f.context);
+  vm.runInContext("task='video';mode='beginner';syncLatentUpscale('video','latentUpscaler','lms_v01');",f.context);
+  const bLuPay=JSON.parse(vm.runInContext('JSON.stringify(buildTaskPayload(true))',f.context));
+  assert.equal(bLuPay.latent_upscaler,'lms_v01');
+  assert.equal(bLuPay.controlnet,'off');
+  assert.deepEqual(bLuPay.dials,[]);
+
+  vm.runInContext("syncLatentUpscale('video','latentUpscaler','off');state.video.lastLatentUpscaler='';task='video';mode='pro';setLatentUpscaleEnabled('video',true);toggleChainedUpscale('video',true);syncChainedUpscale('video','detail',0.85);syncChainedUpscale('video','interval',12);",f.context);
   const vUpPay=JSON.parse(vm.runInContext('JSON.stringify(buildTaskPayload(true))',f.context));
+  assert.equal(vUpPay.latent_upscaler,'3d_conv_v1');
   assert.equal(vUpPay.upscaler,'relayvsr');
   assert.equal(vUpPay.upscaler_detail,0.85);
   assert.equal(vUpPay.upscaler_interval,12);
-  vm.runInContext("toggleChainedUpscale('video',false);",f.context);
-  assert.equal(JSON.parse(vm.runInContext('JSON.stringify(buildTaskPayload(true))',f.context)).upscaler,'off');
+  vm.runInContext("toggleChainedUpscale('video',false);setLatentUpscaleEnabled('video',false);",f.context);
+  const vOffPay=JSON.parse(vm.runInContext('JSON.stringify(buildTaskPayload(true))',f.context));
+  assert.equal(vOffPay.upscaler,'off');
+  assert.equal(vOffPay.latent_upscaler,'off');
 
   vm.runInContext("task='swap';toggleChainedUpscale('swap',true);syncChainedUpscale('swap','upscaler','seedvr2-7b');syncChainedUpscale('swap','colorFix','wavelet');syncChainedUpscale('swap','tile',768);",f.context);
   const sUpPay=JSON.parse(vm.runInContext('JSON.stringify(buildTaskPayload(true))',f.context));
   assert.equal(sUpPay.upscaler,'seedvr2-7b');
   assert.equal(sUpPay.upscaler_color_fix,'wavelet');
   assert.equal(sUpPay.upscaler_tile,768);
+
+  // SelfLift LMS auto-pick when only LMS is installed + bound-file hint + targeted field highlight
+  vm.runInContext(`
+    appStatus = {
+      models: {
+        available_latent_upscalers: [
+          { filename: 'h3_upscaler_lms_v0.1_fp32.safetensors', size_gb: 1.29, precision: 'fp32', variant: 'lms_v01' }
+        ]
+      }
+    };
+    state.video.latentUpscaler = 'off';
+    state.video.lastLatentUpscaler = '';
+    setLatentUpscaleEnabled('video', true);
+    applyFieldHighlights([{ id: 'latent_upscaler_ckpt_missing', severity: 'error' }]);
+  `,f.context);
+  assert.equal(vm.runInContext('state.video.latentUpscaler',f.context),'lms_v01');
+  assert.ok(forms.get('pvLuBindHint')?.innerHTML.includes('h3_upscaler_lms_v0.1_fp32.safetensors'));
+  assert.equal(forms.get('pvLatentUpscaler')?.classList.contains('field-err'),true);
+  assert.equal(forms.get('pvLuS1')?.classList.contains('field-err'),false);
+  assert.equal(forms.get('pvLuS2')?.classList.contains('field-err'),false);
 });
 
 test('v0.4.11 log auto-scroll, scheduler presets, multi-LoRA, storyboard split, and custom recipe fidelity',async()=>{
@@ -657,4 +690,291 @@ test('v0.4.11 log auto-scroll, scheduler presets, multi-LoRA, storyboard split, 
   assert.equal(getEl('pvDitQuant').value,'int8');
   assert.equal(vm.runInContext('state.video.extraLoras.length',f.context),1);
   assert.equal(vm.runInContext('state.video.extraLoras[0].file',f.context),'styleA.safetensors');
+});
+
+test('PR #31-#33 audit, extra model dirs, storage dedup, and custom resolution UI/JS flows',async()=>{
+  const html=read('studio/static/index.html');
+  for(const id of ['mgrExtraDirsList','cfgExtraDirsList','cfgDedupStatus','bSwapCustomSizeRow','pSwapCustomSizeRow','bVidCustomSizeRow','pVidCustomSizeRow','bImgCustomSizeRow','pImgCustomSizeRow']){
+    assert.ok(html.includes(`id="${id}"`),`missing ${id}`);
+  }
+
+  const vm=require('vm');
+  const f=await fixture(); const forms=new Map(); const fetches=[]; let galleryLoaded=0;
+  const makeCls=()=>{const set=new Set();return{set,toggle(c,force){const on=force===undefined?!set.has(c):!!force;if(on)set.add(c);else set.delete(c);return on;},add(...cs){cs.forEach(c=>set.add(c));},remove(...cs){cs.forEach(c=>set.delete(c));},contains(c){return set.has(c);}};};
+  const makeEl=id=>({id,value:'auto',checked:true,open:false,innerHTML:'',textContent:'',children:[],options:[],selectedOptions:[],dataset:{},style:{},classList:makeCls(),
+    querySelector(sel){if(sel==='span') return (this._span=this._span||{textContent:'',classList:makeCls()}); if(sel==='button') return (this._btn=this._btn||{classList:makeCls()}); if(sel==='#xrayOrigRange') return getEl('xrayOrigRange'); if(sel==='#xrayOutRange') return getEl('xrayOutRange'); if(sel==='#vidXrayOrig') return getEl('vidXrayOrig'); if(sel==='#vidXrayOut') return getEl('vidXrayOut'); return null;},
+    querySelectorAll:()=>[],closest:sel=>(sel==='#sw-xray-box'?getEl('sw-xray-box'):null),appendChild(){},addEventListener(){},pause(){},getAttribute:()=>'',getBoundingClientRect:()=>({left:0,width:100,bottom:200})});
+  const getEl=id=>{if(!forms.has(id)) forms.set(id,makeEl(id)); return forms.get(id);};
+  f.context.document.getElementById=getEl;
+  f.context.document.querySelectorAll=()=>[];
+  f.context.document.querySelector=()=>({after(){}});
+  f.context.window.addEventListener=()=>{};
+  f.context.setTimeout=()=>{}; f.context.clearTimeout=()=>{};
+  f.context.confirm=()=>true;
+  f.context.FormData=class{};
+  f.context.EventSource=class{close(){}};
+  f.context.fetch=async(url,opts)=>{
+    fetches.push({url,method:opts?.method||'GET',body:opts?.body?JSON.parse(opts.body):null});
+    if(url==='/api/status') return{ok:true,json:async()=>({ok:true,config:{models_dir:'D:\\M',extra_models_dirs:['E:\\Extra\\models']},models:{extra_roots_summary:[{path:'E:\\Extra\\models',exists:true,installed_count:3,checkpoint_count:1}]},env:{doctor:{}}})};
+    if(url==='/api/scan-model-directory') return{ok:true,json:async()=>({ok:true,models_dir:'E:\\Scan',installed_count:2,checkpoint_count:1})};
+    if(url.startsWith('/api/storage/duplicates')) return{ok:true,json:async()=>({ok:true,uploads_duplicates:2,uploads_reclaim_bytes:1048576,outputs_duplicates:1,outputs_reclaim_bytes:2097152,total_duplicates:3,total_reclaim_bytes:3145728})};
+    if(url==='/api/storage/deduplicate') return{ok:true,json:async()=>({ok:true,deleted_count:1,freed_bytes:2097152,skipped_active:1})};
+    return{ok:true,json:async()=>({ok:true})};
+  };
+  f.context.I18n=f.i18n;
+  vm.runInContext(html.match(/<script>([\s\S]*?)<\/script>/)[1],f.context);
+  f.context.loadGallery=()=>{galleryLoaded++;};
+
+  // 1. PR #31: separate FFmpeg calibrate vs force update, and read-only scan
+  await vm.runInContext("configureFfmpeg(false);configureFfmpeg(true);",f.context);
+  assert.ok(fetches.some(c=>c.url==='/api/fix-ffmpeg'&&c.method==='POST'));
+  assert.ok(fetches.some(c=>c.url==='/api/fix-ffmpeg?force=true'&&c.method==='POST'));
+  getEl('mgrDirInput').value='E:\\Scan';
+  await vm.runInContext("scanModelDirectory()",f.context);
+  assert.ok(fetches.some(c=>c.url==='/api/scan-model-directory'));
+  assert.ok(getEl('mgrDirectoryScanResult').textContent.includes('2'));
+
+  // 2. PR #32: readiness UI, null download guard, and readinessKey tracks extra_loras
+  vm.runInContext("appStatus={config:{models_dir:'D:\\\\M',extra_models_dirs:['E:\\\\Extra\\\\models']},models:{extra_roots_summary:[{path:'E:\\\\Extra\\\\models',exists:true,installed_count:3,checkpoint_count:1}]},env:{doctor:{}}};",f.context);
+  vm.runInContext("renderModelReadiness({ready:false,reasons:['Missing ckpt']})",f.context);
+  assert.equal(getEl('bCta').disabled,true);
+  assert.ok(getEl('bModelReadiness').classList.contains('is-blocked'));
+  vm.runInContext("mode='pro';task='video';state.video.extraLoras=[];schedulePreview(true);const k1=readinessKey;state.video.extraLoras=[{file:'a.safetensors',strength:0.5,mode:'auto'}];schedulePreview(true);const k2=readinessKey;globalThis._kDiff=(k1!==k2);",f.context);
+  assert.equal(f.context._kDiff,true);
+  vm.runInContext("renderDownloadSummary(null)",f.context);
+
+  // 3. PR #33: X-ray toggle & curtain bottom 54px control strip guard
+  vm.runInContext("setSwapStage('xray')",f.context);
+  assert.ok(getEl('swm-xray').classList.contains('active'));
+  getEl('curtTop').style.clipPath='inset(0 0 0 50%)';
+  vm.runInContext("dragCurt({clientX:80,clientY:180})",f.context); // box.bottom(200)-180 = 20 < 54
+  assert.equal(getEl('curtTop').style.clipPath,'inset(0 0 0 50%)');
+  vm.runInContext("dragCurt({clientX:80,clientY:100})",f.context);
+  assert.equal(getEl('curtTop').style.clipPath,'inset(0 0 0 80%)');
+
+  // 4. Issue #34: extra model dirs UI render, add, remove
+  vm.runInContext("renderExtraModelDirs()",f.context);
+  assert.ok(getEl('mgrExtraDirsList').innerHTML.includes('E:\\Extra\\models'));
+  getEl('mgrExtraDirInput').value='F:\\MoreModels';
+  await vm.runInContext("addExtraModelDir('mgrExtraDirInput')",f.context);
+  const saveAdd=fetches.find(c=>c.url==='/api/settings'&&c.body?.extra_models_dirs?.length===2);
+  assert.ok(saveAdd);
+  await vm.runInContext("removeExtraModelDir(0)",f.context);
+  const saveRm=fetches.find(c=>c.url==='/api/settings'&&c.body?.extra_models_dirs?.length===0);
+  assert.ok(saveRm);
+
+  // 5. Issue #30: scan & cleanup storage duplicates
+  await vm.runInContext("scanStorageDuplicates()",f.context);
+  assert.ok(getEl('cfgDedupStatus').textContent.includes('3.00 MB'));
+  await vm.runInContext("runStorageDedup('outputs')",f.context);
+  assert.ok(getEl('cfgDedupStatus').textContent.includes('2.00 MB'));
+  assert.equal(galleryLoaded,1);
+
+  // 6. Custom Resolution: align32, flip, preserve against media probe, payload, fix patch, meta restore
+  vm.runInContext("task='video';syncVidField('aspect','custom');syncCustomSize('video','w',1920,{align:true});syncCustomSize('video','h',1080,{align:true});",f.context);
+  assert.equal(vm.runInContext("getActiveCanvasSize('video')",f.context),'1920x1088');
+  assert.equal(vm.runInContext("_calcUpscaledSizeLabel('video').outSize",f.context),'1920x1088');
+  vm.runInContext("state.video.upscaler='relayvsr';",f.context);
+  assert.equal(vm.runInContext("_calcUpscaledSizeLabel('video').outSize",f.context),'3840x2176');
+  vm.runInContext("state.video.upscaler='off';flipCustomSize('video');",f.context);
+  assert.equal(vm.runInContext("getActiveCanvasSize('video')",f.context),'1088x1920');
+  vm.runInContext("applySuggestedMediaAspect('video',{probed:true,width:720,height:1280,suggested_aspect:'9:16'})",f.context);
+  assert.equal(vm.runInContext("state.video.aspect",f.context),'custom');
+  const vCustomPay=JSON.parse(vm.runInContext("JSON.stringify(buildTaskPayload(true))",f.context));
+  assert.equal(vCustomPay.aspect,'custom');
+  assert.equal(vCustomPay.size,'1088x1920');
+
+  vm.runInContext("task='image';syncImgField('aspect','custom');syncCustomSize('image','w',4100,{align:true});syncCustomSize('image','h',3000,{align:true});",f.context);
+  const iCustomPay=JSON.parse(vm.runInContext("JSON.stringify(buildTaskPayload(true))",f.context));
+  assert.equal(iCustomPay.size,'4096x3008');
+  await vm.runInContext("applyFixPatch({aspect:'9:16'})",f.context);
+  assert.equal(vm.runInContext("state.image.aspect",f.context),'9:16');
+
+  vm.runInContext("applyMetaParamsToWorkspace('swap',{aspect:'custom',size:'1024x576',guide_video:'/v.mp4',role_image:'/r.png'})",f.context);
+  assert.equal(vm.runInContext("state.swap.aspect",f.context),'custom');
+  assert.equal(vm.runInContext("getActiveCanvasSize('swap')",f.context),'1024x576');
+  vm.runInContext("task='swap';",f.context);
+  const sCustomPay=JSON.parse(vm.runInContext("JSON.stringify(buildTaskPayload(true))",f.context));
+  assert.equal(sCustomPay.size,'1024x576');
+});
+
+test('Phase 2 UI layout framework, hwbar, log auto-collapse, watch-prompt, cut-detect, prompt guide modal, and color match',async()=>{
+  const i18nCss=read('studio/static/i18n.css');
+  const html=read('studio/static/index.html');
+
+  // CSS & HTML structure contracts (Plan 1A, A1, A2, B1, B2 + Right-Docked HW Monitor, Centered Tabs, Scroll-Free Rail, Active Header)
+  assert.doesNotMatch(i18nCss,/@media \(max-width: 1200px\)\s*\{\s*html\[lang="en"\] \.topbar/);
+  assert.doesNotMatch(i18nCss,/html\[lang="en"\] \.topbar\s*\{[^}]*height:\s*auto/);
+  for(const tok of [
+    '--topbar-h: 54px','--hwbar-h: 0px','--rail-h: 0px',
+    'grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);',
+    '#begStageHost, #proStageHost { align-self: stretch; min-width: 0; }',
+    '#proView .card:not(.collapsed) > .pipe-hd {',
+    'html[data-theme="dark"] #proView .card:not(.collapsed) > .pipe-hd {',
+    'overflow: hidden;','max-height: max(400px, calc(100vh - 300px))',
+    'class="hw-dock" id="hwDock"','id="hwGpuBar"','id="hwVramBar"','id="hwCpuBar"','id="hwRamBar"',
+    'id="btnPromptGuideTop"','class="mask" id="promptGuideModal"',
+    'data-pg-topic="image"','id="psFillTplBtn"','overflow: hidden; flex-shrink: 0;',
+    'id="bImgColorMatch"','id="piColorMatch"'
+  ]){
+    assert.ok(html.includes(tok),`missing HTML/CSS contract: ${tok}`);
+  }
+  assert.equal(html.split('async function aiWatchSwapPrompt(').length,2,'duplicate aiWatchSwapPrompt definitions must be removed');
+  assert.ok(!html.includes('overflow-x: auto') || !html.slice(html.indexOf('.p-rail {'),html.indexOf('.rail-cap')).includes('overflow-x: auto'),'.p-rail must not show a horizontal scrollbar');
+  // B1 must NOT have preset-fill buttons inside promptGuideModal
+  const guideSlice=html.slice(html.indexOf('id="promptGuideModal"'),html.indexOf('<!-- Fullscreen Restart Overlay -->'));
+  assert.ok(!guideSlice.includes('fillPrompt')&&!guideSlice.includes('saveCurrentPrompt'),'promptGuideModal must remain reference-only without preset injection');
+
+  const vm=require('vm');
+  const f=await fixture();
+  const forms=new Map(); const fetches=[]; let pollTick=null;
+  const cssVars=new Map();
+  const pgFolds=[{open:true},{open:false},{open:false}];
+  const makeCls=()=>{const set=new Set();return{set,toggle(c,force){const on=force===undefined?!set.has(c):!!force;if(on)set.add(c);else set.delete(c);return on;},add(...cs){cs.forEach(c=>set.add(c));},remove(...cs){cs.forEach(c=>set.delete(c));},contains(c){return set.has(c);}};};
+  const makeEl=id=>({id,value:'auto',checked:true,open:false,innerHTML:'',textContent:'',title:'',childNodes:[],children:[],options:[],selectedOptions:[],dataset:{},style:{},classList:makeCls(),
+    querySelector:()=>null,querySelectorAll:()=>[],after(){},appendChild(){},addEventListener(){},pause(){},setAttribute(){},getAttribute:()=>'',
+    getBoundingClientRect(){
+      if(id==='.topbar') return {height:52};
+      if(id==='proRail') return {height:40};
+      return {left:0,width:100,height:40,bottom:200};
+    }});
+  const getEl=id=>{if(!forms.has(id)) forms.set(id,makeEl(id)); return forms.get(id);};
+  f.context.document.documentElement={style:{setProperty:(k,v)=>cssVars.set(k,v)}};
+  f.context.document.getElementById=getEl;
+  f.context.document.querySelector=sel=>(sel==='.topbar'?getEl('.topbar'):{after(){}});
+  f.context.document.querySelectorAll=sel=>(sel==='#promptGuideBody details.pg-fold'?pgFolds:[]);
+  f.context.getComputedStyle=()=>({position:'sticky'});
+  f.context.window.addEventListener=()=>{};
+  f.context.setTimeout=()=>{}; f.context.clearTimeout=()=>{};
+  f.context.setInterval=(fn)=>{pollTick=fn;return 99;};
+  f.context.clearInterval=()=>{};
+  f.context.FormData=class{};
+  f.context.EventSource=class{close(){}};
+  f.context.fetch=async(url,opts)=>{
+    fetches.push({url,method:opts?.method||'GET',body:opts?.body?JSON.parse(opts.body):null});
+    if(url==='/api/hw') return{ok:true,json:async()=>({ok:true,gpu:{ok:true,device:'RTX 4090',util:64,mem_used_gb:11.2,mem_total_gb:24.0,temp:58,power:210},cpu:{pct:19},ram:{used_gb:18.5,total_gb:64.0,pct:28.9},run:{text:'tela 0.4.12 · 1280x736 · 124帧',detail:'ckpt'},task:{running:false}})};
+    if(url==='/api/swap/watch-prompt') return{ok:true,json:async()=>({ok:true,prompt:'subject_definitions:\n<Subject 1>\n\nsummary:\n...\n\nretention_analysis:\n...\n\ndetailed_description:\n[Shot 1]...\n\noverall_soundscape:\n...\n\nnon_diegetic_music:\nN/A',meta:{char_type:'anime',is_turnaround:true,target_desc:'left actor'},lint_warnings:['warn1']})};
+    if(url==='/api/video/detect-cuts') return{ok:true,json:async()=>({ok:true,duration:10.0,fps:24.0,cuts:[4.2],segments:[{index:1,start_sec:0,end_sec:4.2,duration:4.2,target_frames:107,avail_frames:101},{index:2,start_sec:4.2,end_sec:10.0,duration:5.8,target_frames:141,avail_frames:139}]})};
+    if(url==='/api/task') return{ok:true,json:async()=>({running:false,title:'Gen Video',progress_text:'',elapsed_text:'12s',last_error:'',last_result:null,queue:{completion_seq:0}})};
+    return{ok:true,json:async()=>({ok:true})};
+  };
+  f.context.I18n=f.i18n;
+  vm.runInContext(html.match(/<script>([\s\S]*?)<\/script>/)[1],f.context);
+
+  // Plan 1A: syncLayoutStickyOffsets reads topbar & proRail heights with hwbar-h fixed 0px
+  vm.runInContext("mode='pro';syncLayoutStickyOffsets();",f.context);
+  assert.equal(cssVars.get('--topbar-h'),'52px');
+  assert.equal(cssVars.get('--hwbar-h'),'0px');
+  assert.equal(cssVars.get('--rail-h'),'40px');
+
+  // A1: refreshHw updates text, 100% color bars, load level thresholds, and dock collapse toggle
+  await vm.runInContext("refreshHw()",f.context);
+  assert.ok(getEl('hwGpu').textContent.includes('64%'));
+  assert.equal(getEl('hwVram').textContent,'11.2/24.0G');
+  assert.equal(getEl('hwCpu').textContent,'19%');
+  assert.equal(getEl('hwRam').textContent,'18.5/64.0G');
+  assert.ok(getEl('hwRun').textContent.includes('1280x736'));
+  assert.equal(getEl('hwGpuBar').style.width,'64.0%');
+  assert.equal(getEl('hwGpuBar').dataset.lvl,'ok');
+  assert.equal(getEl('hwVramBar').style.width,'46.7%');
+  assert.equal(getEl('hwCpuBar').style.width,'19.0%');
+  assert.equal(getEl('hwRamBar').style.width,'28.9%');
+  assert.equal(getEl('hwDockMini').textContent,'64%');
+  vm.runInContext("setHwDockCollapsed(false,false);toggleHwDock();",f.context);
+  assert.ok(getEl('hwDock').classList.contains('collapsed'));
+  assert.equal(getEl('hwDockArrow').textContent,'‹');
+  vm.runInContext("toggleHwDock();",f.context);
+  assert.ok(!getEl('hwDock').classList.contains('collapsed'));
+  assert.equal(getEl('hwDockArrow').textContent,'›');
+
+  // A2: logPanel auto-collapses on non-error completion
+  getEl('logPanel').classList.remove('hidden');
+  vm.runInContext("startTaskWatch(false);",f.context);
+  assert.equal(typeof pollTick,'function');
+  await pollTick();
+  assert.ok(getEl('logPanel').classList.contains('hidden'));
+  assert.equal(vm.runInContext("userCollapsedLog",f.context),true);
+
+  // A3: setSwapEngine hides watch/cut buttons in viggle_edit and aiWatchSwapPrompt switches beginner->pro
+  vm.runInContext("setSwapEngine('viggle_edit');",f.context);
+  assert.ok(getEl('bSwapWatchPromptBtn').classList.contains('hidden'));
+  assert.ok(getEl('psWatchPromptBtn').classList.contains('hidden'));
+  assert.ok(getEl('bSwapDetectCutsBtn').classList.contains('hidden'));
+  assert.ok(getEl('pSwapDetectCutsBtn').classList.contains('hidden'));
+  vm.runInContext("setSwapEngine('ref2va');",f.context);
+  assert.ok(!getEl('bSwapWatchPromptBtn').classList.contains('hidden'));
+  assert.ok(!getEl('psWatchPromptBtn').classList.contains('hidden'));
+  vm.runInContext("mode='beginner';state.swap.rolePath='/r.png';state.swap.vidPath='/v.mp4';",f.context);
+  await vm.runInContext("aiWatchSwapPrompt()",f.context);
+  assert.equal(vm.runInContext("mode",f.context),'pro');
+  assert.equal(vm.runInContext("state.swap.charType",f.context),'anime');
+  assert.equal(vm.runInContext("state.swap.isTurnaround",f.context),true);
+  assert.ok(vm.runInContext("state.swap.customPrompt",f.context).includes('subject_definitions:'));
+
+  // A5: cut detection populates storyboard shots with target frames & updates swap shot note
+  await vm.runInContext("applyDetectedCutsFromVideo('/cut_src.mp4')",f.context);
+  assert.equal(vm.runInContext("state.video.submode",f.context),'shots');
+  assert.equal(vm.runInContext("state.video.shots.length",f.context),2);
+  assert.equal(vm.runInContext("state.video.shots[0].frames",f.context),107);
+  await vm.runInContext("detectSwapGuideCuts()",f.context);
+  assert.ok(getEl('bSwapShotNote').textContent.includes('4.2s'));
+  assert.ok(getEl('pSwapShotNote').textContent.includes('4.2s'));
+
+  // B1: floating modal open & collapse all toggle + context topic filtering & smart templates
+  vm.runInContext("openPromptGuideModal();toggleAllPromptGuideSections(true);",f.context);
+  assert.ok(getEl('promptGuideModal').classList.contains('open'));
+  assert.ok(pgFolds.every(x=>x.open===true));
+  vm.runInContext("toggleAllPromptGuideSections(false);",f.context);
+  assert.ok(pgFolds.every(x=>x.open===false));
+  pgFolds.forEach((d,i)=>{const topics=['core','video,swap','image'];d.getAttribute=k=>(k==='data-pg-topic'?topics[i]:'');});
+  vm.runInContext("openPromptGuideModal('image');",f.context);
+  assert.equal(pgFolds[0].open,false);
+  assert.equal(pgFolds[1].open,false);
+  assert.equal(pgFolds[2].open,true);
+  vm.runInContext("openPromptGuideModal('swap');",f.context);
+  assert.equal(pgFolds[0].open,true);
+  assert.equal(pgFolds[1].open,true);
+  assert.equal(pgFolds[2].open,false);
+
+  vm.runInContext("state.image.submode='standard';state.image.facefix=false;state.image.refs=[];fillImgTemplate();",f.context);
+  const imgT2i=vm.runInContext("state.image.prompt",f.context);
+  assert.ok(imgT2i.includes('Front three-quarter')&&!imgT2i.includes('integrated_multimodal_description:'));
+  vm.runInContext("state.image.refs=[{path:'/a.png'},{path:'/b.png'}];fillImgTemplate();",f.context);
+  assert.ok(vm.runInContext("state.image.prompt",f.context).includes('<Picture 1> and <Picture 2>'));
+  vm.runInContext("state.image.submode='inpaint';state.image.facefix=false;state.image.refs=[];fillImgTemplate();",f.context);
+  assert.ok(vm.runInContext("state.image.prompt",f.context).includes('masked area'));
+  vm.runInContext("state.image.facefix=true;fillImgTemplate();",f.context);
+  assert.ok(vm.runInContext("state.image.prompt",f.context).includes('skin pores'));
+
+  vm.runInContext("state.video.submode='standard';state.video.singlePath='';fillVidTemplate();",f.context);
+  assert.ok(vm.runInContext("state.video.prompt",f.context).startsWith('integrated_multimodal_description:'));
+  vm.runInContext("state.video.singlePath='/s.png';fillVidTemplate();",f.context);
+  assert.ok(vm.runInContext("state.video.prompt",f.context).startsWith('For the target video, at 0.00 seconds into the target video, <Picture 1>'));
+  vm.runInContext("state.video.submode='fl2va';state.video.firstPath='/f.png';state.video.lastPath='/l.png';state.video.seconds=5;fillVidTemplate();",f.context);
+  const vidFl=vm.runInContext("state.video.prompt",f.context);
+  assert.ok(vidFl.includes('Picture 1 (from Shot 1)')&&vidFl.includes('Picture 2 (from Shot 1)'));
+  vm.runInContext("state.video.submode='multiref';state.video.multiItems=[{media_type:'image',path:'/a.png'},{media_type:'image',path:'/b.png'}];fillVidTemplate();",f.context);
+  assert.ok(vm.runInContext("state.video.prompt",f.context).includes('subject_definitions:'));
+  vm.runInContext("state.video.submode='inpaint';fillVidTemplate();",f.context);
+  assert.ok(vm.runInContext("state.video.prompt",f.context).includes('masked region'));
+
+  vm.runInContext("state.swap.engine='ref2va';",f.context);
+  getEl('pSwapStyle').value='concise';
+  vm.runInContext("fillSwapTemplate();",f.context);
+  assert.ok(vm.runInContext("state.swap.customPrompt",f.context).startsWith('Replace '));
+  getEl('pSwapStyle').value='h3_6section';
+  vm.runInContext("state.swap.roleDesc='';fillSwapTemplate();",f.context);
+  const sw6=vm.runInContext("state.swap.customPrompt",f.context);
+  assert.ok(sw6.includes('subject_definitions:')&&sw6.includes('non_diegetic_music:')&&!sw6.includes('the character (the character)'));
+  vm.runInContext("state.swap.engine='viggle_edit';fillSwapTemplate();",f.context);
+  const vEditTpl=vm.runInContext("state.swap.customPrompt",f.context);
+  assert.ok(vEditTpl.includes('<Video 1>')&&!vEditTpl.includes('subject_definitions:'));
+
+  // B2: colorMatch sync, payload, and workspace metadata restore
+  vm.runInContext("task='image';syncImgField('colorMatch','reinhard');",f.context);
+  assert.equal(getEl('bImgColorMatch').value,'reinhard');
+  assert.equal(getEl('piColorMatch').value,'reinhard');
+  assert.equal(vm.runInContext("buildTaskPayload(true).color_match",f.context),'reinhard');
+  vm.runInContext("applyMetaParamsToWorkspace('image',{color_match:'off',prompt:'hi'});",f.context);
+  assert.equal(vm.runInContext("state.image.colorMatch",f.context),'off');
 });

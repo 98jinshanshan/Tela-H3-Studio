@@ -6,6 +6,46 @@
 
 ---
 
+## v0.4.13（2026-12-12）
+
+### 全面适配 `sfumato-ai/tela v0.5.20`、独立 SelfLift 潜空间二采层（`3D-Conv v1` / `LMS v0.1`）与先二采后超分自动两段接力
+- **上游 `tela v0.5.20` 能力全量对接（`studio/app.py`、`studio/model_registry.py`）**：
+  - 版本同步为 **`STUDIO_VERSION = "0.4.13"`**、**`BEST_TELA_VERSION = "0.5.20"`**，自动识别并保留 `tela doctor --json` 能力矩阵（`relayvsr_x4`、`latent_upscaler`、`selflift`、`controlnet`、`dial`、`ref_match_max`、`ref_prompt_only`、`spark_reblock_reuse`、`turing_sm75`、`shots_upscaler_fixed`）。
+  - 在 `v0.5.20+` 上放开 Turing（`sm_75`）显卡运行并严格将 `--quant attn=fp8` 门禁在 Ada+（`sm_89+`）；新增 **RelayVSR ×4**（专用 ×4 Flash VAE 头部校验）、**Fun ControlNet-Union v2**（`--controlnet` + `--control`、头部张量校验与 NVFP4/Remake/StepCache 互斥拦截）、**特征方向向量（`--dial`）** 多条挂载与 `:hold` 锁定、`--ref` 的 `:match` / `:max` / `:prompt` 修饰符、`--spark-reblock-reuse`、解除 `v0.5.20+` 故事板 `--shots --upscaler` 限制，并为全部新参数补齐 Windows 中文非 ASCII 路径临时中转。
+- **独立 SelfLift 潜空间二采层与两段顺序接力执行链路**：
+  - 拆分 **`H3 3D-Conv v1`**（`latent_upscaler_3d_conv`）与 **`H3 LMS v0.1`**（`latent_upscaler_lms_v01`）为独立的选型、下载包与本地扫描变体（二选一不可互串）。
+  - 在专业模式视频生成（`05 → 06`）、视频换人（`04 → 05`）将**潜空间二采（SelfLift）**独立成严格位于像素超分前的默认关闭层级，并在新手模式视频/换人同步开放默认关闭下拉入口；支持按流派步数自动拆分 `S1+S2`（`4→3+1`、`6→4+2`、`8→6+2`、`15→10+5`、`25→17+8`），模式选项清晰标注为 `split（换模型二采）`、`refine（同模型二采）`、`upscale_only（纯放大）`。
+  - 同时开启潜空间二采与像素超分时，编译与执行层自动拆分为**两段接力命令**（`阶段 1/2：一采 + 潜空间二采 → _stage2_tmp.mp4` 释放显存 → `阶段 2/2：-i _stage2_tmp.mp4 --upscaler` 像素超分 → 自动清理临时文件），并输出三段式分辨率预览与超 4K 提醒。
+- **绑定提示优化、防误标红与控件收纳（`studio/static/index.html`、`locales/*.json`）**：
+  - ControlNet 与 Dial 收纳在专业模式并默认关闭/折叠；开启二采时优先自动选用本机已安装的二采权重，并在选择框下方实时显示已绑定的 `.safetensors` 文件名、体积与精度（提示 `.pth` 不支持）；精准收敛 `applyFieldHighlights()`，缺模型不再连累 `S1 / S2` 框变红。
+  - 完成 `test_v0520_adaptation.py`、`test_v051_features.py`、`test_i18n.py`、`i18n.test.cjs`、`audit_i18n.py` 与 Chrome 无头实机截图验收。
+
+---
+
+## v0.4.12（2026-12-12）
+
+### 社区 PR（#31–#33）合并、附加模型目录（#34）、上传去重（#30）、自定义分辨率、侧边硬件浮窗与 H3-Image 写词指南
+- **社区 PR 吸纳与全量冲突审计**：
+  - **模型管家校准与目录操作分离（[PR #31](https://github.com/panxxpan/Tela-H3-Studio/pull/31)，感谢 [@98jinshanshan](https://github.com/98jinshanshan)）**：拆分模型校验「重新校准」与本地文件夹扫描/挂载动作，补充独立清空与三语词条。
+  - **模式就绪状态条与下载结果明细（[PR #32](https://github.com/panxxpan/Tela-H3-Studio/pull/32)，感谢 [@98jinshanshan](https://github.com/98jinshanshan)）**：在「开始运行 / 加入队列」上方实时展示当前模式的主模型/编码器/VAE 就绪状态与下载校验摘要，并配套 `tests/test_model_readiness.py` 单元测试。
+  - **换人舞台「洋葱皮叠加对比（Onion Skin）」（[PR #33](https://github.com/panxxpan/Tela-H3-Studio/pull/33)，感谢 [@wangqianreally](https://github.com/wangqianreally)）**：新增双透明度滑杆与同步播放控制的叠层对比模式，统一换行符与三语词典并完成功能无冲突审计。
+- **多目录附加模型扫描（[Issue #34](https://github.com/panxxpan/Tela-H3-Studio/issues/34)，感谢 [@jerryYuX](https://github.com/jerryYuX)）**：
+  - 在「设置」与「模型管家」新增可配置的多路径 `extra_model_dirs` 列表，支持跨盘符/外接目录只读发现模型权重，零复制且不写入额外硬链接。
+- **上传内容去重与冗余存储清理（[Issue #30](https://github.com/panxxpan/Tela-H3-Studio/issues/30)，感谢 [@chenfanjey](https://github.com/chenfanjey)）**：
+  - 为 `uploads/` 引入基于 SHA-256 内容哈希的自动去重、存储占用体检接口及安全孤儿文件清理（自动跳过排队任务与历史记录在用文件）。
+- **视频 / 换人 / 生图自定义分辨率（`W × H`）**：
+  - 全三大工作台支持 `custom` 32px 对齐自定义宽高输入、一键 `⇄` 横竖屏对调、实时 MP 显示、L3 超限预警、MCP 工具参数透传及 `.meta.json` 参数复用回填。
+- **UI 布局重构与社区中台工作流吸纳** *（部分灵感与特性吸纳自微信群友魔改中台贡献）*：
+  - 基于三栏对称 CSS Grid 永久锁定 `.task-tabs` 正中位置，`ResizeObserver` 同步顶栏与导轨粘性高度；彻底消除 `.p-rail` 在中英文下的横向滚动条；为专业管线展开卡片新增明/暗双主题渐变标题底纹与当前块高亮。
+  - 新增主界面右侧可吸附折叠的 **100% 彩色进度条硬件监控浮窗（`#hwDock`）**（GPU / VRAM / CPU / RAM 四条负载热色条与 `localStorage` 记忆）。
+  - 集成任务完成日志自动折叠、换人 **AI 看片写词（`/api/swap/watch-prompt`）**、视频硬切检测（`检测切镜`，`/api/video/detect-cuts`）及超清生图 **Reinhard 色彩迁移（`色彩迁移`）**。
+- **MiniMax H3 提示词参考手册、H3-Image-PE 生图扩写与子模式智能模板**：
+  - 在顶栏（`#btnPromptGuideTop`）与各模式卡片新增纯文本可折叠 **MiniMax H3 提示词编写参考手册（`#promptGuideModal`）**，支持按所在页签自动展开对应章节，并新增 **第七章：超清生图（H3-Image）静帧提示词与局部重绘规范**。
+  - 升级 `mode="image"` AI 写词/扩写提示词（`_build_h3_image_system_prompt`），遵循 **MiniMax-H3-Image-PE** 静帧规范（与 H3 视频技能严格隔离，覆盖纯文生、`<Picture 1..9>` 多图合拍、局部重绘与 `--facefix`）。
+  - 升级 `fillImgTemplate()`、`fillVidTemplate()` 并在换人专家栏新增「结构模板」（`fillSwapTemplate()`）按子模式与引擎输出对应模板，同时清理重复 JS 函数定义。
+
+---
+
 ## v0.4.11（2026-12-11）
 
 ### 官方 H3 写词 Skill、GBK↔UTF-8 修复、21:9 画幅、无限多 LoRA、故事板拆镜/重抽、调度器预设与日志自动滚动修复
