@@ -209,7 +209,9 @@
     box-shadow: 0 4px 14px rgba(37, 99, 235, 0.22);
   }
   .btn-primary:hover:not(:disabled) { background: var(--blue-h); }
-  .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; box-shadow: none; }
+  .btn-primary:disabled, .btn-queue-add:disabled { opacity: 0.55; cursor: not-allowed; box-shadow: none; }
+  .model-readiness { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:8px 0; font-size:13px; color:var(--ink-2); }
+  .model-readiness.is-blocked { color:var(--red); }
 
   input[type="text"], input[type="number"], input[type="password"], select, textarea {
     width: 100%; background: var(--soft); border: 1px solid var(--line);
@@ -726,6 +728,15 @@
     padding: 7px 0; border-bottom: 1px solid #F1F3F7; font-size: 12px;
   }
   .cat-row:last-child { border-bottom: none; }
+  .model-progress { margin-top: 6px; color: var(--blue); }
+  .model-progress.is-stalled { color: var(--amber); }
+  .model-progress.is-failed { color: var(--red); }
+  .model-progress.is-installed { color: var(--green); }
+  .model-progress-info { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; }
+  .model-progress-track { height: 6px; margin-top: 3px; border-radius: 999px; background: var(--line); overflow: hidden; }
+  .model-progress-fill { height: 100%; border-radius: inherit; background: currentColor; }
+  .model-progress-fill.is-unknown { width: 18%; opacity: .65; }
+  .model-progress-fill.is-stopped { width: 100%; opacity: .32; }
 
   .toast {
     position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(10px);
@@ -1428,11 +1439,11 @@
             <div class="drop" id="bImgMaskDrop" onclick="pickFile('imgMask')"><div style="font-weight:600;">黑白遮罩 (--mask)</div><div class="sub">白=重绘 · 黑=锁死</div></div>
           </div>
           <div class="inp-ctrl-row">
-            <label>强度 <input type="number" class="mono" id="biDenoise" value="0.75" min="0.05" max="1" step="0.05" style="width:60px;" oninput="syncInpaintField('image','denoise',this.value)" /></label>
+            <label>重绘强度 <input type="number" class="mono" id="biDenoise" value="0.75" min="0.05" max="1" step="0.05" style="width:60px;" oninput="syncInpaintField('image','denoise',this.value)" /></label>
             <label>膨胀 <input type="number" class="mono" id="biMaskGrow" value="0" min="0" max="64" style="width:50px;" oninput="syncInpaintField('image','maskGrow',this.value)" /></label>
             <label>羽化 <input type="number" class="mono" id="biMaskFeather" value="12" min="0" max="64" style="width:50px;" oninput="syncInpaintField('image','maskFeather',this.value)" /></label>
             <label style="display:flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" id="biMaskInv" onchange="syncInpaintField('image','maskInvert',this.checked)" /> 反选</label>
-            <label style="display:flex;align-items:center;gap:4px;cursor:pointer;color:var(--blue);font-weight:600;"><input type="checkbox" id="biFacefix" onchange="syncInpaintField('image','facefix',this.checked)" /> 高清精修</label>
+            <label style="display:flex;align-items:center;gap:4px;cursor:pointer;color:var(--blue);font-weight:600;"><input type="checkbox" id="biFacefix" onchange="syncInpaintField('image','facefix',this.checked)" /> 局部精修</label>
           </div>
         </div>
         <div class="drop" onclick="pickFile('imgRef')">
@@ -1554,7 +1565,7 @@
               <option value="lab" selected>lab (默认自然肤色)</option>
               <option value="wavelet">wavelet</option>
               <option value="adain">adain</option>
-              <option value="off">off</option>
+              <option value="off">关闭</option>
             </select>
           </div>
         </div>
@@ -1598,9 +1609,13 @@
       <input type="text" id="bOutName" placeholder="自定义文件名（可选，如 ep01/shot01）" oninput="syncBatchField('outName', this.value)" />
     </div>
 
+    <div class="model-readiness" id="bModelReadiness" role="status">
+      <span>正在检查当前模式的模型…</span>
+      <button type="button" class="btn btn-sm hidden" onclick="openModelReadinessDetails()">查看缺失项</button>
+    </div>
     <div class="cta-row">
-      <button class="btn-primary" id="bCta" onclick="submitGeneration()">开始人物替换</button>
-      <button type="button" class="btn-queue-add" id="bQueueAdd" title="将当前参数加入批量队列，不打断正在运行的任务" onclick="submitGeneration(false, true)">+ 加入队列</button>
+      <button class="btn-primary" id="bCta" disabled onclick="submitGeneration()">开始人物替换</button>
+      <button type="button" class="btn-queue-add" id="bQueueAdd" disabled title="将当前参数加入批量队列，不打断正在运行的任务" onclick="submitGeneration(false, true)">+ 加入队列</button>
     </div>
   </div>
 
@@ -1768,12 +1783,12 @@
               <div class="drop" id="pVidMaskDrop" onclick="pickFile('vidMask')"><div style="font-weight:600;">黑白遮罩 (--mask)</div><div class="sub">白=重绘 · 黑=保留</div></div>
             </div>
             <div class="inp-ctrl-row">
-              <label>denoise <input type="number" class="mono" id="pvDenoise" value="0.85" min="0.05" max="1" step="0.05" style="width:62px;" oninput="syncInpaintField('video','denoise',this.value)" /></label>
-              <label>grow <input type="number" class="mono" id="pvMaskGrow" value="0" min="0" max="64" style="width:52px;" oninput="syncInpaintField('video','maskGrow',this.value)" /></label>
-              <label>feather <input type="number" class="mono" id="pvMaskFeather" value="8" min="0" max="64" style="width:52px;" oninput="syncInpaintField('video','maskFeather',this.value)" /></label>
-              <label>diff <select id="pvDiffDiff" onchange="syncInpaintField('video','diffDiffusion',this.value)"><option value="auto">auto</option><option value="on">on</option><option value="off">off</option></select></label>
-              <label style="display:flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" id="pvMaskInv" onchange="syncInpaintField('video','maskInvert',this.checked)" /> invert</label>
-              <label style="display:flex;align-items:center;gap:4px;cursor:pointer;color:var(--blue);font-weight:600;"><input type="checkbox" id="pvFacefix" onchange="syncInpaintField('video','facefix',this.checked)" /> --facefix</label>
+              <label title="--denoise 重绘强度：越高越脱离原片">重绘强度 <input type="number" class="mono" id="pvDenoise" value="0.85" min="0.05" max="1" step="0.05" style="width:62px;" oninput="syncInpaintField('video','denoise',this.value)" /></label>
+              <label title="--mask:grow 遮罩向外扩张像素，补接缝">膨胀 <input type="number" class="mono" id="pvMaskGrow" value="0" min="0" max="64" style="width:52px;" oninput="syncInpaintField('video','maskGrow',this.value)" /></label>
+              <label title="--mask:feather 边缘过渡宽度，越大越柔和">羽化 <input type="number" class="mono" id="pvMaskFeather" value="8" min="0" max="64" style="width:52px;" oninput="syncInpaintField('video','maskFeather',this.value)" /></label>
+              <label title="--diff-diffusion 差分扩散：自动由遮罩接管，让保留区不漂移">差分扩散 <select id="pvDiffDiff" onchange="syncInpaintField('video','diffDiffusion',this.value)"><option value="auto">自动</option><option value="on">开启</option><option value="off">关闭</option></select></label>
+              <label style="display:flex;align-items:center;gap:4px;cursor:pointer;" title="--mask:invert 白黑互换"><input type="checkbox" id="pvMaskInv" onchange="syncInpaintField('video','maskInvert',this.checked)" /> 反选</label>
+              <label style="display:flex;align-items:center;gap:4px;cursor:pointer;color:var(--blue);font-weight:600;" title="--facefix 高清局部精修，必须配遮罩，且只圈五官"><input type="checkbox" id="pvFacefix" onchange="syncInpaintField('video','facefix',this.checked)" /> 局部精修</label>
             </div>
           </div>
           <div id="pv-shots-box" class="stack hidden" style="gap:8px;">
@@ -1918,8 +1933,8 @@
                   <option value="average">average (金字塔平均)</option>
                 </select>
                 <select id="pvWinRope" onchange="updateCli()" style="width:94px;">
-                  <option value="local">local</option>
-                  <option value="global">global</option>
+                  <option value="local">本地</option>
+                  <option value="global">全局</option>
                 </select>
               </div>
             </div>
@@ -2059,7 +2074,7 @@
               </div>
             </div>
             <div>
-              <div class="lbl">Min Rows</div>
+              <div class="lbl">最小行数</div>
               <input type="number" class="mono" id="pvMinRows" placeholder="12288" step="1024" oninput="markProCustom();schedulePreview()" />
             </div>
           </div>
@@ -2131,7 +2146,7 @@
                   <option value="lab" selected>lab (默认自然肤色)</option>
                   <option value="wavelet">wavelet</option>
                   <option value="adain">adain</option>
-                  <option value="off">off</option>
+                  <option value="off">关闭</option>
                 </select>
               </div>
               <div>
@@ -2459,8 +2474,8 @@
                 <div class="lbl">CUDA Graph</div>
                 <select id="psCudaGraph" onchange="updateCli()">
                   <option value="auto" selected>auto</option>
-                  <option value="on">on</option>
-                  <option value="off">off</option>
+                  <option value="on">开启</option>
+                  <option value="off">关闭</option>
                 </select>
               </div>
             </div>
@@ -2518,7 +2533,7 @@
                   <option value="lab" selected>lab (默认自然肤色)</option>
                   <option value="wavelet">wavelet</option>
                   <option value="adain">adain</option>
-                  <option value="off">off</option>
+                  <option value="off">关闭</option>
                 </select>
               </div>
               <div>
@@ -2594,12 +2609,12 @@
               <div class="drop" id="pImgMaskDrop" onclick="pickFile('imgMask')"><div style="font-weight:600;">黑白遮罩 (--mask)</div><div class="sub">白=重绘 · 黑=保留</div></div>
             </div>
             <div class="inp-ctrl-row">
-              <label>denoise <input type="number" class="mono" id="piDenoise" value="0.75" min="0.05" max="1" step="0.05" style="width:60px;" oninput="syncInpaintField('image','denoise',this.value)" /></label>
-              <label>grow <input type="number" class="mono" id="piMaskGrow" value="0" min="0" max="64" style="width:50px;" oninput="syncInpaintField('image','maskGrow',this.value)" /></label>
-              <label>feather <input type="number" class="mono" id="piMaskFeather" value="12" min="0" max="64" style="width:50px;" oninput="syncInpaintField('image','maskFeather',this.value)" /></label>
-              <label>diff <select id="piDiffDiff" onchange="syncInpaintField('image','diffDiffusion',this.value)"><option value="auto">auto</option><option value="on">on</option><option value="off">off</option></select></label>
-              <label style="display:flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" id="piMaskInv" onchange="syncInpaintField('image','maskInvert',this.checked)" /> invert</label>
-              <label style="display:flex;align-items:center;gap:4px;cursor:pointer;color:var(--blue);font-weight:600;"><input type="checkbox" id="piFacefix" onchange="syncInpaintField('image','facefix',this.checked)" /> --facefix</label>
+              <label title="--denoise 重绘强度：越高越脱离原图">重绘强度 <input type="number" class="mono" id="piDenoise" value="0.75" min="0.05" max="1" step="0.05" style="width:60px;" oninput="syncInpaintField('image','denoise',this.value)" /></label>
+              <label title="--mask:grow 遮罩向外扩张像素，补接缝">膨胀 <input type="number" class="mono" id="piMaskGrow" value="0" min="0" max="64" style="width:50px;" oninput="syncInpaintField('image','maskGrow',this.value)" /></label>
+              <label title="--mask:feather 边缘过渡宽度，越大越柔和">羽化 <input type="number" class="mono" id="piMaskFeather" value="12" min="0" max="64" style="width:50px;" oninput="syncInpaintField('image','maskFeather',this.value)" /></label>
+              <label title="--diff-diffusion 差分扩散：自动由遮罩接管，让保留区不漂移">差分扩散 <select id="piDiffDiff" onchange="syncInpaintField('image','diffDiffusion',this.value)"><option value="auto">自动</option><option value="on">开启</option><option value="off">关闭</option></select></label>
+              <label style="display:flex;align-items:center;gap:4px;cursor:pointer;" title="--mask:invert 白黑互换"><input type="checkbox" id="piMaskInv" onchange="syncInpaintField('image','maskInvert',this.checked)" /> 反选</label>
+              <label style="display:flex;align-items:center;gap:4px;cursor:pointer;color:var(--blue);font-weight:600;" title="--facefix 高清局部精修，必须配遮罩，且只圈五官"><input type="checkbox" id="piFacefix" onchange="syncInpaintField('image','facefix',this.checked)" /> 局部精修</label>
             </div>
           </div>
           <div>
@@ -2718,7 +2733,7 @@
                   <option value="lab" selected>lab (默认自然肤色)</option>
                   <option value="wavelet">wavelet</option>
                   <option value="adain">adain</option>
-                  <option value="off">off</option>
+                  <option value="off">关闭</option>
                 </select>
               </div>
               <div>
@@ -2800,7 +2815,7 @@
                   <option value="lab" selected>lab (默认)</option>
                   <option value="wavelet">wavelet</option>
                   <option value="adain">adain</option>
-                  <option value="off">off</option>
+                  <option value="off">关闭</option>
                 </select>
               </div>
               <div>
@@ -2883,9 +2898,13 @@
         </label>
         <input type="text" id="pOutName" placeholder="自定义文件名（可选，如 ep01/shot01）" oninput="syncBatchField('outName', this.value)" />
       </div>
+      <div class="model-readiness" id="pModelReadiness" role="status">
+        <span>正在检查当前模式的模型…</span>
+        <button type="button" class="btn btn-sm hidden" onclick="openModelReadinessDetails()">查看缺失项</button>
+      </div>
       <div class="cta-row">
-        <button class="btn-primary" id="pCta" onclick="submitGeneration()">开始人物替换</button>
-        <button type="button" class="btn-queue-add" id="pQueueAdd" title="将当前参数加入批量队列，不打断正在运行的任务" onclick="submitGeneration(false, true)">+ 加入队列</button>
+        <button class="btn-primary" id="pCta" disabled onclick="submitGeneration()">开始人物替换</button>
+        <button type="button" class="btn-queue-add" id="pQueueAdd" disabled title="将当前参数加入批量队列，不打断正在运行的任务" onclick="submitGeneration(false, true)">+ 加入队列</button>
       </div>
     </div>
   </div>
@@ -3071,7 +3090,10 @@
       </div>
       <div id="mgrFfmpegBar" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 12px;border-radius:9px;background:var(--soft);border:1px solid var(--line);font-size:12px;">
         <span id="mgrFfmpegTxt">FFmpeg 检测中...</span>
-        <button type="button" class="btn btn-sm" id="mgrFfmpegBtn" onclick="upgradeFullFfmpeg()">升级完整版并写入 PATH</button>
+        <div style="display:flex;gap:6px;flex-shrink:0;">
+          <button type="button" class="btn btn-sm" onclick="configureFfmpeg()">校准 FFmpeg</button>
+          <button type="button" class="btn btn-sm" onclick="configureFfmpeg(true)">更新 FFmpeg</button>
+        </div>
       </div>
       <div id="mgrTelaVerNote" class="sync-note hidden">
         <span id="mgrTelaVerTxt"></span>
@@ -3087,8 +3109,10 @@
         <div style="display:flex;gap:7px;">
           <input type="text" id="mgrDirInput" placeholder="如 D:\Tela_Models 或 C:\ComfyUI\models" style="flex:1;background:var(--surface);" />
           <button class="btn btn-sm" onclick="browseFolder('mgrDirInput')">浏览</button>
-          <button class="btn btn-sm btn-blue" onclick="applyComfyDir()">关联 / 扫描目录</button>
+          <button type="button" class="btn btn-sm" onclick="scanModelDirectory()">扫描目录</button>
+          <button type="button" class="btn btn-sm btn-blue" onclick="applyComfyDir()">关联目录</button>
         </div>
+        <div class="sub" id="mgrDirectoryScanResult" role="status"></div>
         <div class="pill-row" id="mgrDrivesRow"></div>
       </div>
 
@@ -3096,12 +3120,16 @@
       <div>
         <div class="lbl" style="margin-bottom:8px;">
           <span>勾选你想玩的功能（已按上方精度映射，自动包含 4 个核心底座文件）</span>
-          <button class="btn btn-sm" onclick="toggleAllPkgs()">全选全部功能</button>
+          <div class="pill-row">
+            <button type="button" class="btn btn-sm" onclick="refreshModelManagerStatus(this)">刷新模型状态</button>
+            <button type="button" class="btn btn-sm" onclick="toggleAllPkgs()">全选全部功能</button>
+          </div>
         </div>
         <div class="pkg-grid" id="mgrPkgGrid"></div>
       </div>
 
       <!-- Detailed Catalog + Incompatible Warning + Local Quantizer -->
+      <div class="sub hidden" id="mgrDownloadSummary" role="status"></div>
       <details class="fold" id="mgrDetailsFold">
         <summary id="mgrDetailsSum">展开模型明细、不兼容提示与本机 INT4 / NVFP4 自压工具</summary>
         <div style="margin-top:10px;display:flex;flex-direction:column;gap:12px;">
@@ -3353,9 +3381,12 @@
           <div class="lbl" style="margin:0;"><span>FFmpeg 音视频组件与系统环境变量</span></div>
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
             <span id="cfgFfmpegStatus" style="font-size:12px;">FFmpeg 状态检测中...</span>
-            <button type="button" class="btn btn-sm" onclick="upgradeFullFfmpeg()">升级完整版并写入系统 PATH</button>
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="btn btn-sm" onclick="configureFfmpeg()">校准 FFmpeg</button>
+              <button type="button" class="btn btn-sm" onclick="configureFfmpeg(true)">更新 FFmpeg</button>
+            </div>
           </div>
-          <div class="sub">自动拉取 BtbN 完整 GPL 静态包（含 libx264 / libx265 / aac），并注册至当前用户 PATH。</div>
+          <div class="sub">校准优先使用本机可用的 FFmpeg，缺失时自动补齐。更新会重新下载完整版。</div>
         </div>
       </div>
 
@@ -3883,6 +3914,7 @@ async function loadStatus() {
       openModal('modelsModal');
     }
     syncUpdateMetaFromStatus();
+    schedulePreview(true);
   } catch (e) {
     toast('加载后端状态失败：' + e.message);
   }
@@ -4113,12 +4145,10 @@ function renderTopHardware() {
     txt.textContent = `${gpuPrefix}${gpu} (${vram}G)${telaVer}${cudaTag} · 提交 ${commitAvail}G`;
   }
 
-  const precLabel = doc.is_blackwell ? '50系原生 NVFP4 / INT8' : (vram >= 20 ? 'INT4 高速 / INT8 满血' : 'INT4 轻量 / INT8 流式');
-  bT.textContent = anyReady
-    ? `就绪 · ${gpuPrefix}${gpu} (${vram}G) · 推荐 ${precLabel}`
-    : `尚未配置模型 · ${gpuPrefix}${gpu} (${vram}G)`;
-  bS.textContent = anyReady
-    ? `已发现 ${models.available_dit?.length || 0} 个主模型 · ${models.available_loras?.length || 0} 个 LoRA · 剩余提交内存 ${commitAvail} GB`
+  const installed = (models.catalog || []).filter(item => item.installed).length;
+  bT.textContent = `已识别 ${installed} 项目录模型 · ${gpuPrefix}${gpu} (${vram}G)`;
+  bS.textContent = installed
+    ? `已发现 ${models.available_dit?.length || 0} 个主模型 · 当前模式能否运行见「开始」按钮上方`
     : '点击右侧「选 / 下模型」关联 ComfyUI 目录或一键下载组合';
 }
 
@@ -7938,8 +7968,43 @@ function buildTaskPayload(forSubmit = false) {
   };
 }
 
+let readinessKey = "";
+let modelReadiness = null;
+
+function renderModelReadiness(result) {
+  modelReadiness = result;
+  const ready = Boolean(result?.ready);
+  const reasons = result?.reasons || [];
+  for (const prefix of ['b', 'p']) {
+    const panel = document.getElementById(prefix + 'ModelReadiness');
+    panel.classList.toggle('is-blocked', reasons.length > 0);
+    panel.querySelector('span').textContent = ready ? '当前模式模型已就绪' : (reasons.join('；') || '正在检查当前模式的模型…');
+    panel.querySelector('button').classList.toggle('hidden', ready || !reasons.length);
+    for (const id of [prefix + 'Cta', prefix + 'QueueAdd']) {
+      const button = document.getElementById(id);
+      button.disabled = !ready;
+      button.setAttribute('aria-describedby', panel.id);
+    }
+  }
+}
+
+function openModelReadinessDetails() {
+  openModal('modelsModal');
+  document.getElementById('mgrDetailsFold').open = true;
+}
+
 function schedulePreview(immediate = false) {
   updateStepSummaries();
+  if (appStatus) {
+    const p = buildTaskPayload(false);
+    const key = JSON.stringify([task, appStatus.config?.models_dir, p.swap_engine, p.video_submode,
+      p.image_submode, p.checkpoint, p.lora, p.lora2, p.text_encoder, p.image_vae, p.upscaler]);
+    if (key !== readinessKey) {
+      readinessKey = key;
+      renderModelReadiness(null);
+    }
+  }
+  ++previewSeq;
   clearTimeout(previewTimer);
   previewTimer = setTimeout(runLivePreview, immediate ? 15 : 130);
 }
@@ -8175,8 +8240,9 @@ async function runLivePreview() {
     });
     if (seq !== previewSeq) return;
     renderConflictsAndVram(plan);
+    renderModelReadiness(plan.readiness);
   } catch (err) {
-    // Non-fatal fallback
+    if (seq === previewSeq) renderModelReadiness({ready: false, reasons: ['模型检查暂不可用，请刷新后重试']});
   }
 }
 
@@ -8290,6 +8356,7 @@ function confirmPreflightRun() {
 
 async function submitGeneration(skipWarningConfirm = false, queueMode = false) {
   if (_submittingGen) return;
+  if (!modelReadiness?.ready) return toast(modelReadiness?.reasons?.[0] || '正在检查当前模式的模型');
   _submittingGen = true;
   pendingQueueMode = !!queueMode;
   try {
@@ -8647,6 +8714,85 @@ function syncToggleLogBtn() {
   syncScrollBottomBtn();
 }
 
+const downloadStateLabels = {
+  pending: '未开始', downloading: '下载中', verifying: '校验并入库中',
+  installed: '已入库', failed: '失败', cancelled: '已取消'
+};
+let modelDownloadTask = null;
+
+function modelDownloadPercent(item) {
+  if (item?.state === 'installed') return 100;
+  return Number.isFinite(item?.percent) ? Math.max(0, Math.min(99, Math.floor(item.percent))) : null;
+}
+
+function renderModelDownloadProgress(item, installed, modelName) {
+  if (installed) item = { state: 'installed' };
+  if (!item || !downloadStateLabels[item.state]) return '';
+  const failed = ['failed', 'cancelled'].includes(item.state);
+  const stalled = item.state === 'downloading' && item.stalled;
+  const pct = modelDownloadPercent(item);
+  const tone = installed || item.state === 'installed' ? ' is-installed' : failed ? ' is-failed' : stalled ? ' is-stalled' : '';
+  const status = stalled
+    ? `${Math.floor(item.idle_seconds || 0)} ${I18n.text('秒未检测到下载进度')}`
+    : I18n.text(downloadStateLabels[item.state]);
+  const pctText = pct === null ? '' : `${item.percent_estimated ? '≈ ' : ''}${pct}%`;
+  const trackValue = pct === null ? '' : ` aria-valuenow="${pct}"`;
+  const fill = pct !== null && pct > 0 ? `<div class="model-progress-fill" style="width:${pct}%"></div>`
+    : failed || stalled ? '<div class="model-progress-fill is-stopped"></div>'
+    : item.state === 'downloading' && pct === null ? '<div class="model-progress-fill is-unknown"></div>' : '';
+  return `<div class="model-progress${tone}">
+    <div class="model-progress-info"><span>${esc(status)}</span><span>${esc(pctText)}</span></div>
+    <div class="model-progress-track" role="progressbar" aria-label="${esc(modelName)}" aria-valuemin="0" aria-valuemax="100"${trackValue} aria-valuetext="${esc([pctText, status].filter(Boolean).join(' · '))}">${fill}</div>
+  </div>`;
+}
+
+function updateLegacyDownloadProgress(st, last, now) {
+  const items = st.download_items || [];
+  const previous = last && items.find(row => row.id === last.id && row.source === last.source);
+  if (previous && typeof previous.stalled !== 'boolean' && previous.state !== 'downloading') {
+    previous.percent = last.percent;
+  }
+  const item = items.find(row => row.state === 'downloading');
+  if (!item || typeof item.stalled === 'boolean') return last;
+  if (last?.id !== item.id || last.source !== item.source) {
+    last = { id: item.id, source: item.source, updated: now, amount: null, percent: null };
+  }
+  const match = /(?:^|:\s*)(\d{1,3})%\|[^|]*\|\s*(\d+(?:\.\d+)?)\s*([kMGT]?)(?:i?B)?\s*\//i.exec(st.progress_text || '');
+  if (match) {
+    const amount = Number(match[2]) * 1000 ** ['','K','M','G','T'].indexOf(match[3].toUpperCase());
+    if (last.amount === null || amount > last.amount) {
+      last.amount = amount;
+      last.percent = Number(match[1]);
+      if (amount > 0) last.updated = now;
+    }
+  }
+  const idle = Math.floor((now - last.updated) / 1000);
+  Object.assign(item, { percent: last.percent, idle_seconds: idle, stalled: idle >= 60 });
+  return last;
+}
+
+function downloadTaskSummary(st) {
+  const items = st?.download_items || [];
+  if (!items.length) return '';
+  const done = items.filter(item => item.state === 'installed').length;
+  const active = items.find(item => ['downloading', 'verifying'].includes(item.state));
+  const failed = items.find(item => ['failed', 'cancelled'].includes(item.state));
+  const pending = items.filter(item => item.state === 'pending').length;
+  const pct = modelDownloadPercent(active);
+  const progress = pct === null ? '' : ` ${active.percent_estimated ? '≈ ' : ''}${pct}%`;
+  const activeStatus = active?.stalled ? `${active.idle_seconds} ${I18n.text('秒未检测到下载进度')}` : '';
+  const current = active || failed;
+  const detail = current ? ` · ${activeStatus || downloadStateLabels[current.state]}${progress}：${current.name}${active?.source ? '（' + active.source + '）' : ''}` : '';
+  return `已入库 ${done}/${items.length}${detail}${!st.running && pending ? ' · ' + pending + ' 项未开始' : ''}`;
+}
+
+function renderDownloadSummary(st) {
+  const summary = document.getElementById('mgrDownloadSummary');
+  const text = downloadTaskSummary(st);
+  summary.textContent = text;
+  summary.classList.toggle('hidden', !text);
+}
+
 function startTaskWatch(resume = false) {
   bindTermScrollListener();
   userCollapsedLog = false;
@@ -8680,12 +8826,32 @@ function startTaskWatch(resume = false) {
   };
 
   clearInterval(taskPollTimer);
+  let polling = false;
+  let lastInstalledCount = -1;
+  let missedPolls = 0;
+  let legacyDownloadProgress = null;
   taskPollTimer = setInterval(async () => {
+    if (polling) return;
+    polling = true;
     try {
       const st = await apiJson('/api/task');
+      missedPolls = 0;
       if (st.queue) applyQueueSnapshot(st.queue);
       document.getElementById('taskTitle').textContent = st.title || '任务执行中';
-      document.getElementById('taskProg').textContent = I18n.taskText(st.progress_text) || '';
+      const isDownload = st.task_type === 'download';
+      if (isDownload) legacyDownloadProgress = updateLegacyDownloadProgress(st, legacyDownloadProgress, performance.now());
+      const downloadText = isDownload ? downloadTaskSummary(st) : '';
+      document.getElementById('taskProg').textContent = downloadText || I18n.taskText(st.progress_text) || '';
+      if (isDownload) {
+        modelDownloadTask = st;
+        renderDownloadSummary(st);
+        const completed = (st.download_items || []).filter(item => item.state === 'installed').length;
+        if (completed !== lastInstalledCount || !st.running) {
+          lastInstalledCount = completed;
+          await loadStatus();
+        }
+        if (document.getElementById('modelsModal')?.classList.contains('open')) renderModelManager();
+      }
       if (!st.running) {
         const hasActive = !!(st.queue && st.queue.active);
         const moreQueued = !!(st.queue && !st.queue.paused && (hasActive || st.queue.pending_count > 0));
@@ -8749,7 +8915,7 @@ function startTaskWatch(resume = false) {
           pendingShotRefmodAttach = null;
           pendingSingleShotIdx = -1;
           document.getElementById('taskTitle').textContent = '❌ ' + st.last_error;
-          document.getElementById('taskProg').textContent = st.elapsed_text ? `总耗时 ${st.elapsed_text} · 已中止` : '';
+          document.getElementById('taskProg').textContent = downloadText || (st.elapsed_text ? `总耗时 ${st.elapsed_text} · 已中止` : '');
           document.getElementById('logPanel').classList.remove('hidden');
           userCollapsedLog = false;
           syncToggleLogBtn();
@@ -8757,7 +8923,7 @@ function startTaskWatch(resume = false) {
           toast(st.last_error);
         } else {
           document.getElementById('taskTitle').textContent = '✅ 任务完成：' + st.title;
-          document.getElementById('taskProg').textContent = st.elapsed_text ? `总耗时 ${st.elapsed_text}` : '';
+          document.getElementById('taskProg').textContent = downloadText || (st.elapsed_text ? `总耗时 ${st.elapsed_text}` : '');
           toast(st.elapsed_text ? `任务已完成 · 总耗时 ${st.elapsed_text}` : '任务已完成');
           if (st.last_result && st.last_result.kind === 'update') {
             if (st.last_result.ready_to_restart) {
@@ -8766,7 +8932,7 @@ function startTaskWatch(resume = false) {
               await loadStatus();
               if (document.getElementById('updateModal')?.classList.contains('open')) renderUpdateModal();
             }
-          } else if (!(st.last_result && ['swap', 'video', 'image', 'upscale'].includes(st.last_result.kind))) {
+          } else if (!isDownload && !(st.last_result && ['swap', 'video', 'image', 'upscale'].includes(st.last_result.kind))) {
             await loadStatus();
             if (st.last_result?.refmod_name && pendingShotRefmodAttach) {
               const targetIdx = pendingShotRefmodAttach.shotIdx;
@@ -8789,7 +8955,13 @@ function startTaskWatch(resume = false) {
           }
         }
       }
-    } catch {}
+    } catch {
+      missedPolls += 1;
+      if (missedPolls >= 3) {
+        const lastProgress = downloadTaskSummary(modelDownloadTask);
+        document.getElementById('taskProg').textContent = '暂时无法刷新任务状态' + (lastProgress ? ' · ' + lastProgress : '');
+      }
+    } finally { polling = false; }
   }, 800);
 }
 
@@ -9871,6 +10043,30 @@ function onSettingsGpuChange(rawVal) {
 }
 
 /* ================= MODEL MANAGER (BLOCK-STREAMING + REAL OOM) ================= */
+function summarizeModelPackage(ids, coreIds, catalog, downloadStates) {
+  const required = [...new Set([...ids, ...coreIds])];
+  const missing = required.filter(id => !catalog[id]?.installed);
+  return {
+    installed: ids.filter(id => catalog[id]?.installed).length,
+    coreInstalled: coreIds.filter(id => catalog[id]?.installed).length,
+    missing: missing.length,
+    cached: missing.filter(id => catalog[id]?.has_download_cache).length,
+    active: missing.filter(id => ['downloading', 'verifying'].includes(downloadStates[id])).length,
+    failed: missing.filter(id => downloadStates[id] === 'failed').length,
+    missingGb: missing.reduce((total, id) => total + (catalog[id]?.size_gb || 0), 0),
+  };
+}
+
+async function refreshModelManagerStatus(button) {
+  button.disabled = true;
+  try {
+    await loadStatus();
+    if (document.getElementById('modelsModal')?.classList.contains('open')) renderModelManager();
+  } finally {
+    button.disabled = false;
+  }
+}
+
 function renderModelManager() {
   const doc = appStatus?.env?.doctor || {};
   const env = appStatus?.env || {};
@@ -9947,17 +10143,15 @@ function renderModelManager() {
   if (issues.length) document.getElementById('mgrEnvWarnTxt').textContent = '环境提示：' + issues.join(' · ');
 
   const ffTxt = document.getElementById('mgrFfmpegTxt');
-  const ffBtn = document.getElementById('mgrFfmpegBtn');
-  if (ffTxt && ffBtn) {
+  if (ffTxt) {
     if (env.ffmpeg_ok && env.ffmpeg_full_build && env.ffmpeg_in_path) {
       ffTxt.innerHTML = `✅ FFmpeg 完整版已就绪并已写入 PATH（<span class="mono" data-i18n-skip>${esc(env.ffmpeg_version || 'GPL')}</span>）`;
-      ffBtn.textContent = '重新校准 / 更新';
     } else if (env.ffmpeg_ok) {
-      ffTxt.innerHTML = `⚠ 当前 FFmpeg ${env.ffmpeg_full_build ? '尚未写入用户 PATH' : '非完整 GPL 版'}，建议一键升级`;
-      ffBtn.textContent = '升级完整版并写入 PATH';
+      ffTxt.textContent = env.ffmpeg_full_build
+        ? '⚠ FFmpeg 尚未写入用户 PATH，请校准。'
+        : '⚠ FFmpeg 配置待补齐，请校准。';
     } else {
       ffTxt.textContent = '❌ 尚未配置可用 FFmpeg（视频处理必需）';
-      ffBtn.textContent = '一键下载完整版 + 写入 PATH';
     }
   }
 
@@ -9985,6 +10179,12 @@ function renderModelManager() {
   ).join('');
 
   // Resolve exact catalog IDs for current precision & playstyles (v0.5.11+ unlocks NVFP4-AWQ on Ampere/Ada sm_86+)
+  const download = modelDownloadTask || appStatus?.task;
+  renderDownloadSummary(download);
+  const downloadItems = Object.fromEntries((download?.download_items || [])
+    .filter(item => item.models_dir === savedDir)
+    .map(item => [item.id, item]));
+  const downloadStates = Object.fromEntries(Object.values(downloadItems).map(item => [item.id, item.state]));
   const catById = Object.fromEntries((m.catalog || []).map(c => [c.id, c]));
   const teNvfp4Ok = doc.is_blackwell || (!!tCaps.text_nvfp4_ampere && (doc.gpu_cc || 0) >= 86);
   const teId = (mgrPrec === 'nvfp4' && teNvfp4Ok) ? 'qwen3vl_nvfp4_awq' : (mgrPrec === 'int4' ? 'qwen3vl_int4' : 'qwen3vl_int8');
@@ -10029,16 +10229,25 @@ function renderModelManager() {
 
   document.getElementById('mgrPkgGrid').innerHTML = pkgDefs.map(p => {
     const on = mgrPkgs.has(p.id);
-    const allInst = p.ids.every(id => catById[id]?.installed);
-    const missGb = p.ids.reduce((a, id) => a + (catById[id]?.installed ? 0 : (catById[id]?.size_gb || 0)), 0);
+    const shared = p.id.startsWith('upscale_') ? [] : coreIds;
+    const info = summarizeModelPackage(p.ids, shared, catById, downloadStates);
     return `
-      <div class="pkg ${on ? 'on' : ''}" onclick="togglePkg('${p.id}')">
+      <div class="pkg ${on ? 'on' : ''}" data-model-package="${p.id}" onclick="togglePkg('${p.id}')">
         <div style="display:flex;justify-content:space-between;align-items:center;">
           <strong style="font-size:13.5px;">${p.title}</strong>
-          <span class="badge ${allInst ? 'b-green' : (on ? 'b-blue' : '')}">${allInst ? '已就绪' : (on ? '已选' : '未选')}</span>
+          <span class="badge ${on ? 'b-blue' : ''}">${on ? '已选' : '未选'}</span>
         </div>
         <div class="sub">${p.sub}</div>
-        <div class="mono" style="font-size:12px;font-weight:700;margin-top:2px;">${allInst ? '0 GB 待下' : '+' + missGb.toFixed(1) + ' GB'}</div>
+        <div class="pill-row">
+          <span class="badge ${info.installed === p.ids.length ? 'b-green' : 'b-amber'}">专用文件已安装 ${info.installed}/${p.ids.length}</span>
+          ${shared.length ? `<span class="badge ${info.coreInstalled === shared.length ? 'b-green' : 'b-amber'}">共用底座 ${info.coreInstalled}/${shared.length}</span>` : ''}
+        </div>
+        <div class="mono" style="font-size:12px;font-weight:700;margin-top:2px;">
+          ${info.missing ? `待补齐 ${info.missing} 项（约 ${info.missingGb.toFixed(1)} GB）` : '<span class="badge b-green">文件已齐</span>'}
+          ${info.active ? `<span class="badge b-blue">下载或校验中 ${info.active} 项</span>` : ''}
+          ${info.failed ? `<span class="badge b-amber">下载失败 ${info.failed} 项</span>` : ''}
+          ${info.cached ? `<span class="badge b-amber">缓存待校验 ${info.cached} 项</span>` : ''}
+        </div>
       </div>`;
   }).join('');
 
@@ -10074,13 +10283,21 @@ function renderModelManager() {
   });
   document.getElementById('mgrCatalogList').innerHTML = sortedCat.map(c => {
     const isReq = wantIds.has(c.id);
+    const dlItem = downloadItems[c.id];
+    const dlState = dlItem?.state;
+    const dlTone = c.installed || dlState === 'installed' ? 'b-green' : ['failed', 'cancelled'].includes(dlState)
+      ? 'b-red' : dlItem?.stalled ? 'b-amber' : 'b-blue';
+    const dlActive = ['downloading', 'verifying'].includes(dlState);
+    const label = c.installed ? '已入库' : (dlActive || ['failed', 'cancelled'].includes(dlState))
+      ? downloadStateLabels[dlState] : (c.has_download_cache ? '缓存待校验' : (dlState ? downloadStateLabels[dlState] : '未安装'));
     return `
     <div class="cat-row${isReq ? ' cat-req' : ''}">
       <div style="min-width:0;flex:1;">
-        <div><b>${esc(c.name)}</b> ${isReq ? '<span class="badge b-amber">本组合必需</span> ' : ''}<span class="badge ${c.installed ? 'b-green' : 'b-blue'}">${c.installed ? '已安装' : esc(c.badge)}</span></div>
+        <div><b>${esc(c.name)}</b> ${isReq ? '<span class="badge b-amber">本组合必需</span> ' : ''}<span class="badge ${dlTone}">${esc(I18n.text(label))}</span></div>
         <div class="sub mono" style="overflow:hidden;text-overflow:ellipsis;">${esc(c.category)}/${esc(c.filename)} · ${c.size_gb} GB</div>
+        ${renderModelDownloadProgress(dlItem, c.installed, c.name)}
       </div>
-      ${c.installed ? '' : `<button class="btn btn-sm" onclick="downloadSingleModel('${esc(c.id)}')">单独下载</button>`}
+      ${c.installed || dlActive ? '' : `<button class="btn btn-sm" onclick="downloadSingleModel('${esc(c.id)}')">单独下载</button>`}
     </div>`;
   }).join('');
 
@@ -10118,14 +10335,30 @@ async function applyComfyDir() {
     let res;
     try {
       res = await apiJson('/api/setup-comfyui', { method: 'POST', body: JSON.stringify({ path }) });
-      toast(`已安全只读扫描目录，识别 ${res.scan?.available_dit?.length || 0} 个可用模型（直接读取原路径，不建硬链接）`);
+      toast('已关联模型目录：' + res.models_dir);
     } catch {
       res = await apiJson('/api/setup-newbie', { method: 'POST', body: JSON.stringify({ path }) });
       toast('已创建并设置模型目录：' + res.models_dir);
     }
     await loadStatus();
     renderModelManager();
+    document.getElementById('mgrDirectoryScanResult').textContent = '当前模型目录：' + res.models_dir;
   } catch (err) { toast(err.message); }
+}
+
+async function scanModelDirectory() {
+  const path = document.getElementById('mgrDirInput').value.trim();
+  if (!path) return toast('请先输入或选择文件夹路径');
+  const result = document.getElementById('mgrDirectoryScanResult');
+  result.textContent = '正在扫描目录…';
+  try {
+    const res = await apiJson('/api/scan-model-directory', { method: 'POST', body: JSON.stringify({ path }) });
+    result.textContent = `${res.models_dir} · 已识别 ${res.installed_count} 项目录模型，${res.checkpoint_count} 个主模型`;
+    if (path === appStatus?.config?.models_dir) {
+      await loadStatus();
+      renderModelManager();
+    }
+  } catch (err) { result.textContent = '扫描失败：' + err.message; }
 }
 
 async function downloadSelectedBundle() {
@@ -10162,14 +10395,14 @@ async function fixAllEnv() {
   } catch (err) { toast(err.message); }
 }
 
-async function upgradeFullFfmpeg() {
+async function configureFfmpeg(forceUpdate = false) {
   try {
-    await apiJson('/api/fix-ffmpeg?force=true', { method: 'POST' });
+    await apiJson(forceUpdate ? '/api/fix-ffmpeg?force=true' : '/api/fix-ffmpeg', { method: 'POST' });
     ['modelsModal', 'settingsModal'].forEach(id => {
       if (document.getElementById(id)?.classList.contains('open')) closeModal(id);
     });
     startTaskWatch();
-    toast('已启动下载最新完整版 FFmpeg 并写入用户 PATH');
+    toast(forceUpdate ? '已启动下载最新完整版 FFmpeg 并写入用户 PATH' : '已开始校准 FFmpeg');
   } catch (err) { toast(err.message); }
 }
 
