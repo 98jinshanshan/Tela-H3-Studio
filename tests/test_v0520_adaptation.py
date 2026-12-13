@@ -314,7 +314,7 @@ class ModelRegistryV0520Tests(unittest.TestCase):
 
 class CapabilitiesTuringAndDoctorV0520Tests(unittest.TestCase):
     def test_capabilities_version_matrix_and_turing_support(self):
-        self.assertEqual(studio_app.STUDIO_VERSION, "0.4.13")
+        self.assertEqual(studio_app.STUDIO_VERSION, "0.4.14")
         self.assertEqual(studio_app.BEST_TELA_VERSION, "0.5.20")
 
         caps_19 = studio_app.compute_tela_capabilities("0.5.19", probe_cli=False)
@@ -917,6 +917,442 @@ class FastApiV0520EndpointTests(unittest.TestCase):
             self.assertEqual(data["model_conflicts"], [])
             self.assertIn("ready", data["readiness"])
             self.assertIsInstance(data["readiness"]["reasons"], list)
+
+
+class SeedAndFiveSecondDurationFixTests(unittest.TestCase):
+    def test_resolve_runtime_seed_uses_csprng_for_negative_and_preserves_explicit(self):
+        self.assertEqual(studio_app._resolve_runtime_seed(0), 0)
+        self.assertEqual(studio_app._resolve_runtime_seed(42), 42)
+        seen = {studio_app._resolve_runtime_seed(-1) for _ in range(25)}
+        self.assertGreaterEqual(len(seen), 20)
+        for s in seen:
+            self.assertGreaterEqual(s, 1)
+            self.assertLessEqual(s, 2_147_483_647)
+        avoid = set(range(1, 50))
+        rolled = studio_app._resolve_runtime_seed(-1, avoid=avoid)
+        self.assertNotIn(rolled, avoid)
+        self.assertGreaterEqual(rolled, 1)
+
+    def test_swap_defaults_true_random_and_zero_start(self):
+        req = studio_app.SwapGenReq(role_image="role.png", guide_video="guide.mp4")
+        self.assertEqual(req.seed, -1)
+        self.assertEqual(req.start_sec, 0.0)
+
+    def test_calc_h3_tail_pad_frames_math(self):
+        self.assertEqual(studio_app._calc_h3_tail_pad_frames(0), (0, 0))
+        self.assertEqual(studio_app._calc_h3_tail_pad_frames(107), (107, 0))
+        self.assertEqual(studio_app._calc_h3_tail_pad_frames(120), (124, 4))
+        self.assertEqual(studio_app._calc_h3_tail_pad_frames(123), (124, 1))
+        self.assertEqual(studio_app._calc_h3_tail_pad_frames(124), (124, 0))
+        self.assertEqual(studio_app._calc_h3_tail_pad_frames(72), (73, 1))
+        self.assertEqual(studio_app._calc_h3_tail_pad_frames(240), (243, 3))
+
+    def test_enqueue_render_batch_resolves_distinct_seeds_and_preserves_reuse_minus_one(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            mdir = Path(tmp) / "models"
+            _write_base_models(mdir)
+            cfg = _cfg(mdir)
+            doc = _doc("0.5.20")
+            captured: list[list[dict]] = []
+
+            def fake_enqueue_batch(specs, source="webui"):
+                captured.append(specs)
+                return [{"id": f"t_{i}"} for i in range(len(specs))]
+
+            req1 = studio_app.VideoGenReq(prompt="single random test", seed=-1, batch_count=1)
+            req4 = studio_app.VideoGenReq(prompt="quad random test", seed=-1, batch_count=4, batch_seed_mode="random")
+            with patch.object(studio_app.QUEUE_CTRL, "enqueue_render_batch", side_effect=fake_enqueue_batch), \
+                 patch.object(studio_app.QUEUE_CTRL, "snapshot", return_value={"active": None, "pending": []}):
+                studio_app._enqueue_render_batch("video", req1, cfg, doc, source="webui")
+                studio_app._enqueue_render_batch("video", req4, cfg, doc, source="webui")
+
+            self.assertEqual(len(captured), 2)
+            s1 = captured[0][0]
+            self.assertGreaterEqual(s1["seed"], 1)
+            self.assertGreaterEqual(s1["target_args"][0].seed, 1)
+            self.assertEqual(s1["target_args"][3], -1)
+            self.assertEqual(s1["params"]["seed"], -1)
+
+            batch4 = captured[1]
+            self.assertEqual(len(batch4), 4)
+            seeds4 = [sp["seed"] for sp in batch4]
+            self.assertEqual(len(set(seeds4)), 4)
+            for idx, sp in enumerate(batch4):
+                self.assertGreaterEqual(sp["seed"], 1)
+                self.assertEqual(sp["target_args"][0].seed, sp["seed"])
+                self.assertEqual(sp["target_args"][3], -1)
+                self.assertEqual(sp["params"]["seed"], -1)
+                self.assertIn(f"seed={sp['seed']}", sp["title"])
+
+    def test_workers_resolve_random_seeds_across_all_tasks_and_shots(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            mdir = root / "models"
+            _write_base_models(mdir)
+            # Ref2VA + H3-Image + SeedVR2 + RelayVSR stubs
+            ref_dit = mdir / "diffusion_models" / "minimax_h3_ref2va_pruned_int8_convrot.safetensors"
+            _write_dummy_safetensors(
+                ref_dit,
+                tensors={
+                    "adaln_t_table": {"dtype": "BF16", "shape": [1], "data_offsets": [0, 2]},
+                    "blocks.0.qweight": {"dtype": "I8", "shape": [1], "data_offsets": [0, 1]},
+                    "audio_proj.weight": {"dtype": "BF16", "shape": [1], "data_offsets": [0, 2]},
+                },
+            )
+            with open(ref_dit, "r+b") as f:
+                f.truncate(12 * 1024 * 1024)
+            img_vae = mdir / "vae" / "minimax_h3_image_vae_fp16.safetensors"
+            _write_dummy_safetensors(
+                img_vae,
+                tensors={"decoder.conv_in.weight": {"dtype": "BF16", "shape": [1], "data_offsets": [0, 2]}},
+            )
+            with open(img_vae, "r+b") as f:
+                f.truncate(6 * 1024 * 1024)
+            img_dit = mdir / "diffusion_models" / "minimax_h3_image_v1_int8_convrot.safetensors"
+            _write_dummy_safetensors(
+                img_dit,
+                tensors={
+                    "adaln_t_table": {"dtype": "BF16", "shape": [1], "data_offsets": [0, 2]},
+                    "blocks.0.qweight": {"dtype": "I8", "shape": [1], "data_offsets": [0, 1]},
+                    "blocks.0.img_attn.weight": {"dtype": "BF16", "shape": [1], "data_offsets": [0, 2]},
+                },
+            )
+            with open(img_dit, "r+b") as f:
+                f.truncate(12 * 1024 * 1024)
+            seedvr = mdir / "diffusion_models" / "seedvr2_ema_3b_int8_convrot.safetensors"
+            _write_dummy_safetensors(
+                seedvr,
+                tensors={
+                    "vid_in.proj.weight": {"dtype": "BF16", "shape": [2560, 16], "data_offsets": [0, 2]},
+                    "positive_conditioning": {"dtype": "BF16", "shape": [1], "data_offsets": [0, 2]},
+                    "negative_conditioning": {"dtype": "BF16", "shape": [1], "data_offsets": [0, 2]},
+                    "blocks.0.attn.proj_qkv.vid.weight": {"dtype": "I8", "shape": [1], "data_offsets": [0, 1]},
+                },
+            )
+            with open(seedvr, "r+b") as f:
+                f.truncate(12 * 1024 * 1024)
+            seedvr_vae = mdir / "vae" / "ema_vae_fp16.safetensors"
+            _write_dummy_safetensors(
+                seedvr_vae,
+                tensors={
+                    "decoder.conv_in.weight": {"dtype": "F16", "shape": [1], "data_offsets": [0, 2]},
+                    "quant_conv.weight": {"dtype": "F16", "shape": [1], "data_offsets": [0, 2]},
+                },
+            )
+            with open(seedvr_vae, "r+b") as f:
+                f.truncate(6 * 1024 * 1024)
+            _write_relayvsr_x4_pair(mdir)
+
+            cfg = _cfg(mdir)
+            doc = _doc("0.5.20")
+            out_dir = root / "outputs"
+            out_dir.mkdir(parents=True, exist_ok=True)
+            in_img = root / "role.png"
+            in_img.write_bytes(b"\x89PNG\r\n\x1a\n")
+            in_vid = root / "guide.mp4"
+            in_vid.write_bytes(b"mp4")
+
+            recorded_cmds: list[list[str]] = []
+            shots_payloads: list[dict] = []
+
+            def fake_run_cmd(cmd, env=None, capture_tela_hud=False):
+                recorded_cmds.append(list(cmd))
+                for arg in cmd:
+                    if isinstance(arg, str) and arg.startswith("@") and arg.endswith("_shots.json"):
+                        shots_payloads.append(json.loads(Path(arg[1:]).read_text(encoding="utf-8")))
+                if "-o" in cmd:
+                    dst = Path(cmd[cmd.index("-o") + 1])
+                else:
+                    dst = Path(cmd[-1])
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                dst.write_bytes(b"fake-out")
+                return 0
+
+            with patch.object(studio_app, "OUTPUT_DIR", out_dir), \
+                 patch.object(studio_app, "_refresh_doc_if_queued_stale", return_value=doc), \
+                 patch.object(studio_app, "_tela_runtime_env", return_value={}), \
+                 patch.object(studio_app, "find_tool", return_value="ffmpeg"), \
+                 patch.object(studio_app.TASKS, "run_cmd", side_effect=fake_run_cmd), \
+                 patch.object(studio_app.TASKS, "log"):
+                res_img = studio_app._worker_gen_image(
+                    studio_app.ImageGenReq(prompt="portrait", seed=-1), cfg, doc
+                )
+                res_vid = studio_app._worker_gen_video(
+                    studio_app.VideoGenReq(prompt="ocean breeze", seed=-1), cfg, doc
+                )
+                res_shots = studio_app._worker_gen_video(
+                    studio_app.VideoGenReq(
+                        video_submode="shots",
+                        shots=[{"prompt": "shot A", "seconds": 3.0}, {"prompt": "shot B", "seconds": 3.0, "seed": 777}, {"prompt": "shot C", "seconds": 3.0}],
+                        seed=-1,
+                    ),
+                    cfg,
+                    doc,
+                )
+                res_swap = studio_app._worker_gen_swap(
+                    studio_app.SwapGenReq(role_image=str(in_img), guide_video=str(in_vid), seed=-1), cfg, doc
+                )
+                res_seedvr = studio_app._worker_gen_upscale(
+                    studio_app.UpscaleReq(input_path=str(in_vid), upscaler="seedvr2", scale=2.0, seed=-1), cfg, doc
+                )
+                res_relay = studio_app._worker_gen_upscale(
+                    studio_app.UpscaleReq(input_path=str(in_vid), upscaler="relayvsr", scale=4.0, seed=-1), cfg, doc
+                )
+
+            for r in (res_img, res_vid, res_swap, res_seedvr):
+                self.assertGreaterEqual(r["seed"], 1)
+                meta = json.loads(Path(r["path"]).with_suffix(".meta.json").read_text(encoding="utf-8"))
+                self.assertEqual(meta["seed"], r["seed"])
+                self.assertEqual(meta["requested_seed"], -1)
+                self.assertEqual(meta["params"]["seed"], -1)
+
+            tela_cmds = [c for c in recorded_cmds if len(c) >= 2 and c[1] == "render"]
+            self.assertEqual(len(tela_cmds), 6)
+            # img, vid, shots, swap all emit positive --seed
+            for c, r in zip(tela_cmds[:4], (res_img, res_vid, res_shots, res_swap)):
+                seed_arg = int(c[c.index("--seed") + 1])
+                self.assertEqual(seed_arg, r["seed"])
+                self.assertGreaterEqual(seed_arg, 1)
+            # Storyboard shot 1 matches global seed, shot 2 keeps explicit 777, shot 3 gets distinct CSPRNG seed
+            self.assertEqual(len(shots_payloads), 1)
+            sh_list = shots_payloads[0]["shots"]
+            self.assertEqual(sh_list[0]["seed"], res_shots["seed"])
+            self.assertEqual(sh_list[1]["seed"], 777)
+            self.assertGreaterEqual(sh_list[2]["seed"], 1)
+            self.assertNotEqual(sh_list[2]["seed"], sh_list[0]["seed"])
+            # SeedVR2 gets `:seed=<N>` while RelayVSR does NOT
+            sv_spec = tela_cmds[4][tela_cmds[4].index("--upscaler") + 1]
+            rv_spec = tela_cmds[5][tela_cmds[5].index("--upscaler") + 1]
+            self.assertIn(f":seed={res_seedvr['seed']}", sv_spec)
+            self.assertNotIn(":seed=", rv_spec)
+
+    def test_real_ffmpeg_tail_pad_and_exact_trim_roundtrip(self):
+        ffmpeg = studio_app.find_tool("ffmpeg")
+        ffprobe = studio_app.find_tool("ffprobe")
+        if not ffmpeg or not ffprobe:
+            self.skipTest("ffmpeg/ffprobe unavailable")
+        import subprocess as sp
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src = root / "src_5s.mp4"
+            padded = root / "padded_124f.mp4"
+            padded_blur = root / "padded_blur_124f.mp4"
+            proc = sp.run(
+                [
+                    ffmpeg, "-y", "-hide_banner", "-loglevel", "error",
+                    "-f", "lavfi", "-i", "color=c=navy:s=64x64:r=24:d=5",
+                    "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo",
+                    "-frames:v", "120", "-t", "5.00",
+                    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac",
+                    str(src),
+                ],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            m0 = studio_app.probe_media_file(src)
+            self.assertEqual(m0["nb_frames"], 120)
+
+            with patch.object(studio_app.TASKS, "log"):
+                ok_pad = studio_app._pad_video_tail_frames(
+                    ffmpeg, src, padded, orig_frames=120, pad_frames=4, has_audio=True, crf=18,
+                )
+                self.assertTrue(ok_pad)
+                m1 = studio_app.probe_media_file(padded)
+                self.assertEqual(m1["nb_frames"], 124)
+
+                blur_vf = "split[main][tmp];[tmp]crop=iw*0.56:ih*0.42:iw*0.22:ih*0.08,avgblur=26[blur];[main][blur]overlay=W*0.22:H*0.08"
+                ok_blur_pad = studio_app._pad_video_tail_frames(
+                    ffmpeg, src, padded_blur, orig_frames=120, pad_frames=4, has_audio=True, vf_prefix=blur_vf, crf=18,
+                )
+                self.assertTrue(ok_blur_pad)
+                m_blur = studio_app.probe_media_file(padded_blur)
+                self.assertEqual(m_blur["nb_frames"], 124)
+
+                ok_trim = studio_app._trim_video_to_exact_frames(ffmpeg, padded, 120, crf=16, pix_fmt="yuv420p")
+                self.assertTrue(ok_trim)
+                m2 = studio_app.probe_media_file(padded)
+                self.assertEqual(m2["nb_frames"], 120)
+                self.assertGreaterEqual(m2["duration"], 4.95)
+                self.assertLessEqual(m2["duration"], 5.05)
+
+    def test_worker_gen_swap_5s_and_10s_preview_lengths(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            mdir = root / "models"
+            _write_base_models(mdir)
+            ref_dit = mdir / "diffusion_models" / "minimax_h3_ref2va_pruned_int8_convrot.safetensors"
+            _write_dummy_safetensors(
+                ref_dit,
+                tensors={
+                    "adaln_t_table": {"dtype": "BF16", "shape": [1], "data_offsets": [0, 2]},
+                    "blocks.0.qweight": {"dtype": "I8", "shape": [1], "data_offsets": [0, 1]},
+                    "audio_proj.weight": {"dtype": "BF16", "shape": [1], "data_offsets": [0, 2]},
+                },
+            )
+            with open(ref_dit, "r+b") as f:
+                f.truncate(12 * 1024 * 1024)
+
+            cfg = _cfg(mdir)
+            doc = _doc("0.5.20")
+            out_dir = root / "outputs"
+            out_dir.mkdir(parents=True, exist_ok=True)
+            role = root / "role.png"
+            role.write_bytes(b"\x89PNG\r\n\x1a\n")
+            guide5 = root / "guide5s.mp4"
+            guide5.write_bytes(b"mp4-5s")
+            guide10 = root / "guide10s.mp4"
+            guide10.write_bytes(b"mp4-10s")
+
+            # Case 1: 5.00s (120f) reference video even with stale start_sec=4.0
+            cmds_5s: list[list[str]] = []
+
+            def fake_probe_5s(path: Path):
+                s = path.name
+                if s == "guide5s.mp4":
+                    return {"width": 720, "height": 1280, "duration": 5.0, "fps": 24.0, "nb_frames": 120, "has_audio": True, "suggested_aspect": "9:16", "suggested_size": "736x1312"}
+                if s.endswith("_orig_ref.mp4"):
+                    return {"width": 736, "height": 1312, "duration": 5.0, "fps": 24.0, "nb_frames": 120, "has_audio": True}
+                if "_in.mp4" in s:
+                    return {"width": 736, "height": 1312, "duration": 5.17, "fps": 24.0, "nb_frames": 124, "has_audio": True}
+                if "_trim_" in s or s == "trimmed_done":
+                    return {"width": 736, "height": 1312, "duration": 5.0, "fps": 24.0, "nb_frames": 120, "has_audio": True}
+                # Raw tela output before trim has 124f; after trim replaced it, marker triggers 120f
+                if path.exists() and path.read_bytes() == b"trimmed":
+                    return {"width": 736, "height": 1312, "duration": 5.0, "fps": 24.0, "nb_frames": 120, "has_audio": True}
+                return {"width": 736, "height": 1312, "duration": 5.17, "fps": 24.0, "nb_frames": 124, "has_audio": True}
+
+            def fake_run_5s(cmd, env=None, capture_tela_hud=False):
+                cmds_5s.append(list(cmd))
+                dst = Path(cmd[cmd.index("-o") + 1] if "-o" in cmd else cmd[-1])
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                if "_trim_" in dst.name:
+                    dst.write_bytes(b"trimmed")
+                else:
+                    dst.write_bytes(b"padded-or-raw")
+                return 0
+
+            with patch.object(studio_app, "OUTPUT_DIR", out_dir), \
+                 patch.object(studio_app, "_refresh_doc_if_queued_stale", return_value=doc), \
+                 patch.object(studio_app, "_tela_runtime_env", return_value={}), \
+                 patch.object(studio_app, "find_tool", return_value="ffmpeg"), \
+                 patch.object(studio_app, "probe_media_file", side_effect=fake_probe_5s), \
+                 patch.object(studio_app.TASKS, "run_cmd", side_effect=fake_run_5s), \
+                 patch.object(studio_app.TASKS, "log"):
+                res5 = studio_app._worker_gen_swap(
+                    studio_app.SwapGenReq(role_image=str(role), guide_video=str(guide5), duration_mode="preview_5s", start_sec=4.0),
+                    cfg,
+                    doc,
+                )
+            # 1: orig_ref slice (start clamped to 0.0 -> no -ss, exact -frames:v 124), 2: tpad +4 -> 124f, 3: tela render, 4: exact trim -> 120f
+            self.assertEqual(len(cmds_5s), 4, cmds_5s)
+            self.assertNotIn("-ss", cmds_5s[0])
+            self.assertEqual(cmds_5s[0][cmds_5s[0].index("-frames:v") + 1], "124")
+            self.assertIn("tpad=stop_mode=clone:stop=4", " ".join(cmds_5s[1]))
+            self.assertEqual(cmds_5s[2][1], "render")
+            self.assertEqual(cmds_5s[3][cmds_5s[3].index("-frames:v") + 1], "120")
+            meta5 = json.loads(Path(res5["path"]).with_suffix(".meta.json").read_text(encoding="utf-8"))
+            self.assertEqual(meta5["duration"], 5.0)
+            self.assertEqual(meta5["frames"], 120)
+
+            # Case 2: 10.0s source in preview_5s -> slices exact 124f -> zero pad & zero trim
+            cmds_10s: list[list[str]] = []
+
+            def fake_probe_10s(path: Path):
+                if path.name == "guide10s.mp4":
+                    return {"width": 720, "height": 1280, "duration": 10.0, "fps": 24.0, "nb_frames": 240, "has_audio": True, "suggested_aspect": "9:16", "suggested_size": "736x1312"}
+                return {"width": 736, "height": 1312, "duration": 5.17, "fps": 24.0, "nb_frames": 124, "has_audio": True}
+
+            def fake_run_10s(cmd, env=None, capture_tela_hud=False):
+                cmds_10s.append(list(cmd))
+                dst = Path(cmd[cmd.index("-o") + 1] if "-o" in cmd else cmd[-1])
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                dst.write_bytes(b"mp4-124")
+                return 0
+
+            with patch.object(studio_app, "OUTPUT_DIR", out_dir), \
+                 patch.object(studio_app, "_refresh_doc_if_queued_stale", return_value=doc), \
+                 patch.object(studio_app, "_tela_runtime_env", return_value={}), \
+                 patch.object(studio_app, "find_tool", return_value="ffmpeg"), \
+                 patch.object(studio_app, "probe_media_file", side_effect=fake_probe_10s), \
+                 patch.object(studio_app.TASKS, "run_cmd", side_effect=fake_run_10s), \
+                 patch.object(studio_app.TASKS, "log"):
+                studio_app._worker_gen_swap(
+                    studio_app.SwapGenReq(role_image=str(role), guide_video=str(guide10), duration_mode="preview_5s", start_sec=2.0),
+                    cfg,
+                    doc,
+                )
+            self.assertEqual(len(cmds_10s), 2, cmds_10s)
+            self.assertEqual(cmds_10s[0][cmds_10s[0].index("-ss") + 1], "2.00")
+            self.assertEqual(cmds_10s[0][cmds_10s[0].index("-frames:v") + 1], "124")
+            self.assertEqual(cmds_10s[1][1], "render")
+
+    def test_worker_gen_video_inpaint_5s_tail_pad_and_trim(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            mdir = root / "models"
+            _write_base_models(mdir)
+            ref_dit = mdir / "diffusion_models" / "minimax_h3_ref2va_pruned_int8_convrot.safetensors"
+            _write_dummy_safetensors(
+                ref_dit,
+                tensors={
+                    "adaln_t_table": {"dtype": "BF16", "shape": [1], "data_offsets": [0, 2]},
+                    "blocks.0.qweight": {"dtype": "I8", "shape": [1], "data_offsets": [0, 1]},
+                    "audio_proj.weight": {"dtype": "BF16", "shape": [1], "data_offsets": [0, 2]},
+                },
+            )
+            with open(ref_dit, "r+b") as f:
+                f.truncate(12 * 1024 * 1024)
+
+            cfg = _cfg(mdir)
+            doc = _doc("0.5.20")
+            out_dir = root / "outputs"
+            out_dir.mkdir(parents=True, exist_ok=True)
+            canvas = root / "canvas_5s.mp4"
+            canvas.write_bytes(b"mp4")
+
+            cmds: list[list[str]] = []
+
+            def fake_probe(path: Path):
+                s = path.name
+                if s == "canvas_5s.mp4":
+                    return {"width": 736, "height": 1312, "duration": 5.0, "fps": 24.0, "nb_frames": 120, "has_audio": True}
+                if s.startswith("inpaint_canvas_"):
+                    return {"width": 736, "height": 1312, "duration": 5.17, "fps": 24.0, "nb_frames": 124, "has_audio": True}
+                if path.exists() and path.read_bytes() == b"trimmed":
+                    return {"width": 736, "height": 1312, "duration": 5.0, "fps": 24.0, "nb_frames": 120, "has_audio": True}
+                return {"width": 736, "height": 1312, "duration": 5.17, "fps": 24.0, "nb_frames": 124, "has_audio": True}
+
+            def fake_run(cmd, env=None, capture_tela_hud=False):
+                cmds.append(list(cmd))
+                dst = Path(cmd[cmd.index("-o") + 1] if "-o" in cmd else cmd[-1])
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                dst.write_bytes(b"trimmed" if "_trim_" in dst.name else b"padded-or-raw")
+                return 0
+
+            with patch.object(studio_app, "OUTPUT_DIR", out_dir), \
+                 patch.object(studio_app, "_refresh_doc_if_queued_stale", return_value=doc), \
+                 patch.object(studio_app, "_tela_runtime_env", return_value={}), \
+                 patch.object(studio_app, "find_tool", return_value="ffmpeg"), \
+                 patch.object(studio_app, "probe_media_file", side_effect=fake_probe), \
+                 patch.object(studio_app.TASKS, "run_cmd", side_effect=fake_run), \
+                 patch.object(studio_app.TASKS, "log"):
+                res = studio_app._worker_gen_video(
+                    studio_app.VideoGenReq(video_submode="inpaint", canvas_path=str(canvas), seconds=5.0, audio_mode="forced", prompt="recolor jacket"),
+                    cfg,
+                    doc,
+                )
+            self.assertEqual(len(cmds), 3, cmds)
+            self.assertIn("tpad=stop_mode=clone:stop=4", " ".join(cmds[0]))
+            tela_cmd = cmds[1]
+            self.assertEqual(tela_cmd[1], "render")
+            padded_canvas_arg = Path(tela_cmd[tela_cmd.index("--canvas") + 1])
+            self.assertTrue(padded_canvas_arg.name.startswith("inpaint_canvas_"))
+            self.assertFalse(padded_canvas_arg.exists(), "temp padded canvas must be cleaned up")
+            self.assertEqual(tela_cmd[tela_cmd.index("--audio") + 1], str(padded_canvas_arg))
+            self.assertEqual(cmds[2][cmds[2].index("-frames:v") + 1], "120")
+            meta = json.loads(Path(res["path"]).with_suffix(".meta.json").read_text(encoding="utf-8"))
+            self.assertEqual(meta["frames"], 120)
+            self.assertEqual(meta["seconds"], 5.0)
 
 
 if __name__ == "__main__":

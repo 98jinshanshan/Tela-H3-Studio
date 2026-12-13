@@ -1,7 +1,7 @@
-# Tela Studio v0.4.13
+# Tela Studio v0.4.14
 
 [![多语言支持 / Language Support: English · 简体中文 · 繁體中文](https://img.shields.io/badge/Language-EN%20%7C%20%E7%AE%80%E4%BD%93%20%7C%20%E7%B9%81%E9%AB%94-blue)](#多语言支持--language-support)
-[![Release: v0.4.13](https://img.shields.io/badge/Release-v0.4.13-2563EB)](https://github.com/panxxpan/Tela-H3-Studio/releases)
+[![Release: v0.4.14](https://img.shields.io/badge/Release-v0.4.14-2563EB)](https://github.com/panxxpan/Tela-H3-Studio/releases)
 [![最佳兼容引擎: tela v0.5.20 / main](https://img.shields.io/badge/Best%20Engine-tela%20v0.5.20%20%2F%20main-10B981)](https://github.com/sfumato-ai/tela/releases)
 
 [English](./README.md) | **简体中文** | [完整更新日志](./CHANGELOG.zh-CN.md)
@@ -23,7 +23,16 @@ Tela Studio 的**新手模式**和**专业模式**均支持简体中文、繁體
 - 语言切换仅影响界面显示，模型标识、用户提示词、CLI 参数和推理载荷保持完全一致。
 - 了解本地化架构、上游更新后的翻译审计流程及添加新语言的方法，请参阅[本地化文档](./docs/I18N.md)。
 
-## 最新更新（v0.4.13）
+## 最新更新（v0.4.14）
+
+- **彻底修复「参考视频 5 秒，生成变 4 秒」截短问题**：
+  - 将换人新手/专业模式及后端/MCP 默认「试片起始秒」由 `4.0` 改为 **`0`**（上传 ≤ 5.5s 参考视频自动归零，更长视频自动前移防剩余不足 5s）；`preview_5s` 改用精确 `-frames:v 124 -t 5.18`（5.17s），避免 `-t 5.1`（122–123 帧）被 `17k + 5` 网格向下取整到 `107 帧 (4.46s)`。
+  - 在换人与视频局部重绘（Inpaint）执行期自动检测非 `17k + 5` 帧数（如精确 `5.00s / 120 帧`），先临时克隆尾帧补齐至 `124 帧` 供 `tela` 完整渲染，成片后原子裁回精确原帧数 `120 帧 (5.00s)` 并按真实成片回填 `.meta.json` 时长（同时兼容非 24fps Inpaint 底板及柔化滤镜）。
+- **全链路操作系统真随机种子（OS CSPRNG）**：
+  - 移除视频换人默认写死的固定种子 `1489`（新手/专业模式、后端及 MCP 默认统一为 `-1` 真随机）。
+  - 使用 Python `secrets`（操作系统 CSPRNG）在入队与全部四个 Worker（视频 / 生图 / 换人 / 独立 SeedVR2 超分）及故事板 `--shots` 逐镜中落成明确正整数随机种子，日志、`SeedVR2 :seed=`、`.meta.json` 与舞台信息栏均可直接核验实际种子，同时在 `params.seed` 中保留原始 `-1` 确保「复用参数」不锁死单一种子。
+
+### v0.4.13 更新要点
 
 - **全量跟进上游 `sfumato-ai/tela v0.5.20` 内核升级**：
   - 将 `BEST_TELA_VERSION` 同步至 **`0.5.20`**，接入 Turing（`sm_75`）显卡兼容与 `attn=fp8` 仅限 Ada+（`sm_89+`）L0/L3 校验，保留 `tela doctor --json` 增量字段探测，并为 `v0.5.20` 新增 CLI 文件参数补齐 Windows 中文/非 ASCII 路径安全中转。
@@ -123,7 +132,7 @@ Tela Studio 的**新手模式**和**专业模式**均支持简体中文、繁體
 
 ## 安装
 
-1. 前往 [Releases](https://github.com/panxxpan/Tela-H3-Studio/releases) 下载 `Tela-H3-Studio-v0.4.13.zip`（或点 Code → Download ZIP）并解压。
+1. 前往 [Releases](https://github.com/panxxpan/Tela-H3-Studio/releases) 下载 `Tela-H3-Studio-v0.4.14.zip`（或点 Code → Download ZIP）并解压。
 2. 把 `studio/` 文件夹、`run_tela.py` 和 `启动Tela创作中台.bat` 放进 `tela` 解压目录，与 `bin` 同级：
 
    ```text

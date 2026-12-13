@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Tela Studio v0.4.13 — Visual Workbench & Production Backend for sfumato-ai/tela."""
+"""Tela Studio v0.4.14 — Visual Workbench & Production Backend for sfumato-ai/tela."""
 
 from __future__ import annotations
 
@@ -18,6 +18,7 @@ import os
 from pathlib import Path
 import queue
 import re
+import secrets
 import shlex
 import shutil
 import site
@@ -105,7 +106,7 @@ from studio.mcp_server import (
     resolve_opaque_media_id,
 )
 
-STUDIO_VERSION = "0.4.13"
+STUDIO_VERSION = "0.4.14"
 RECOMMENDED_TELA_VERSION = "0.5.1"
 BEST_TELA_VERSION = "0.5.20"
 os.environ.setdefault("CUDA_DEVICE_ORDER", "PCI_BUS_ID")
@@ -2798,6 +2799,89 @@ def seconds_to_h3_frames(sec: float) -> int:
     s = max(0.5, float(sec))
     k = max(1, int(round((s * 24.0 - 5.0) / 17.0)))
     return 17 * k + 5
+
+
+def _calc_h3_tail_pad_frames(nb_frames: int) -> tuple[int, int]:
+    """Round frame count UP to MiniMax-H3's ``17k+5`` grid; returns ``(grid_frames, pad_frames)``."""
+    n = int(nb_frames or 0)
+    if n < 5:
+        return (n, 0)
+    floor_f = ((n - 5) // 17) * 17 + 5
+    if n == floor_f:
+        return (n, 0)
+    ceil_f = floor_f + 17
+    return (ceil_f, ceil_f - n)
+
+
+def _pad_video_tail_frames(
+    ffmpeg_bin: str,
+    src_path: Path,
+    dst_path: Path,
+    *,
+    orig_frames: int,
+    pad_frames: int,
+    has_audio: bool,
+    vf_prefix: str = "",
+    crf: int = 18,
+    fps: float = 24.0,
+    preserve_fps: bool = False,
+) -> bool:
+    """Clone the last frame by ``pad_frames`` (and pad silence if needed) so tela receives an exact ``17k+5`` input."""
+    if not ffmpeg_bin or pad_frames <= 0 or orig_frames <= 0 or not src_path.is_file():
+        return False
+    total_frames = int(orig_frames) + int(pad_frames)
+    eff_fps = max(1.0, float(fps or 24.0))
+    dur_cap = total_frames / eff_fps + 0.005
+    vf = f"{vf_prefix},tpad=stop_mode=clone:stop={pad_frames}" if vf_prefix else f"tpad=stop_mode=clone:stop={pad_frames}"
+    rate_args = [] if preserve_fps else ["-r", "24"]
+    cmd = [
+        ffmpeg_bin, "-y", "-i", str(src_path),
+        *rate_args, "-vf", vf,
+        "-frames:v", str(total_frames),
+        "-c:v", "libx264", "-crf", str(max(0, min(51, int(crf)))), "-pix_fmt", "yuv420p",
+    ]
+    if has_audio:
+        cmd += ["-af", "apad", "-t", f"{dur_cap:.6f}", "-c:a", "aac", "-b:a", "192k"]
+    else:
+        cmd += ["-an"]
+    cmd.append(str(dst_path))
+    rc = TASKS.run_cmd(cmd)
+    return rc == 0 and dst_path.is_file()
+
+
+def _trim_video_to_exact_frames(
+    ffmpeg_bin: str,
+    video_path: Path,
+    target_frames: int,
+    *,
+    crf: int = 16,
+    pix_fmt: str = "yuv420p",
+) -> bool:
+    """Trim temporarily tail-padded video back to exact ``target_frames`` @ 24fps atomically."""
+    if not ffmpeg_bin or target_frames <= 0 or not video_path.is_file():
+        return False
+    tmp_trim = video_path.with_name(f"{video_path.stem}_trim_{uuid.uuid4().hex[:6]}.mp4")
+    dur_cap = int(target_frames) / 24.0 + 0.005
+    safe_pf = pix_fmt if pix_fmt in ("yuv420p", "yuv444p") else "yuv420p"
+    cmd = [
+        ffmpeg_bin, "-y", "-hide_banner", "-loglevel", "error",
+        "-i", str(video_path),
+        "-map", "0:v:0", "-map", "0:a?",
+        "-frames:v", str(int(target_frames)),
+        "-t", f"{dur_cap:.6f}",
+        "-c:v", "libx264", "-crf", str(max(0, min(51, int(crf)))),
+        "-pix_fmt", safe_pf,
+        "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart",
+        str(tmp_trim),
+    ]
+    try:
+        rc = TASKS.run_cmd(cmd)
+        if rc == 0 and tmp_trim.is_file():
+            os.replace(str(tmp_trim), str(video_path))
+            return True
+        return False
+    finally:
+        tmp_trim.unlink(missing_ok=True)
 
 
 def snap_h3_window_frames(raw_frames: int) -> int:
@@ -5813,7 +5897,7 @@ def _build_upscaler_cli_spec(
         if abs(ns_val - 1.0) > 1e-3:
             parts.append(f"noise={max(0.0, min(2.0, ns_val)):g}")
 
-    if is_standalone and int(seed if seed is not None else -1) >= 0:
+    if is_standalone and not is_relay and int(seed if seed is not None else -1) >= 0:
         parts.append(f"seed={int(seed)}")
 
     return ":".join(parts), fam
@@ -9931,7 +10015,7 @@ class SwapGenReq(BaseModel):
     blur_mode: str = "none"  # none | head_only | full_body
     guide_mp: str = "auto"
     duration_mode: str = "preview_5s"  # preview_5s | full
-    start_sec: float = 4.0
+    start_sec: float = 0.0
     aspect: str = "auto"
     mp: str = "0.98"
     size: str = "auto"
@@ -9953,7 +10037,7 @@ class SwapGenReq(BaseModel):
     window_blend: str = "auto"
     window_rope: str = "local"
     audio_mode: str = "auto"
-    seed: int = 1489
+    seed: int = -1
     out_name: str = ""
     batch_count: int = 1
     batch_seed_mode: str = "random"  # random | increment | same
@@ -14545,8 +14629,29 @@ def _color_match_image(out_path: Path, src_path: Path, mode: str) -> bool:
         return False
 
 
-def _worker_gen_image(req: ImageGenReq, cfg: dict[str, Any], doc: dict[str, Any]) -> dict[str, Any]:
+def _resolve_runtime_seed(seed: int | None, *, avoid: set[int] | None = None) -> int:
+    """Resolve a runtime seed: preserve explicit >= 0 seeds, or roll a 31-bit OS CSPRNG seed for < 0."""
+    s = int(seed if seed is not None else -1)
+    if s >= 0:
+        return s
+    for _ in range(16):
+        cand = secrets.randbelow(2_147_483_647) + 1
+        if not avoid or cand not in avoid:
+            return cand
+    return secrets.randbelow(2_147_483_647) + 1
+
+
+def _worker_gen_image(
+    req: ImageGenReq,
+    cfg: dict[str, Any],
+    doc: dict[str, Any],
+    requested_seed: int | None = None,
+) -> dict[str, Any]:
     doc = _refresh_doc_if_queued_stale(cfg, doc)
+    raw_req_seed = int(req.seed if req.seed is not None else -1)
+    orig_seed = raw_req_seed if requested_seed is None else int(requested_seed)
+    actual_seed = _resolve_runtime_seed(raw_req_seed)
+    run_req = req.model_copy(update={"seed": actual_seed}) if actual_seed != raw_req_seed else req
     size = resolve_image_size(req.aspect, req.megapixels, req.size)
     ts = datetime.datetime.now().strftime("%m%d_%H%M%S")
     auto_name = f"img_{ts}_{size}.png"
@@ -14578,7 +14683,7 @@ def _worker_gen_image(req: ImageGenReq, cfg: dict[str, Any], doc: dict[str, Any]
 
     tela_out_path, is_staged = _prepare_render_out_path(out_path)
     plan = compile_image_plan(
-        req,
+        run_req,
         cfg,
         doc,
         out_path_str=str(tela_out_path),
@@ -14598,6 +14703,7 @@ def _worker_gen_image(req: ImageGenReq, cfg: dict[str, Any], doc: dict[str, Any]
         TASKS.log(f"执行静帧局部重绘 / FaceFix ({size}, 底座: {final_ckpt}, denoise={req.denoise:g}) ...")
     else:
         TASKS.log(f"执行超清生图 ({size}, 底座: {final_ckpt}, 参考图={len(refs)}) ...")
+    TASKS.log(f"实际随机种子：{actual_seed}" if orig_seed < 0 else f"固定种子：{actual_seed}")
     try:
         rc = TASKS.run_cmd(plan["cmd"], env=_tela_runtime_env(cfg), capture_tela_hud=True)
         if rc == 0:
@@ -14635,9 +14741,10 @@ def _worker_gen_image(req: ImageGenReq, cfg: dict[str, Any], doc: dict[str, Any]
         "aspect": req.aspect,
         "megapixels": req.megapixels,
         "color_match": cm_mode,
-        "seed": req.seed,
+        "seed": actual_seed,
+        "requested_seed": orig_seed,
         "prompt": req.prompt.strip(),
-        "params": req.model_dump(),
+        "params": {**req.model_dump(), "seed": orig_seed},
     })
     _record_last_run("image", checkpoint=final_ckpt, lora=final_lora, size=actual_size, quant=str(cfg.get("text_quant") or ""), name=out_path.stem)
     return {
@@ -14649,6 +14756,7 @@ def _worker_gen_image(req: ImageGenReq, cfg: dict[str, Any], doc: dict[str, Any]
         "output_rel": out_rel,
         "size": actual_size,
         "used_h3_image_dit": is_h3_img,
+        "seed": actual_seed,
     }
 
 
@@ -14752,8 +14860,18 @@ def _split_storyboard_video_by_shots(
     return clips
 
 
-def _worker_gen_video(req: VideoGenReq, cfg: dict[str, Any], doc: dict[str, Any]) -> dict[str, Any]:
+def _worker_gen_video(
+    req: VideoGenReq,
+    cfg: dict[str, Any],
+    doc: dict[str, Any],
+    requested_seed: int | None = None,
+) -> dict[str, Any]:
     doc = _refresh_doc_if_queued_stale(cfg, doc)
+    raw_req_seed = int(req.seed if req.seed is not None else -1)
+    orig_seed = raw_req_seed if requested_seed is None else int(requested_seed)
+    actual_seed = _resolve_runtime_seed(raw_req_seed)
+    run_req = req.model_copy(update={"seed": actual_seed}) if actual_seed != raw_req_seed else req
+
     target_size = resolve_video_size(req.aspect, req.mp, req.size)
     frames = seconds_to_h3_frames(req.seconds)
     sec_tag = f"{req.seconds:g}"
@@ -14769,40 +14887,40 @@ def _worker_gen_video(req: VideoGenReq, cfg: dict[str, Any], doc: dict[str, Any]
     canvas_p = (req.canvas_path or "").strip()
 
     # Audio resolution with multi-video, inpaint canvas, and short-video forced-audio protection
-    eff_req = req
+    eff_req = run_req
     audio_resolved = ""
     if req.audio_mode == "custom_file":
         if req.audio_file.strip() and Path(req.audio_file.strip()).is_file():
             if Path(req.audio_file.strip()).suffix.lower() == ".aac":
                 raise RuntimeError("外挂音轨不支持 .aac，请换用 .wav / .mp3 / .m4a / .flac / .ogg。")
         else:
-            eff_req = req.model_copy(update={"audio_mode": "generate"})
+            eff_req = eff_req.model_copy(update={"audio_mode": "generate"})
     elif submode == "inpaint" and req.audio_mode in ("auto", "forced"):
         if canvas_p and Path(canvas_p).is_file() and probe_media_file(Path(canvas_p)).get("has_audio"):
             audio_resolved = canvas_p
         else:
-            eff_req = req.model_copy(update={"audio_mode": "generate"})
+            eff_req = eff_req.model_copy(update={"audio_mode": "generate"})
             TASKS.log("提示：重绘底板无音轨，已自动切换为 AI 同步音频 (generate)。")
     elif req.audio_mode == "forced":
         cand_vids = [_split_ref_item_spec(p)[0] for p in items if _is_video_path(p)]
         cand_auds = [_split_ref_item_spec(p)[0] for p in items if _is_audio_path(p)]
         if len(cand_auds) >= 2:
             TASKS.log(f"提示：多音频参考 (<Audio 1..{len(cand_auds)}>) 不支持 --audio forced，已自动切换为 AI 混合立体声 (generate)。")
-            eff_req = req.model_copy(update={"audio_mode": "generate"})
+            eff_req = eff_req.model_copy(update={"audio_mode": "generate"})
         elif len(cand_vids) > 1 and not cand_auds:
             TASKS.log("提示：多视频参考下未指定独立音轨，已自动切换为 AI 同步音频 (generate)。")
-            eff_req = req.model_copy(update={"audio_mode": "generate"})
+            eff_req = eff_req.model_copy(update={"audio_mode": "generate"})
         elif cand_vids:
             vmeta = probe_media_file(Path(cand_vids[0]))
             if not vmeta.get("has_audio"):
                 TASKS.log("提示：参考视频无音轨，已自动切换为 AI 同步立体声 (generate)。")
-                eff_req = req.model_copy(update={"audio_mode": "generate"})
+                eff_req = eff_req.model_copy(update={"audio_mode": "generate"})
             elif vmeta.get("duration", 0.0) > 0 and vmeta["duration"] + 1.5 < req.seconds:
                 TASKS.log(f"提示：参考视频时长 ({vmeta['duration']:.1f}s) 短于目标时长 ({req.seconds}s)，已自动切换为 AI 音频生成 (generate) 避免截断。")
-                eff_req = req.model_copy(update={"audio_mode": "generate"})
+                eff_req = eff_req.model_copy(update={"audio_mode": "generate"})
         elif not cand_auds:
             TASKS.log("提示：未检测到参考视频音轨，已自动切换为 AI 同步立体声 (generate)。")
-            eff_req = req.model_copy(update={"audio_mode": "generate"})
+            eff_req = eff_req.model_copy(update={"audio_mode": "generate"})
 
     prompt = req.prompt.strip()
     if submode == "multiref":
@@ -14820,79 +14938,151 @@ def _worker_gen_video(req: VideoGenReq, cfg: dict[str, Any], doc: dict[str, Any]
 
     shots_arg = "@storyboard.json"
     prompt_arg = "@prompt.txt"
+    norm_shots: list[dict[str, Any]] = []
     shot_staged_files: list[Path] = []
-    if submode == "shots":
-        follow_first = bool(getattr(req, "shots_follow_first", True))
-        models_dir_v = cfg.get("models_dir", "")
-        scan_vid_w = scan_models_directory(
-            Path(models_dir_v) if models_dir_v else None,
-            gpu_cc=int(doc.get("gpu_cc") or 0),
-            extra_roots=_fallback_model_roots(cfg, doc),
-            tela_version=str(doc.get("tela_version") or ""),
-        )
-        norm_shots, shot_errs = _normalize_shots_payload(
-            req.shots,
-            shots_follow_first=follow_first,
-            scan_refmods=scan_vid_w.get("available_refmods"),
-            global_refmod_specs=[
-                rm["spec"]
-                for rm in _parse_refmod_entries(req.refmods, scan_refmods=scan_vid_w.get("available_refmods"))
-            ],
-        )
-        if shot_errs or not norm_shots:
-            raise RuntimeError("故事板参数无效：" + ("；".join(shot_errs) if shot_errs else "至少需要 1 个分镜"))
-        prepared_shots, shot_staged_files = _prepare_shots_for_tela(norm_shots)
-        shots_file = _safe_tela_io_dir() / f"vid_{ts}_{uuid.uuid4().hex[:6]}_shots.json"
-        shots_file.write_text(
-            json.dumps({"shots": prepared_shots}, ensure_ascii=True, indent=2),
-            encoding="utf-8",
-            newline="\n",
-        )
-        shots_arg = f"@{shots_file}"
-        TASKS.log(f"[SHOTS JSON] 已生成 {len(norm_shots)} 镜连续故事板（跟随第1镜={follow_first}）：{shots_file.name}")
-    else:
-        pfile = _write_utf8_prompt_file("vid", prompt)
-        prompt_arg = f"@{pfile}"
-
-    eff_cfg_val = float(req.cfg or 1.0)
-    if submode == "shots" and bool(getattr(req, "shots_follow_first", True)) and abs(eff_cfg_val - 1.0) < 1e-6:
-        raw_sh0 = req.shots[0] if isinstance(req.shots, list) and req.shots and isinstance(req.shots[0], dict) else {}
-        try:
-            if raw_sh0.get("cfg") is not None and str(raw_sh0.get("cfg")).strip() != "":
-                eff_cfg_val = float(raw_sh0["cfg"])
-        except (TypeError, ValueError):
-            pass
-
-    neg_arg = ""
-    if eff_cfg_val > 1.0 and req.prompt_neg.strip():
-        neg_file = _write_utf8_prompt_file("vid_neg", req.prompt_neg)
-        neg_arg = f"@{neg_file}"
-
-    tela_out_path, is_staged = _prepare_render_out_path(out_path)
-    plan = compile_video_plan(
-        eff_req,
-        cfg,
-        doc,
-        out_path_str=str(tela_out_path),
-        prompt_arg=prompt_arg,
-        neg_prompt_arg=neg_arg,
-        shots_arg=shots_arg,
-        audio_resolved=audio_resolved,
-        is_preview=False,
-    )
-    _raise_if_plan_blocked(plan)
-
-    eff = plan["effective"]
-    effective_ckpt = eff["checkpoint"]
-    effective_lora = eff["lora"]
-    if eff["use_window"]:
-        TASKS.log(f"▶ 启用长视频 Context Window 分窗渲染 (窗口={eff['window_frames']}帧, 重叠={eff['window_overlap']}帧)")
-
-    TASKS.log(f"执行视频渲染 (子模式={submode}, 底座={effective_ckpt}, 尺寸={target_size}, 目标={req.seconds:g}秒 → 对齐 {frames}帧/{frames/24.0:.2f}秒) ...")
-    post_upscale_cmd = plan.get("post_upscale_cmd") or []
-    stage2_tmp_p = Path(plan["stage2_tmp_path"]) if (post_upscale_cmd and plan.get("stage2_tmp_path")) else None
+    stage2_tmp_p: Path | None = None
+    tela_out_path: Path | None = None
+    is_staged = False
+    inpaint_temp_files: list[Path] = []
+    inpaint_trim_target = 0
+    ffmpeg_inp = find_tool("ffmpeg") if (submode == "inpaint" and canvas_p and Path(canvas_p).is_file() and _is_video_path(canvas_p)) else ""
     rc = -1
+    eff: dict[str, Any] = {}
+    effective_ckpt = ""
+    effective_lora = ""
     try:
+        if ffmpeg_inp:
+            cmeta = probe_media_file(Path(canvas_p))
+            orig_cf = int(cmeta.get("nb_frames") or 0)
+            if orig_cf <= 0 and float(cmeta.get("duration") or 0.0) > 0:
+                orig_cf = int(round(float(cmeta["duration"]) * float(cmeta.get("fps") or 24.0)))
+            grid_cf, pad_cf = _calc_h3_tail_pad_frames(orig_cf)
+            floor_cf = (grid_cf - 17) if pad_cf > 0 else orig_cf
+            if pad_cf > 0 and frames >= floor_cf:
+                canvas_fps = float(cmeta.get("fps") or 24.0)
+                padded_canvas = _safe_tela_io_dir() / f"inpaint_canvas_{ts}_{uuid.uuid4().hex[:6]}.mp4"
+                if _pad_video_tail_frames(
+                    ffmpeg_inp,
+                    Path(canvas_p),
+                    padded_canvas,
+                    orig_frames=orig_cf,
+                    pad_frames=pad_cf,
+                    has_audio=bool(cmeta.get("has_audio")),
+                    crf=18,
+                    fps=canvas_fps,
+                    preserve_fps=True,
+                ):
+                    inpaint_temp_files.append(padded_canvas)
+                    updates: dict[str, Any] = {"canvas_path": str(padded_canvas)}
+                    if audio_resolved == canvas_p:
+                        audio_resolved = str(padded_canvas)
+                    mask_raw_p = (eff_req.mask_path or "").strip()
+                    if mask_raw_p and Path(mask_raw_p).is_file() and _is_video_path(mask_raw_p):
+                        padded_mask = _safe_tela_io_dir() / f"inpaint_mask_{ts}_{uuid.uuid4().hex[:6]}.mp4"
+                        if _pad_video_tail_frames(
+                            ffmpeg_inp,
+                            Path(mask_raw_p),
+                            padded_mask,
+                            orig_frames=orig_cf,
+                            pad_frames=pad_cf,
+                            has_audio=False,
+                            crf=18,
+                            fps=canvas_fps,
+                            preserve_fps=True,
+                        ):
+                            inpaint_temp_files.append(padded_mask)
+                            updates["mask_path"] = str(padded_mask)
+                    eff_req = eff_req.model_copy(update=updates)
+                    inpaint_trim_target = orig_cf
+                    TASKS.log(
+                        f"重绘底板 {orig_cf} 帧 ({orig_cf / 24.0:.2f}s) 已临时尾帧补齐 +{pad_cf} 帧至 {grid_cf} 帧防引擎截短，渲染后将裁回精确 {orig_cf} 帧。"
+                    )
+
+        if submode == "shots":
+            follow_first = bool(getattr(req, "shots_follow_first", True))
+            models_dir_v = cfg.get("models_dir", "")
+            scan_vid_w = scan_models_directory(
+                Path(models_dir_v) if models_dir_v else None,
+                gpu_cc=int(doc.get("gpu_cc") or 0),
+                extra_roots=_fallback_model_roots(cfg, doc),
+                tela_version=str(doc.get("tela_version") or ""),
+            )
+            norm_shots, shot_errs = _normalize_shots_payload(
+                req.shots,
+                shots_follow_first=follow_first,
+                scan_refmods=scan_vid_w.get("available_refmods"),
+                global_refmod_specs=[
+                    rm["spec"]
+                    for rm in _parse_refmod_entries(req.refmods, scan_refmods=scan_vid_w.get("available_refmods"))
+                ],
+            )
+            if shot_errs or not norm_shots:
+                raise RuntimeError("故事板参数无效：" + ("；".join(shot_errs) if shot_errs else "至少需要 1 个分镜"))
+            prepared_shots, shot_staged_files = _prepare_shots_for_tela(norm_shots)
+            shot_used_seeds: set[int] = {actual_seed}
+            for s_idx, sh_obj in enumerate(prepared_shots):
+                sh_raw_seed = sh_obj.get("seed")
+                if sh_raw_seed is not None and str(sh_raw_seed).strip() != "":
+                    if int(sh_raw_seed) < 0:
+                        sh_seed = actual_seed if s_idx == 0 else _resolve_runtime_seed(-1, avoid=shot_used_seeds)
+                        sh_obj["seed"] = sh_seed
+                        shot_used_seeds.add(sh_seed)
+                    else:
+                        shot_used_seeds.add(int(sh_raw_seed))
+                elif orig_seed < 0:
+                    sh_seed = actual_seed if s_idx == 0 else _resolve_runtime_seed(-1, avoid=shot_used_seeds)
+                    sh_obj["seed"] = sh_seed
+                    shot_used_seeds.add(sh_seed)
+            shots_file = _safe_tela_io_dir() / f"vid_{ts}_{uuid.uuid4().hex[:6]}_shots.json"
+            shots_file.write_text(
+                json.dumps({"shots": prepared_shots}, ensure_ascii=True, indent=2),
+                encoding="utf-8",
+                newline="\n",
+            )
+            shots_arg = f"@{shots_file}"
+            TASKS.log(f"[SHOTS JSON] 已生成 {len(norm_shots)} 镜连续故事板（跟随第1镜={follow_first}）：{shots_file.name}")
+        else:
+            pfile = _write_utf8_prompt_file("vid", prompt)
+            prompt_arg = f"@{pfile}"
+
+        eff_cfg_val = float(req.cfg or 1.0)
+        if submode == "shots" and bool(getattr(req, "shots_follow_first", True)) and abs(eff_cfg_val - 1.0) < 1e-6:
+            raw_sh0 = req.shots[0] if isinstance(req.shots, list) and req.shots and isinstance(req.shots[0], dict) else {}
+            try:
+                if raw_sh0.get("cfg") is not None and str(raw_sh0.get("cfg")).strip() != "":
+                    eff_cfg_val = float(raw_sh0["cfg"])
+            except (TypeError, ValueError):
+                pass
+
+        neg_arg = ""
+        if eff_cfg_val > 1.0 and req.prompt_neg.strip():
+            neg_file = _write_utf8_prompt_file("vid_neg", req.prompt_neg)
+            neg_arg = f"@{neg_file}"
+
+        tela_out_path, is_staged = _prepare_render_out_path(out_path)
+        plan = compile_video_plan(
+            eff_req,
+            cfg,
+            doc,
+            out_path_str=str(tela_out_path),
+            prompt_arg=prompt_arg,
+            neg_prompt_arg=neg_arg,
+            shots_arg=shots_arg,
+            audio_resolved=audio_resolved,
+            is_preview=False,
+        )
+        _raise_if_plan_blocked(plan)
+
+        eff = plan["effective"]
+        effective_ckpt = eff["checkpoint"]
+        effective_lora = eff["lora"]
+        if eff["use_window"]:
+            TASKS.log(f"▶ 启用长视频 Context Window 分窗渲染 (窗口={eff['window_frames']}帧, 重叠={eff['window_overlap']}帧)")
+
+        TASKS.log(f"执行视频渲染 (子模式={submode}, 底座={effective_ckpt}, 尺寸={target_size}, 目标={req.seconds:g}秒 → 对齐 {frames}帧/{frames/24.0:.2f}秒) ...")
+        TASKS.log(f"实际随机种子：{actual_seed}" if orig_seed < 0 else f"固定种子：{actual_seed}")
+        post_upscale_cmd = plan.get("post_upscale_cmd") or []
+        stage2_tmp_p = Path(plan["stage2_tmp_path"]) if (post_upscale_cmd and plan.get("stage2_tmp_path")) else None
         runtime_env = _tela_runtime_env(cfg)
         if post_upscale_cmd and stage2_tmp_p is not None:
             TASKS.log(f"▶ [阶段 1/2] 正在执行一采 + 潜空间二采 (SelfLift → {eff.get('stage2_size', '')}) ...")
@@ -14907,15 +15097,32 @@ def _worker_gen_video(req: VideoGenReq, cfg: dict[str, Any], doc: dict[str, Any]
     finally:
         if stage2_tmp_p is not None:
             stage2_tmp_p.unlink(missing_ok=True)
-        if is_staged:
+        if is_staged and tela_out_path is not None:
             tela_out_path.unlink(missing_ok=True)
-        for sf in shot_staged_files:
+        for sf in (*shot_staged_files, *inpaint_temp_files):
             try:
                 sf.unlink(missing_ok=True)
             except OSError:
                 pass
     if rc != 0 or not out_path.is_file():
         raise RuntimeError(f"视频生成失败：{TASKS.last_tela_error() or '请点击上方日志查看详情'}")
+
+    if inpaint_trim_target > 0 and ffmpeg_inp:
+        raw_out_meta = probe_media_file(out_path)
+        raw_f = int(raw_out_meta.get("nb_frames") or 0)
+        if raw_f <= 0 and float(raw_out_meta.get("duration") or 0.0) > 0:
+            raw_f = int(round(float(raw_out_meta["duration"]) * float(raw_out_meta.get("fps") or 24.0)))
+        if raw_f > inpaint_trim_target:
+            if _trim_video_to_exact_frames(
+                ffmpeg_inp,
+                out_path,
+                inpaint_trim_target,
+                crf=int(req.crf if req.crf is not None else 16),
+                pix_fmt=req.pix_fmt,
+            ):
+                TASKS.log(
+                    f"已裁去临时补齐的 {raw_f - inpaint_trim_target} 帧尾帧，成片精确对齐底板 {inpaint_trim_target} 帧 ({inpaint_trim_target / 24.0:.2f}s)。"
+                )
 
     actual_size = _resolve_actual_output_size(
         out_path,
@@ -14930,6 +15137,18 @@ def _worker_gen_video(req: VideoGenReq, cfg: dict[str, Any], doc: dict[str, Any]
     # count, storyboards sum every shot's frames/seconds.
     meta_frames = int(eff.get("frames") or frames) if submode == "inpaint" else frames
     meta_seconds = float(req.seconds)
+    if submode == "inpaint":
+        final_inp_meta = probe_media_file(out_path)
+        probed_f = int(final_inp_meta.get("nb_frames") or 0)
+        probed_d = float(final_inp_meta.get("duration") or 0.0)
+        if probed_f > 0:
+            meta_frames = probed_f
+        elif inpaint_trim_target > 0:
+            meta_frames = inpaint_trim_target
+        if probed_d > 0:
+            meta_seconds = round(probed_d, 2)
+        elif meta_frames > 0:
+            meta_seconds = round(meta_frames / 24.0, 2)
     meta_extra: dict[str, Any] = {}
     if submode == "shots" and norm_shots:
         total_sec = 0.0
@@ -14974,9 +15193,10 @@ def _worker_gen_video(req: VideoGenReq, cfg: dict[str, Any], doc: dict[str, Any]
         "dials": list(eff.get("dials") or []),
         "seconds": meta_seconds,
         "frames": meta_frames,
-        "seed": req.seed,
+        "seed": actual_seed,
+        "requested_seed": orig_seed,
         "prompt": req.prompt.strip(),
-        "params": req.model_dump(),
+        "params": {**req.model_dump(), "seed": orig_seed},
         **meta_extra,
     })
     res_vid: dict[str, Any] = {
@@ -14987,7 +15207,8 @@ def _worker_gen_video(req: VideoGenReq, cfg: dict[str, Any], doc: dict[str, Any]
         "rel": out_rel,
         "output_rel": out_rel,
         "size": actual_size,
-        "seconds": req.seconds,
+        "seconds": meta_seconds if submode == "inpaint" else req.seconds,
+        "seed": actual_seed,
     }
     if meta_extra.get("split_clips"):
         res_vid["split_clips"] = meta_extra["split_clips"]
@@ -15005,8 +15226,18 @@ def _worker_gen_video(req: VideoGenReq, cfg: dict[str, Any], doc: dict[str, Any]
     return res_vid
 
 
-def _worker_gen_swap(req: SwapGenReq, cfg: dict[str, Any], doc: dict[str, Any]) -> dict[str, Any]:
+def _worker_gen_swap(
+    req: SwapGenReq,
+    cfg: dict[str, Any],
+    doc: dict[str, Any],
+    requested_seed: int | None = None,
+) -> dict[str, Any]:
     doc = _refresh_doc_if_queued_stale(cfg, doc)
+    raw_req_seed = int(req.seed if req.seed is not None else -1)
+    orig_seed = raw_req_seed if requested_seed is None else int(requested_seed)
+    actual_seed = _resolve_runtime_seed(raw_req_seed)
+    run_req = req.model_copy(update={"seed": actual_seed}) if actual_seed != raw_req_seed else req
+
     ffmpeg = find_tool("ffmpeg")
     if not ffmpeg:
         raise RuntimeError("未检测到 FFmpeg，请先在顶部『模型管家』一键配置 FFmpeg。")
@@ -15045,8 +15276,15 @@ def _worker_gen_swap(req: SwapGenReq, cfg: dict[str, Any], doc: dict[str, Any]) 
     tw, th = [int(x) for x in target_size.split("x")]
 
     # Pre-flight validation BEFORE spending time on FFmpeg preprocessing!
-    est_dur = 5.0 if req.duration_mode == "preview_5s" else float(meta.get("duration") or 15.0)
-    pre_plan = compile_swap_plan(req, cfg, doc, target_size=target_size, clip_dur=est_dur, is_preview=False)
+    if req.duration_mode == "preview_5s":
+        raw_est_f = min(124, max(5, int(meta.get("nb_frames") or round(float(meta.get("duration") or 5.0) * 24.0))))
+        est_grid_f, _ = _calc_h3_tail_pad_frames(raw_est_f)
+        est_dur = max(5.17, round(est_grid_f / 24.0, 2))
+    else:
+        raw_est_f = int(meta.get("nb_frames") or round(float(meta.get("duration") or 15.0) * 24.0))
+        est_grid_f, _ = _calc_h3_tail_pad_frames(raw_est_f) if raw_est_f >= 5 else (0, 0)
+        est_dur = round(est_grid_f / 24.0, 2) if est_grid_f > 0 else float(meta.get("duration") or 15.0)
+    pre_plan = compile_swap_plan(run_req, cfg, doc, target_size=target_size, clip_dur=est_dur, is_preview=False)
     if pre_plan["has_errors"]:
         _raise_if_plan_blocked(pre_plan)
 
@@ -15060,20 +15298,31 @@ def _worker_gen_swap(req: SwapGenReq, cfg: dict[str, Any], doc: dict[str, Any]) 
     orig_url = outputs_url(orig_ref_path, OUTPUT_DIR)
     guide_input_path = _safe_tela_io_dir() / f"guide_{ts}_{uuid.uuid4().hex[:6]}_in.mp4"
 
-    time_args: list[str] = []
+    in_time_args: list[str] = []
+    out_time_args: list[str] = []
     if req.duration_mode == "preview_5s":
         start_s = max(0.0, float(req.start_sec))
-        if meta["duration"] > 0 and start_s >= meta["duration"]:
-            start_s = 0.0
-        time_args = ["-ss", f"{start_s:.2f}", "-t", "5.1"]
+        src_dur = float(meta.get("duration") or 0.0)
+        if src_dur > 0:
+            if src_dur <= 5.5:
+                if start_s > 0.0:
+                    TASKS.log(f"原视频总长 {src_dur:.2f}s，已自动从 0.0s 起完整取段（忽略起始秒 {start_s:.1f}s）。")
+                start_s = 0.0
+            elif start_s + 5.17 > src_dur:
+                clamped_s = max(0.0, round(src_dur - 5.20, 2))
+                TASKS.log(f"起始秒 {start_s:.1f}s 剩余时长不足 5 秒，已自动前移至 {clamped_s:.2f}s。")
+                start_s = clamped_s
+        if start_s > 0:
+            in_time_args = ["-ss", f"{start_s:.2f}"]
+        out_time_args = ["-frames:v", "124", "-t", "5.18"]
 
     crop_fit = f"scale={tw}:{th}:force_original_aspect_ratio=increase,crop={tw}:{th},setsar=1"
 
     TASKS.log("第 1/2 步：正在使用 FFmpeg 无变形居中裁切并对齐 24fps 帧率...")
     rc_orig = TASKS.run_cmd([
-        ffmpeg, "-y", *time_args, "-i", str(guide_p),
-        "-r", "24", "-vf", crop_fit,
-        "-c:v", "libx264", "-crf", "18", "-c:a", "aac", "-b:a", "192k",
+        ffmpeg, "-y", *in_time_args, "-i", str(guide_p),
+        "-r", "24", "-vf", crop_fit, *out_time_args,
+        "-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k",
         str(orig_ref_path),
     ])
     if rc_orig != 0 or not orig_ref_path.is_file():
@@ -15083,22 +15332,62 @@ def _worker_gen_swap(req: SwapGenReq, cfg: dict[str, Any], doc: dict[str, Any]) 
     # worker: on ANY failure (blur step, plan validation, tela run) unlink them so no
     # orphaned .mp4 lingers under outputs/swaps or the tela io cache. On success
     # orig_ref_path survives because it is served as the comparison `orig_url`.
+    orig_frames = 0
+    pad_frames = 0
     try:
+        orig_meta = probe_media_file(orig_ref_path)
+        orig_frames = int(orig_meta.get("nb_frames") or 0)
+        if orig_frames <= 0 and float(orig_meta.get("duration") or 0.0) > 0:
+            orig_frames = int(round(float(orig_meta["duration"]) * 24.0))
+        grid_frames, pad_frames = _calc_h3_tail_pad_frames(orig_frames)
+        orig_has_audio = bool(orig_meta.get("has_audio"))
+
         if req.blur_mode == "none":
-            shutil.copy2(str(orig_ref_path), str(guide_input_path))
+            if pad_frames > 0:
+                TASKS.log(
+                    f"原片段 {orig_frames} 帧 ({orig_frames / 24.0:.2f}s) 不足 17k+5 网格，已临时尾帧补齐 +{pad_frames} 帧至 {grid_frames} 帧防引擎截短，渲染后将裁回精确 {orig_frames} 帧。"
+                )
+                if not _pad_video_tail_frames(
+                    ffmpeg,
+                    orig_ref_path,
+                    guide_input_path,
+                    orig_frames=orig_frames,
+                    pad_frames=pad_frames,
+                    has_audio=orig_has_audio,
+                    crf=18,
+                ):
+                    raise RuntimeError("FFmpeg 尾帧补齐预处理原视频失败。")
+            else:
+                shutil.copy2(str(orig_ref_path), str(guide_input_path))
         else:
             if req.blur_mode == "full_body":
-                vf = f"{crop_fit},split[main][tmp];[tmp]crop=iw*0.68:ih*0.76:iw*0.16:ih*0.10,avgblur=22[blur];[main][blur]overlay=W*0.16:H*0.10"
+                blur_vf = "split[main][tmp];[tmp]crop=iw*0.68:ih*0.76:iw*0.16:ih*0.10,avgblur=22[blur];[main][blur]overlay=W*0.16:H*0.10"
             else:
-                vf = f"{crop_fit},split[main][tmp];[tmp]crop=iw*0.56:ih*0.42:iw*0.22:ih*0.08,avgblur=26[blur];[main][blur]overlay=W*0.22:H*0.08"
-            rc_ff = TASKS.run_cmd([
-                ffmpeg, "-y", *time_args, "-i", str(guide_p),
-                "-r", "24", "-vf", vf,
-                "-c:v", "libx264", "-crf", "18", "-c:a", "aac", "-b:a", "192k",
-                str(guide_input_path),
-            ])
-            if rc_ff != 0 or not guide_input_path.is_file():
-                raise RuntimeError("FFmpeg 模糊预处理原视频失败。")
+                blur_vf = "split[main][tmp];[tmp]crop=iw*0.56:ih*0.42:iw*0.22:ih*0.08,avgblur=26[blur];[main][blur]overlay=W*0.22:H*0.08"
+            if pad_frames > 0:
+                TASKS.log(
+                    f"原片段 {orig_frames} 帧 ({orig_frames / 24.0:.2f}s) 不足 17k+5 网格，已临时尾帧补齐 +{pad_frames} 帧至 {grid_frames} 帧防引擎截短，渲染后将裁回精确 {orig_frames} 帧。"
+                )
+                if not _pad_video_tail_frames(
+                    ffmpeg,
+                    orig_ref_path,
+                    guide_input_path,
+                    orig_frames=orig_frames,
+                    pad_frames=pad_frames,
+                    has_audio=orig_has_audio,
+                    vf_prefix=blur_vf,
+                    crf=18,
+                ):
+                    raise RuntimeError("FFmpeg 模糊预处理原视频失败。")
+            else:
+                rc_ff = TASKS.run_cmd([
+                    ffmpeg, "-y", "-i", str(orig_ref_path),
+                    "-r", "24", "-vf", blur_vf,
+                    "-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k",
+                    str(guide_input_path),
+                ])
+                if rc_ff != 0 or not guide_input_path.is_file():
+                    raise RuntimeError("FFmpeg 模糊预处理原视频失败。")
 
         in_meta = probe_media_file(guide_input_path)
         if req.audio_mode in ("auto", "forced"):
@@ -15133,7 +15422,7 @@ def _worker_gen_swap(req: SwapGenReq, cfg: dict[str, Any], doc: dict[str, Any]) 
                 extra_count=len(extra_imgs),
             )
 
-        clip_dur = float(in_meta.get("duration") or (5.0 if req.duration_mode == "preview_5s" else 15.0))
+        clip_dur = float(in_meta.get("duration") or (5.17 if req.duration_mode == "preview_5s" else 15.0))
         pfile = _write_utf8_prompt_file("swap", final_prompt)
         neg_arg = ""
         if float(req.cfg or 1.0) > 1.0 and req.prompt_neg.strip():
@@ -15142,7 +15431,7 @@ def _worker_gen_swap(req: SwapGenReq, cfg: dict[str, Any], doc: dict[str, Any]) 
 
         tela_out_path, is_staged = _prepare_render_out_path(out_path)
         plan = compile_swap_plan(
-            req,
+            run_req,
             cfg,
             doc,
             target_size=target_size,
@@ -15166,6 +15455,7 @@ def _worker_gen_swap(req: SwapGenReq, cfg: dict[str, Any], doc: dict[str, Any]) 
 
         eng_tag = "Viggle 视频编辑" if is_viggle_edit else ("Viggle 换人" if (req.swap_engine or "").strip().lower() == "viggle_swap" else "Tela 角色替换")
         TASKS.log(f"第 2/2 步：启动 {eng_tag} ({target_size}, 片段={clip_dur:.1f}s) ...")
+        TASKS.log(f"实际随机种子：{actual_seed}" if orig_seed < 0 else f"固定种子：{actual_seed}")
         post_upscale_cmd_sw = plan.get("post_upscale_cmd") or []
         stage2_tmp_sw = Path(plan["stage2_tmp_path"]) if (post_upscale_cmd_sw and plan.get("stage2_tmp_path")) else None
         rc = -1
@@ -15194,6 +15484,33 @@ def _worker_gen_swap(req: SwapGenReq, cfg: dict[str, Any], doc: dict[str, Any]) 
         guide_input_path.unlink(missing_ok=True)
         raise
 
+    if pad_frames > 0 and orig_frames > 0:
+        raw_out_meta = probe_media_file(out_path)
+        raw_out_frames = int(raw_out_meta.get("nb_frames") or 0)
+        if raw_out_frames <= 0 and float(raw_out_meta.get("duration") or 0.0) > 0:
+            raw_out_frames = int(round(float(raw_out_meta["duration"]) * 24.0))
+        if raw_out_frames > orig_frames:
+            if _trim_video_to_exact_frames(
+                ffmpeg,
+                out_path,
+                orig_frames,
+                crf=int(req.crf if req.crf is not None else 16),
+                pix_fmt=req.pix_fmt,
+            ):
+                TASKS.log(
+                    f"已裁去临时补齐的 {raw_out_frames - orig_frames} 帧尾帧，成片精确对齐原片段 {orig_frames} 帧 ({orig_frames / 24.0:.2f}s)。"
+                )
+
+    final_meta = probe_media_file(out_path)
+    final_frames = int(final_meta.get("nb_frames") or 0)
+    if final_frames <= 0 and float(final_meta.get("duration") or 0.0) > 0:
+        final_frames = int(round(float(final_meta["duration"]) * 24.0))
+    if final_frames <= 0:
+        final_frames = orig_frames if orig_frames > 0 else int(round(clip_dur * 24.0))
+    final_dur = float(final_meta.get("duration") or 0.0)
+    if final_dur <= 0:
+        final_dur = (orig_frames / 24.0) if orig_frames > 0 else clip_dur
+
     actual_size = _resolve_actual_output_size(
         out_path,
         target_size,
@@ -15215,18 +15532,20 @@ def _worker_gen_swap(req: SwapGenReq, cfg: dict[str, Any], doc: dict[str, Any]) 
         "latent_upscaler": str(eff.get("latent_upscaler") or ""),
         "controlnet": str(eff.get("controlnet") or ""),
         "dials": list(eff.get("dials") or []),
-        "duration": round(clip_dur, 1),
-        "seed": req.seed,
+        "duration": round(final_dur, 2),
+        "frames": final_frames,
+        "seed": actual_seed,
+        "requested_seed": orig_seed,
         "prompt": final_prompt,
-        "params": req.model_dump(),
+        "params": {**req.model_dump(), "seed": orig_seed},
     })
     _record_last_run(
         "swap",
         checkpoint=final_ckpt,
         lora=final_lora,
         size=actual_size,
-        frames=int(round(clip_dur * 24.0)),
-        duration=round(clip_dur, 1),
+        frames=final_frames,
+        duration=round(final_dur, 2),
         quant=str(cfg.get("text_quant") or ""),
         name=out_path.stem,
     )
@@ -15239,18 +15558,30 @@ def _worker_gen_swap(req: SwapGenReq, cfg: dict[str, Any], doc: dict[str, Any]) 
         "rel": out_rel,
         "output_rel": out_rel,
         "size": actual_size,
+        "seed": actual_seed,
     }
 
 
-def _worker_gen_upscale(req: UpscaleReq, cfg: dict[str, Any], doc: dict[str, Any]) -> dict[str, Any]:
+def _worker_gen_upscale(
+    req: UpscaleReq,
+    cfg: dict[str, Any],
+    doc: dict[str, Any],
+    requested_seed: int | None = None,
+) -> dict[str, Any]:
     doc = _refresh_doc_if_queued_stale(cfg, doc)
+    raw_req_seed = int(req.seed if req.seed is not None else -1)
+    orig_seed = raw_req_seed if requested_seed is None else int(requested_seed)
+    actual_seed = _resolve_runtime_seed(raw_req_seed)
+    run_req = req.model_copy(update={"seed": actual_seed}) if actual_seed != raw_req_seed else req
+
     in_p = Path((req.input_path or "").strip())
     if not in_p.is_file():
         raise RuntimeError(f"找不到输入文件：{req.input_path}")
     is_vid = _is_video_path(str(in_p))
     ext = ".mp4" if is_vid else ".png"
     ts = datetime.datetime.now().strftime("%m%d_%H%M%S")
-    eng_tag = "relayvsr" if "relay" in (req.upscaler or "").lower() else "seedvr2"
+    is_relay = "relay" in (req.upscaler or "").lower()
+    eng_tag = "relayvsr" if is_relay else "seedvr2"
     auto_name = f"up_{eng_tag}_{ts}_{float(req.scale or 2.0):g}x{ext}"
     up_root = OUTPUT_DIR / "upscales"
     out_path = resolve_out_path(up_root, req.out_name, auto_name, ext)
@@ -15258,11 +15589,13 @@ def _worker_gen_upscale(req: UpscaleReq, cfg: dict[str, Any], doc: dict[str, Any
     out_url = outputs_url(out_path, OUTPUT_DIR) or f"/outputs/upscales/{out_rel}"
 
     tela_out_path, is_staged = _prepare_render_out_path(out_path)
-    plan = compile_upscale_plan(req, cfg, doc, out_path_str=str(tela_out_path), is_preview=False)
+    plan = compile_upscale_plan(run_req, cfg, doc, out_path_str=str(tela_out_path), is_preview=False)
     _raise_if_plan_blocked(plan)
 
     eff = plan["effective"]
     TASKS.log(f"执行高清超分 ({eff['upscaler_family'] or req.upscaler}, {float(req.scale or 2.0):g}×, 输入={in_p.name}) ...")
+    if not is_relay:
+        TASKS.log(f"实际随机种子：{actual_seed}" if orig_seed < 0 else f"固定种子：{actual_seed}")
     rc = -1
     try:
         rc = TASKS.run_cmd(plan["cmd"], env=_tela_runtime_env(cfg), capture_tela_hud=True)
@@ -15291,8 +15624,9 @@ def _worker_gen_upscale(req: UpscaleReq, cfg: dict[str, Any], doc: dict[str, Any
         "upscaler_family": eff["upscaler_family"],
         "scale": float(req.scale or 2.0),
         "size": out_size,
-        "seed": req.seed,
-        "params": req.model_dump(),
+        "seed": actual_seed,
+        "requested_seed": orig_seed,
+        "params": {**req.model_dump(), "seed": orig_seed},
     })
     return {
         "kind": "upscale",
@@ -15302,6 +15636,7 @@ def _worker_gen_upscale(req: UpscaleReq, cfg: dict[str, Any], doc: dict[str, Any
         "rel": out_rel,
         "output_rel": out_rel,
         "size": out_size,
+        "seed": actual_seed,
     }
 
 
@@ -15357,7 +15692,8 @@ def _enqueue_render_batch(
         readiness = _preview_render_plan(PreviewCmdReq(task=kind, params=req.model_dump()), cfg, doc)["readiness"]
         if not readiness["ready"]:
             raise HTTPException(status_code=400, detail="；".join(readiness["reasons"]))
-    seeds = expand_batch_seeds(int(req.seed), int(req.batch_count or 1), str(req.batch_seed_mode or "random"))
+    orig_requested_seed = int(req.seed if req.seed is not None else -1)
+    seeds = expand_batch_seeds(orig_requested_seed, int(req.batch_count or 1), str(req.batch_seed_mode or "random"))
     total = len(seeds)
     batch_group = uuid.uuid4().hex[:8] if total > 1 else ""
     base_title = _render_task_base_title(kind, req)
@@ -15370,28 +15706,32 @@ def _enqueue_render_batch(
     ).strip()
 
     batch_specs: list[dict[str, Any]] = []
+    used_seeds: set[int] = set()
     for idx, seed_val in enumerate(seeds, 1):
+        actual_seed = _resolve_runtime_seed(seed_val, avoid=used_seeds)
+        used_seeds.add(actual_seed)
         item_req = req.model_copy(
             deep=True,
             update={
-                "seed": seed_val,
+                "seed": actual_seed,
                 "batch_count": 1,
                 "batch_seed_mode": req.batch_seed_mode,
             },
         )
+        reuse_params = {**item_req.model_dump(mode="json"), "seed": orig_requested_seed}
         title = base_title
         if total > 1:
-            seed_tag = f"seed={seed_val}" if seed_val >= 0 else "随机种子"
+            seed_tag = f"seed={actual_seed}"
             title = f"{base_title} [{idx}/{total} · {seed_tag}]"
         batch_specs.append({
             "kind": kind,
             "title": title,
             "target_fn": worker_fn,
-            "target_args": (item_req, cfg, doc),
-            "params": item_req.model_dump(mode="json"),
+            "target_args": (item_req, cfg, doc, orig_requested_seed),
+            "params": reuse_params,
             "prompt": prompt_preview,
             "out_name": str(item_req.out_name or ""),
-            "seed": seed_val,
+            "seed": actual_seed,
             "seed_mode": str(req.batch_seed_mode or "random"),
             "batch_group": batch_group,
             "batch_index": idx,
@@ -15872,8 +16212,8 @@ def _build_mcp_bridge() -> McpBridge:
             mp=str(args.get("megapixels") or "0.98"),
             size=str(args.get("size") or "auto"),
             duration_mode=str(args.get("duration_mode") or "preview_5s"),
-            start_sec=float(args.get("start_sec") if args.get("start_sec") is not None else 4.0),
-            seed=int(args.get("seed") if args.get("seed") is not None else 1489),
+            start_sec=float(args.get("start_sec") if args.get("start_sec") is not None else 0.0),
+            seed=int(args.get("seed") if args.get("seed") is not None else -1),
             out_name=str(args.get("out_name") or ""),
             batch_count=int(args.get("count") or 1),
             batch_seed_mode=str(args.get("seed_mode") or "random"),

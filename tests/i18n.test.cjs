@@ -198,7 +198,7 @@ test('Beginner swap blur_mode syncs and drag-drop prevents navigation while uplo
 
 test('Storyboard Dual-Mode cleanly separates Frame+Text cuts and RefMod Pack mode plus v0.4.5 UI controls',async()=>{
   const html=read('studio/static/index.html');
-  assert.ok(html.includes('<title>Tela Studio v0.4.13</title>'));
+  assert.ok(html.includes('<title>Tela Studio v0.4.14</title>'));
   assert.ok(html.includes('id="bShotFirstDrop"')&&html.includes('id="bShotLastDrop"'));
   assert.ok(html.includes('id="pShotFirstDrop"')&&html.includes('id="pShotLastDrop"'));
   assert.ok(html.includes('id="bShotsModeSeg"')&&html.includes('id="pShotsModeSeg"'));
@@ -977,4 +977,29 @@ test('Phase 2 UI layout framework, hwbar, log auto-collapse, watch-prompt, cut-d
   assert.equal(vm.runInContext("buildTaskPayload(true).color_match",f.context),'reinhard');
   vm.runInContext("applyMetaParamsToWorkspace('image',{color_match:'off',prompt:'hi'});",f.context);
   assert.equal(vm.runInContext("state.image.colorMatch",f.context),'off');
+
+  // Swap default seed = -1, start_sec = 0, and 5s video upload clamps stale startSec -> 0
+  for(const tok of [
+    'id="bSwapStart" value="0"',
+    'id="pSwapStart" value="0"',
+    'id="psSeed" value="-1"',
+    '<div class="lbl">随机种子 (-1随机)</div><input type="number" class="mono" id="psSeed"',
+    '<div class="lbl">随机种子 (-1随机)</div><input type="number" class="mono" id="puSeed"',
+  ]){
+    assert.ok(html.includes(tok),`missing Swap/Seed HTML fix: ${tok}`);
+  }
+  assert.equal(vm.runInContext("state.swap.startSec",f.context),0);
+  vm.runInContext("task='swap';mode='beginner';syncSwapField('start',0);",f.context);
+  const swapBegPay=JSON.parse(vm.runInContext("JSON.stringify(buildTaskPayload(true))",f.context));
+  assert.equal(swapBegPay.seed,-1);
+  assert.equal(swapBegPay.start_sec,0);
+  vm.runInContext("syncSwapField('start',4.0);",f.context);
+  assert.equal(vm.runInContext("state.swap.startSec",f.context),4);
+  vm.runInContext("applyUploadedFile('swapVid',{path:'/v5.mp4',url:'/u/v5.mp4',orig_name:'v5.mp4',meta:{duration:5.0}});",f.context);
+  assert.equal(vm.runInContext("state.swap.startSec",f.context),0);
+  assert.equal(getEl('bSwapStart').value,0);
+  assert.equal(getEl('pSwapStart').value,0);
+  vm.runInContext("syncSwapField('start',8.0);",f.context);
+  vm.runInContext("applyUploadedFile('swapVid',{path:'/v10.mp4',url:'/u/v10.mp4',orig_name:'v10.mp4',meta:{duration:10.0}});",f.context);
+  assert.equal(vm.runInContext("state.swap.startSec",f.context),4.5);
 });

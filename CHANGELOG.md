@@ -6,6 +6,21 @@ All notable changes to **Tela Studio** are documented in this file.
 
 ---
 
+## v0.4.14 (2026-12-13)
+
+### Exact 5s Reference Video Duration Preservation & True OS CSPRNG Random Seeds
+- **5-Second Reference Video Duration Fix (`studio/app.py`, `studio/static/index.html`)**:
+  - Updated `SwapGenReq.start_sec`, MCP `run_swap` default, and Beginner/Pro Swap `#bSwapStart`/`#pSwapStart` from `4.0` to `0.0`, with automatic clamping on uploaded `swapVid` assets (`<= 5.5s -> 0.0`, or auto-shifted back when `< 5.17s` remains).
+  - Updated Swap `preview_5s` FFmpeg slicing from `-t 5.1` (122–123 frames floored by MiniMax-H3's `17k + 5` grid to `107 frames / 4.46s`) to exact `-frames:v 124 -t 5.18`.
+  - Added `_calc_h3_tail_pad_frames()`, `_pad_video_tail_frames()`, and `_trim_video_to_exact_frames()` to temporarily tail-clone non-`17k + 5` sources (e.g., exact `5.00s / 120 frames`) up to `124 frames` across Swap (compatible with `blur_mode`) and Video Inpaint (`canvas_path` + video `mask_path`, preserving native non-24fps FPS), then atomically trim the generated output back to exact `orig_frames` and record real probed `duration`/`frames` in `.meta.json`.
+- **True OS CSPRNG Random Seed Resolution (`studio/task_queue.py`, `studio/app.py`, `studio/static/index.html`, `locales/*.json`)**:
+  - Replaced hardcoded Swap seed `1489` in UI, payload builder, `SwapGenReq`, and MCP `run_swap` with `-1` (random), and unified `#psSeed` / `#puSeed` labels as `随机种子 (-1随机)`.
+  - Replaced stdlib `random.randint` in `expand_batch_seeds()` with `secrets.randbelow` (OS CSPRNG) while preserving its return contract, added `_resolve_runtime_seed()`, resolved distinct positive seeds in `_enqueue_render_batch()` and across all 4 workers (`image`, `video`, `swap`, `upscale` — ensuring standalone SeedVR2 emits `:seed=<N>` while deterministic RelayVSR omits it), assigned distinct per-shot CSPRNG seeds in storyboard `shots.json`, surfaced resolved `seed` in stage metadata bars, and preserved `params["seed"] = -1` for parameter reuse.
+- **Verification**:
+  - Verified with `SeedAndFiveSecondDurationFixTests` (including real FFmpeg 9.0.2 `120f -> 124f -> 120f` round-trip and blur-filter padding), 150/150 Python unit tests, 16/16 Node UI tests (`tests/i18n.test.cjs`), `tools/audit_i18n.py --json` (0 missing), and headless Chrome UI screenshot inspection.
+
+---
+
 ## v0.4.13 (2026-12-12)
 
 ### `sfumato-ai/tela v0.5.20` Adaptation, Independent SelfLift Layer (`3D-Conv v1` / `LMS v0.1`) & Sequential Pixel Upscale Chaining

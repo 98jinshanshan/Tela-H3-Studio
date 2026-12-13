@@ -1,7 +1,7 @@
-# Tela Studio v0.4.13
+# Tela Studio v0.4.14
 
 [![Language: English | 简体中文 | 繁體中文](https://img.shields.io/badge/Language-EN%20%7C%20%E7%AE%80%E4%BD%93%20%7C%20%E7%B9%81%E9%AB%94-blue)](#language-support--多语言支持)
-[![Release: v0.4.13](https://img.shields.io/badge/Release-v0.4.13-2563EB)](https://github.com/panxxpan/Tela-H3-Studio/releases)
+[![Release: v0.4.14](https://img.shields.io/badge/Release-v0.4.14-2563EB)](https://github.com/panxxpan/Tela-H3-Studio/releases)
 [![Engine: tela v0.5.20 / main](https://img.shields.io/badge/Best%20Engine-tela%20v0.5.20%20%2F%20main-10B981)](https://github.com/sfumato-ai/tela/releases)
 
 **English** | [简体中文](./README.zh-CN.md) | [Changelog](./CHANGELOG.md)
@@ -23,7 +23,16 @@ Tela Studio is an unofficial local web workbench for [sfumato-ai/tela](https://g
 - Switching languages affects presentation only — model identifiers, user prompts, CLI flags, and generation payloads stay 100% identical.
 - See the [localization guide](./docs/I18N.md) for the i18n architecture, `tools/audit_i18n.py` maintenance workflow, and adding new languages.
 
-## What's New in v0.4.13
+## What's New in v0.4.14
+
+- **Exact 5s Reference Video Duration Preservation (No More 4s Truncation)**:
+  - Fixed Swap `5s Preview` slicing (`-t 5.1` producing 122–123 frames floored to `107 frames = 4.46s` on MiniMax-H3's `17k + 5` grid) by switching preview extraction to exact `124 frames` (`-frames:v 124 -t 5.18`) and changing default `start_sec` from `4.0` to `0.0` (with auto-clamping on uploaded ≤ 5.5s clips).
+  - Added automatic `17k + 5` tail-frame clone padding (`tpad=stop_mode=clone` + silent `apad`) before rendering and atomic exact-frame trimming back to source length afterward across Swap and Video Inpaint (including 5.00s / 120-frame inputs and non-24fps canvases), while recording real probed `duration` / `frames` into `.meta.json`.
+- **OS CSPRNG True Random Seeds Across All Modes**:
+  - Removed hardcoded Swap default seed `1489` across Beginner/Pro Swap UI, `SwapGenReq`, and MCP `run_swap` (now `-1` random by default).
+  - Resolved negative (`-1`) seeds using OS CSPRNG (`secrets`) at batch enqueue and in every worker (Video, Image, Swap, Standalone SeedVR2, and Storyboard `--shots`), logging the resolved positive seed and surfacing it in stage metadata & `.meta.json` while keeping `params.seed = -1` for parameter reuse.
+
+### Earlier in v0.4.13
 
 - **Upstream `sfumato-ai/tela v0.5.20` Full Adaptation**:
   - Updated `BEST_TELA_VERSION` to **`0.5.20`**, enabled Turing (`sm_75`) GPU support on `tela v0.5.20+` while enforcing Ada+ (`sm_89+`) gating for `attn=fp8`, preserved additive `tela doctor --json` capabilities, and added Windows non-ASCII temporary staging for new `v0.5.20` CLI file flags.
@@ -124,7 +133,7 @@ Tela Studio is an unofficial local web workbench for [sfumato-ai/tela](https://g
 
 ## Installation
 
-1. Download `Tela-H3-Studio-v0.4.13.zip` from [Releases](https://github.com/panxxpan/Tela-H3-Studio/releases) (or click **Code → Download ZIP**) and extract it.
+1. Download `Tela-H3-Studio-v0.4.14.zip` from [Releases](https://github.com/panxxpan/Tela-H3-Studio/releases) (or click **Code → Download ZIP**) and extract it.
 2. Copy `studio/`, `run_tela.py`, and `启动Tela创作中台.bat` into your extracted `tela` folder alongside `bin`:
 
    ```text
