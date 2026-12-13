@@ -432,6 +432,20 @@ def _normalize_ram_budget_mode(raw: Any) -> str:
     return val if val in ("auto", "custom") else "auto"
 
 
+MODEL_DOWNLOAD_SOURCES: tuple[str, ...] = ("auto", "hf_mirror", "huggingface", "modelscope")
+MODEL_DOWNLOAD_SOURCE_LABELS: dict[str, str] = {
+    "auto": "自动智能（魔搭 → HF-Mirror → HF 官方）",
+    "hf_mirror": "HF-Mirror 国内镜像",
+    "huggingface": "HuggingFace 官方直连",
+    "modelscope": "ModelScope 魔搭直连",
+}
+
+
+def _normalize_model_download_source(raw: Any) -> str:
+    val = str(raw or "auto").strip().lower()
+    return val if val in MODEL_DOWNLOAD_SOURCES else "auto"
+
+
 def _normalize_extra_models_dirs(raw_dirs: Any, primary_models_dir: str = "") -> list[str]:
     """Normalizes configured additional read-only model root paths, deduplicated against primary."""
     if not isinstance(raw_dirs, list):
@@ -480,6 +494,7 @@ def load_config() -> dict[str, Any]:
         "llm_auto_analyze": True,
         "auto_check_update": True,
         "update_mirror": "",
+        "model_download_source": "auto",  # auto | hf_mirror | huggingface | modelscope
         "skipped_update_version": "",
         "mcp_lan_enabled": False,
         "mcp_lan_port": DEFAULT_MCP_PORT,
@@ -509,6 +524,7 @@ def load_config() -> dict[str, Any]:
     cfg["gpu_limit"] = _normalize_gpu_limit(cfg.get("gpu_limit"))
     cfg["comfyui_fallback"] = bool(cfg.get("comfyui_fallback", True))
     cfg["extra_models_dirs"] = _normalize_extra_models_dirs(cfg.get("extra_models_dirs"), str(cfg.get("models_dir") or ""))
+    cfg["model_download_source"] = _normalize_model_download_source(cfg.get("model_download_source"))
     cfg["expert_override_default"] = bool(cfg.get("expert_override_default", False))
     port_v = _safe_int(cfg.get("mcp_lan_port"), DEFAULT_MCP_PORT)
     cfg["mcp_lan_port"] = port_v if 1024 <= port_v <= 65535 else DEFAULT_MCP_PORT
@@ -9673,10 +9689,12 @@ class DownloadBundleReq(BaseModel):
     path: str = ""
     precision: str = "auto"  # auto | nvfp4 | int4 | int8
     playstyles: list[str] = ["swap"]  # swap | image | video
+    download_source: str | None = None  # auto | hf_mirror | huggingface | modelscope
 
 
 class DownloadReq(BaseModel):
     model_ids: list[str]
+    download_source: str | None = None  # auto | hf_mirror | huggingface | modelscope
 
 
 class QuantizeReq(BaseModel):
@@ -9723,6 +9741,7 @@ class SettingsReq(BaseModel):
     llm_auto_analyze: bool | None = None
     auto_check_update: bool | None = None
     update_mirror: str | None = None
+    model_download_source: str | None = None
     skipped_update_version: str | None = None
     mcp_lan_enabled: bool | None = None
     mcp_lan_port: int | None = None
@@ -11081,6 +11100,11 @@ def api_save_settings(req: SettingsReq) -> dict[str, Any]:
             cfg["update_mirror"] = normalize_update_mirror(req.update_mirror)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if req.model_download_source is not None:
+        raw_dl_source = str(req.model_download_source or "").strip().lower()
+        if raw_dl_source not in MODEL_DOWNLOAD_SOURCES:
+            raise HTTPException(status_code=400, detail="不支持的模型下载源路由")
+        cfg["model_download_source"] = raw_dl_source
     if req.skipped_update_version is not None:
         cfg["skipped_update_version"] = req.skipped_update_version.strip().lstrip("vV")[:32]
     if req.expert_override_default is not None:
@@ -11755,9 +11779,15 @@ def api_fix_all_env() -> dict[str, Any]:
 # ==============================================================================
 # Smart Dual-Source Model Downloader + Header Completeness Verification
 # ==============================================================================
-def _ensure_download_sdks() -> None:
+def _ensure_download_sdks(download_source: str = "auto") -> None:
+    route = _normalize_model_download_source(download_source)
+    required: list[tuple[str, str]] = []
+    if route in ("auto", "modelscope"):
+        required.append(("modelscope", "modelscope"))
+    if route in ("auto", "hf_mirror", "huggingface"):
+        required.append(("huggingface_hub", "huggingface_hub"))
     missing: list[str] = []
-    for mod, pkg in (("modelscope", "modelscope"), ("huggingface_hub", "huggingface_hub")):
+    for mod, pkg in required:
         try:
             __import__(mod)
         except ImportError:
@@ -11788,7 +11818,14 @@ def _is_valid_downloaded_model(file_path: Path, category: str, gpu_cc: int = 0) 
     return hdr is not None
 
 
-def _worker_download_models(model_ids: list[str], models_dir: Path, gpu_cc: int = 0) -> dict[str, Any]:
+def _worker_download_models(
+    model_ids: list[str],
+    models_dir: Path,
+    gpu_cc: int = 0,
+    download_source: str = "auto",
+) -> dict[str, Any]:
+    route = _normalize_model_download_source(download_source)
+    route_label = MODEL_DOWNLOAD_SOURCE_LABELS[route]
     catalog_by_id = {m["id"]: m for m in MODEL_CATALOG}
     targets = [catalog_by_id[mid] for mid in dict.fromkeys(model_ids) if mid in catalog_by_id]
     with TASKS.lock:
@@ -11808,11 +11845,24 @@ def _worker_download_models(model_ids: list[str], models_dir: Path, gpu_cc: int 
         return {"ok": True, "completed": []}
     if not targets:
         raise RuntimeError("未选择有效的模型项")
-    _ensure_download_sdks()
+    TASKS.log(f"▶ 当前模型下载路由：{route_label}")
+    _ensure_download_sdks(route)
 
     total = len(targets)
     completed: list[str] = []
     tmp_dl = models_dir / "_studio_dl_tmp"
+    allow_ms = route in ("auto", "modelscope")
+    if route == "auto":
+        hf_endpoints: tuple[tuple[str, str], ...] = (
+            ("HF-Mirror 镜像", "https://hf-mirror.com"),
+            ("HuggingFace 官方源", "https://huggingface.co"),
+        )
+    elif route == "hf_mirror":
+        hf_endpoints = (("HF-Mirror 镜像", "https://hf-mirror.com"),)
+    elif route == "huggingface":
+        hf_endpoints = (("HuggingFace 官方源", "https://huggingface.co"),)
+    else:
+        hf_endpoints = ()
 
     for idx, item in enumerate(targets, start=1):
         if TASKS.cancel_flag:
@@ -11833,89 +11883,109 @@ def _worker_download_models(model_ids: list[str], models_dir: Path, gpu_cc: int 
         TASKS.set_download_item(item["id"], state="downloading")
         downloaded_ok = False
 
-        # Priority 1: ModelScope Domestic Aliyun CDN
-        if item.get("ms_repo") and item.get("ms_path"):
-            TASKS.log(f"  → 优先连接阿里云 ModelScope 源：{item['ms_repo']} ...")
-            TASKS.set_download_item(item["id"], source="ModelScope")
-            ms_script = (
-                "import sys, traceback, logging\n"
-                "logging.basicConfig(level=logging.INFO, format='%(levelname)s: %(message)s')\n"
-                "try:\n"
-                "    from modelscope.hub.file_download import model_file_download\n"
-                "    p = model_file_download(model_id=sys.argv[1], file_path=sys.argv[2], local_dir=sys.argv[3])\n"
-                "    print('MS_DOWNLOADED_PATH=' + str(p), flush=True)\n"
-                "except Exception:\n"
-                "    traceback.print_exc()\n"
-                "    sys.exit(1)"
-            )
-            stage_dir = tmp_dl / "modelscope" / item["id"]
-            stage_dir.mkdir(parents=True, exist_ok=True)
-            rc = TASKS.run_cmd([
-                sys.executable, "-u", "-c", ms_script, item["ms_repo"], item["ms_path"], str(stage_dir)
-            ])
-            cand_in_stage = stage_dir / item["ms_path"]
-            if TASKS.cancel_flag:
-                raise RuntimeError("下载任务已取消")
-            if rc == 0:
-                TASKS.set_download_item(item["id"], state="verifying")
-                if _is_valid_downloaded_model(cand_in_stage, item["category"], gpu_cc=gpu_cc):
-                    if TASKS.cancel_flag:
-                        raise RuntimeError("下载任务已取消")
-                    os.replace(cand_in_stage, final_dst)
-                    downloaded_ok = True
-            if not downloaded_ok:
-                TASKS.set_download_item(item["id"], state="downloading")
-                TASKS.log("  ⚠ ModelScope 源未完成，切换至 HF-Mirror 国内镜像源兜底...")
-
-        # Priority 2 & 3: HF-Mirror then Direct HuggingFace Hub with HF_HUB_DISABLE_XET=1
-        if not downloaded_ok and item.get("hf_repo") and item.get("hf_path"):
-            tmp_dl.mkdir(parents=True, exist_ok=True)
-            hf_script = (
-                "import os, sys, traceback\n"
-                "os.environ['HF_HUB_DISABLE_XET'] = '1'\n"
-                "try:\n"
-                "    from huggingface_hub import hf_hub_download\n"
-                "    p = hf_hub_download(repo_id=sys.argv[1], filename=sys.argv[2], local_dir=sys.argv[3])\n"
-                "    print('HF_DOWNLOADED_PATH=' + str(p), flush=True)\n"
-                "except Exception:\n"
-                "    traceback.print_exc()\n"
-                "    sys.exit(1)"
-            )
-            for ep_label, ep_url in (("HF-Mirror 镜像", "https://hf-mirror.com"), ("HuggingFace 官方源", "https://huggingface.co")):
-                if downloaded_ok or TASKS.cancel_flag:
-                    break
-                TASKS.log(f"  → 连接 {ep_label} ({ep_url})：{item['hf_repo']} ...")
-                TASKS.set_download_item(item["id"], source=ep_label)
-                rc = TASKS.run_cmd(
-                    [sys.executable, "-u", "-c", hf_script, item["hf_repo"], item["hf_path"], str(tmp_dl)],
-                    env={"HF_HUB_DISABLE_XET": "1", "HF_ENDPOINT": ep_url},
+        # Route ModelScope: used in 'auto' (Priority 1) or 'modelscope' (strict single-source, no fallback)
+        if allow_ms:
+            if item.get("ms_repo") and item.get("ms_path"):
+                TASKS.log(f"  → 连接阿里云 ModelScope 源：{item['ms_repo']} ...")
+                TASKS.set_download_item(item["id"], source="ModelScope")
+                ms_script = (
+                    "import sys, traceback, logging\n"
+                    "logging.basicConfig(level=logging.INFO, format='%(levelname)s: %(message)s')\n"
+                    "try:\n"
+                    "    from modelscope.hub.file_download import model_file_download\n"
+                    "    p = model_file_download(model_id=sys.argv[1], file_path=sys.argv[2], local_dir=sys.argv[3])\n"
+                    "    print('MS_DOWNLOADED_PATH=' + str(p), flush=True)\n"
+                    "except Exception:\n"
+                    "    traceback.print_exc()\n"
+                    "    sys.exit(1)"
                 )
-                staged_file = tmp_dl / item["hf_path"]
-                if rc == 0 and not TASKS.cancel_flag:
+                stage_dir = tmp_dl / "modelscope" / item["id"]
+                stage_dir.mkdir(parents=True, exist_ok=True)
+                rc = TASKS.run_cmd([
+                    sys.executable, "-u", "-c", ms_script, item["ms_repo"], item["ms_path"], str(stage_dir)
+                ])
+                cand_in_stage = stage_dir / item["ms_path"]
+                if TASKS.cancel_flag:
+                    raise RuntimeError("下载任务已取消")
+                if rc == 0:
                     TASKS.set_download_item(item["id"], state="verifying")
-                    if _is_valid_downloaded_model(staged_file, item["category"], gpu_cc=gpu_cc):
+                    if _is_valid_downloaded_model(cand_in_stage, item["category"], gpu_cc=gpu_cc):
                         if TASKS.cancel_flag:
                             raise RuntimeError("下载任务已取消")
-                        os.replace(staged_file, final_dst)
-                    else:
-                        TASKS.set_download_item(item["id"], state="downloading")
-                        continue
-                    downloaded_ok = _is_valid_downloaded_model(final_dst, item["category"], gpu_cc=gpu_cc)
+                        os.replace(cand_in_stage, final_dst)
+                        downloaded_ok = True
+                if not downloaded_ok and route == "auto":
+                    TASKS.set_download_item(item["id"], state="downloading")
+                    TASKS.log("  ⚠ ModelScope 源未完成，切换至 HF-Mirror 国内镜像源兜底...")
+            elif route == "modelscope":
+                TASKS.set_download_item(item["id"], state="failed")
+                raise RuntimeError(
+                    f"当前下载路由（{route_label}）不支持该模型（未提供魔搭源）：{item['name']} ({item['filename']})。"
+                    "请手动切换其他源或「自动智能 (auto)」路由后重试。"
+                )
+
+        # Route HF-Mirror / HuggingFace Official:
+        # 'auto' falls back HF-Mirror -> HuggingFace; 'hf_mirror' and 'huggingface' are strict with no fallback.
+        if not downloaded_ok and hf_endpoints:
+            if item.get("hf_repo") and item.get("hf_path"):
+                tmp_dl.mkdir(parents=True, exist_ok=True)
+                hf_script = (
+                    "import os, sys, traceback\n"
+                    "os.environ['HF_HUB_DISABLE_XET'] = '1'\n"
+                    "try:\n"
+                    "    from huggingface_hub import hf_hub_download\n"
+                    "    p = hf_hub_download(repo_id=sys.argv[1], filename=sys.argv[2], local_dir=sys.argv[3])\n"
+                    "    print('HF_DOWNLOADED_PATH=' + str(p), flush=True)\n"
+                    "except Exception:\n"
+                    "    traceback.print_exc()\n"
+                    "    sys.exit(1)"
+                )
+                for ep_label, ep_url in hf_endpoints:
+                    if downloaded_ok or TASKS.cancel_flag:
+                        break
+                    TASKS.log(f"  → 连接 {ep_label} ({ep_url})：{item['hf_repo']} ...")
+                    TASKS.set_download_item(item["id"], source=ep_label)
+                    rc = TASKS.run_cmd(
+                        [sys.executable, "-u", "-c", hf_script, item["hf_repo"], item["hf_path"], str(tmp_dl)],
+                        env={"HF_HUB_DISABLE_XET": "1", "HF_ENDPOINT": ep_url},
+                    )
+                    staged_file = tmp_dl / item["hf_path"]
+                    if rc == 0 and not TASKS.cancel_flag:
+                        TASKS.set_download_item(item["id"], state="verifying")
+                        if _is_valid_downloaded_model(staged_file, item["category"], gpu_cc=gpu_cc):
+                            if TASKS.cancel_flag:
+                                raise RuntimeError("下载任务已取消")
+                            os.replace(staged_file, final_dst)
+                        else:
+                            TASKS.set_download_item(item["id"], state="downloading")
+                            continue
+                        downloaded_ok = _is_valid_downloaded_model(final_dst, item["category"], gpu_cc=gpu_cc)
+            elif route in ("hf_mirror", "huggingface"):
+                TASKS.set_download_item(item["id"], state="failed")
+                raise RuntimeError(
+                    f"当前下载路由（{route_label}）不支持该模型（未提供 HuggingFace 源）：{item['name']} ({item['filename']})。"
+                    "请手动切换其他源或「自动智能 (auto)」路由后重试。"
+                )
 
         if not downloaded_ok:
             if TASKS.cancel_flag:
                 raise RuntimeError("下载任务已取消")
             TASKS.set_download_item(item["id"], state="failed")
+            if route == "auto":
+                raise RuntimeError(
+                    f"下载失败或文件校验未通过：{item['name']} ({item['filename']})。"
+                    "如遇 SSL/代理连接错误，请检查系统代理或取消勾选 SSL 拦截后再点击重试（支持断点续传）。"
+                )
             raise RuntimeError(
-                f"下载失败或文件校验未通过：{item['name']} ({item['filename']})。"
-                "如遇 SSL/代理连接错误，请检查系统代理或取消勾选 SSL 拦截后再点击重试（支持断点续传）。"
+                f"当前下载路由（{route_label}）下载失败或文件校验未通过：{item['name']} ({item['filename']})。"
+                "单源模式不自动回退，请手动切换其他源或「自动智能 (auto)」路由后重试（支持断点续传）。"
             )
 
         TASKS.set_download_item(item["id"], state="installed")
         TASKS.log(f"  ✓ 下载并校验就位：{final_dst}")
         completed.append(item["filename"])
 
-    return {"ok": True, "completed": completed}
+    return {"ok": True, "completed": completed, "download_source": route}
 
 
 @app.post("/api/download-models")
@@ -11923,17 +11993,28 @@ def api_download_models(req: DownloadReq) -> dict[str, Any]:
     cfg = load_config()
     if not cfg.get("models_dir"):
         raise HTTPException(status_code=400, detail="请先完成模型存放目录设置")
+    if req.download_source is not None:
+        raw_src = str(req.download_source or "").strip().lower()
+        if raw_src not in MODEL_DOWNLOAD_SOURCES:
+            raise HTTPException(status_code=400, detail="不支持的模型下载源路由")
+        dl_source = raw_src
+        if cfg.get("model_download_source") != dl_source:
+            cfg["model_download_source"] = dl_source
+            save_config(cfg)
+    else:
+        dl_source = _normalize_model_download_source(cfg.get("model_download_source"))
     mdir = Path(cfg["models_dir"])
     doc = run_tela_doctor(str(mdir))
     TASKS.start_task(
         "download",
-        f"环境自检 + 智能双源下载 ({len(req.model_ids)} 项模型)",
+        f"环境自检 + 模型下载 · {MODEL_DOWNLOAD_SOURCE_LABELS[dl_source]} ({len(req.model_ids)} 项模型)",
         _worker_download_models,
         req.model_ids,
         mdir,
         doc.get("gpu_cc", 0),
+        dl_source,
     )
-    return {"ok": True}
+    return {"ok": True, "download_source": dl_source}
 
 
 @app.post("/api/download-bundle")
@@ -11942,6 +12023,13 @@ def api_download_bundle(req: DownloadBundleReq) -> dict[str, Any]:
     raw = req.path.strip().strip('"') or cfg.get("models_dir", "")
     if not raw:
         raise HTTPException(status_code=400, detail="请先选择模型存放目录")
+    if req.download_source is not None:
+        raw_src = str(req.download_source or "").strip().lower()
+        if raw_src not in MODEL_DOWNLOAD_SOURCES:
+            raise HTTPException(status_code=400, detail="不支持的模型下载源路由")
+        dl_source = raw_src
+    else:
+        dl_source = _normalize_model_download_source(cfg.get("model_download_source"))
     models_dir = Path(raw)
     try:
         for sub in ("diffusion_models", "text_encoders", "vae", "loras"):
@@ -11952,6 +12040,7 @@ def api_download_bundle(req: DownloadBundleReq) -> dict[str, Any]:
     set_persistent_env_models(str(models_dir))
     cfg["onboarding_done"] = True
     cfg["models_dir"] = str(models_dir)
+    cfg["model_download_source"] = dl_source
     save_config(cfg)
 
     doc = run_tela_doctor(str(models_dir))
@@ -11972,13 +12061,21 @@ def api_download_bundle(req: DownloadBundleReq) -> dict[str, Any]:
 
     TASKS.start_task(
         "download",
-        f"一键配齐 ({prec.upper()} · {len(missing_ids)} 项待下载)",
+        f"一键配齐 ({prec.upper()} · {MODEL_DOWNLOAD_SOURCE_LABELS[dl_source]} · {len(missing_ids)} 项待下载)",
         _worker_download_models,
         missing_ids,
         models_dir,
         gpu_cc,
+        dl_source,
     )
-    return {"ok": True, "models_dir": str(models_dir), "precision": prec, "queued_models": len(missing_ids), "model_ids": missing_ids}
+    return {
+        "ok": True,
+        "models_dir": str(models_dir),
+        "precision": prec,
+        "queued_models": len(missing_ids),
+        "model_ids": missing_ids,
+        "download_source": dl_source,
+    }
 
 
 # ==============================================================================
