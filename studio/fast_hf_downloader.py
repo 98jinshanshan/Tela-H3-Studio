@@ -32,7 +32,7 @@ DEFAULT_HF_ENDPOINT = "https://huggingface.co"
 DEFAULT_MODELSCOPE_ENDPOINT = "https://modelscope.cn/models"
 DEFAULT_MIN_RANGE_BYTES = 32 * 1024 * 1024  # 32 MiB
 DEFAULT_MIN_CHUNK_BYTES = 16 * 1024 * 1024  # 16 MiB
-DEFAULT_MAX_CHUNK_BYTES = 64 * 1024 * 1024  # 64 MiB
+DEFAULT_MAX_CHUNK_BYTES = 128 * 1024 * 1024  # 128 MiB
 DEFAULT_STALL_SECONDS = 30.0
 DEFAULT_MAX_RESTARTS = 2
 WRITE_FLUSH_BYTES = 8 * 1024 * 1024  # 8 MiB write buffer
@@ -89,7 +89,7 @@ def _choose_chunk_size(total: int, conns: int, chunk_mb_override: int = 0) -> in
         return max(1, chunk_mb_override) * 1024 * 1024
     target_chunks = max(1, conns * 4)
     raw_bytes = int(math.ceil(total / float(target_chunks)))
-    # Align up to 1 MiB boundary, then clamp to [16 MiB, 64 MiB]
+    # Align up to 1 MiB boundary, then clamp to [16 MiB, 128 MiB]
     mib = 1024 * 1024
     aligned = int(math.ceil(raw_bytes / float(mib))) * mib
     return max(DEFAULT_MIN_CHUNK_BYTES, min(DEFAULT_MAX_CHUNK_BYTES, aligned))

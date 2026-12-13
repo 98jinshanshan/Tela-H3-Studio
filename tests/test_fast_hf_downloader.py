@@ -117,6 +117,21 @@ class _RangeFixtureServer:
 
 
 class FastHfDownloaderTests(unittest.TestCase):
+    def test_choose_chunk_size_adaptive_bounds(self):
+        mib = 1024 * 1024
+        # <= 512 MiB clamps to 16 MiB
+        self.assertEqual(fastdl._choose_chunk_size(128 * mib, 8), 16 * mib)
+        self.assertEqual(fastdl._choose_chunk_size(512 * mib, 8), 16 * mib)
+        # Medium files scale smoothly up to 128 MiB
+        self.assertEqual(fastdl._choose_chunk_size(605_254_808, 8), 19 * mib)
+        self.assertEqual(fastdl._choose_chunk_size(2 * 1024 * mib, 8), 64 * mib)
+        self.assertEqual(fastdl._choose_chunk_size(3 * 1024 * mib, 8), 96 * mib)
+        # Large files (>= 4 GiB at 8 conns) cap at 128 MiB
+        self.assertEqual(fastdl._choose_chunk_size(6740 * 1000 * 1000, 8), 128 * mib)
+        self.assertEqual(fastdl._choose_chunk_size(21 * 1024 * mib, 8), 128 * mib)
+        # Explicit override takes precedence
+        self.assertEqual(fastdl._choose_chunk_size(21 * 1024 * mib, 8, chunk_mb_override=256), 256 * mib)
+
     def test_parallel_range_download_exact_bytes_on_windows_and_posix(self):
         payload = os.urandom(4 * 1024 * 1024 + 12345)  # ~4 MiB + tail
         expected_sha = hashlib.sha256(payload).hexdigest()
