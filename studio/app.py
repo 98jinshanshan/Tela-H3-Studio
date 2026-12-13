@@ -11884,25 +11884,24 @@ def _worker_download_models(
         downloaded_ok = False
 
         # Route ModelScope: used in 'auto' (Priority 1) or 'modelscope' (strict single-source, no fallback)
+        # Uses multi-connection Range downloader (fast_hf_downloader.py --provider modelscope) with
+        # automatic same-source fallback to single-thread ModelScope SDK.
+        fast_dl_script = Path(__file__).resolve().with_name("fast_hf_downloader.py")
         if allow_ms:
             if item.get("ms_repo") and item.get("ms_path"):
                 TASKS.log(f"  → 连接阿里云 ModelScope 源：{item['ms_repo']} ...")
                 TASKS.set_download_item(item["id"], source="ModelScope")
-                ms_script = (
-                    "import sys, traceback, logging\n"
-                    "logging.basicConfig(level=logging.INFO, format='%(levelname)s: %(message)s')\n"
-                    "try:\n"
-                    "    from modelscope.hub.file_download import model_file_download\n"
-                    "    p = model_file_download(model_id=sys.argv[1], file_path=sys.argv[2], local_dir=sys.argv[3])\n"
-                    "    print('MS_DOWNLOADED_PATH=' + str(p), flush=True)\n"
-                    "except Exception:\n"
-                    "    traceback.print_exc()\n"
-                    "    sys.exit(1)"
-                )
                 stage_dir = tmp_dl / "modelscope" / item["id"]
                 stage_dir.mkdir(parents=True, exist_ok=True)
                 rc = TASKS.run_cmd([
-                    sys.executable, "-u", "-c", ms_script, item["ms_repo"], item["ms_path"], str(stage_dir)
+                    sys.executable,
+                    "-u",
+                    str(fast_dl_script),
+                    "--provider",
+                    "modelscope",
+                    item["ms_repo"],
+                    item["ms_path"],
+                    str(stage_dir),
                 ])
                 cand_in_stage = stage_dir / item["ms_path"]
                 if TASKS.cancel_flag:
@@ -11925,28 +11924,19 @@ def _worker_download_models(
                 )
 
         # Route HF-Mirror / HuggingFace Official:
+        # Uses multi-connection Range downloader (fast_hf_downloader.py) with automatic same-endpoint
+        # fallback to single-thread hf_hub_download.
         # 'auto' falls back HF-Mirror -> HuggingFace; 'hf_mirror' and 'huggingface' are strict with no fallback.
         if not downloaded_ok and hf_endpoints:
             if item.get("hf_repo") and item.get("hf_path"):
                 tmp_dl.mkdir(parents=True, exist_ok=True)
-                hf_script = (
-                    "import os, sys, traceback\n"
-                    "os.environ['HF_HUB_DISABLE_XET'] = '1'\n"
-                    "try:\n"
-                    "    from huggingface_hub import hf_hub_download\n"
-                    "    p = hf_hub_download(repo_id=sys.argv[1], filename=sys.argv[2], local_dir=sys.argv[3])\n"
-                    "    print('HF_DOWNLOADED_PATH=' + str(p), flush=True)\n"
-                    "except Exception:\n"
-                    "    traceback.print_exc()\n"
-                    "    sys.exit(1)"
-                )
                 for ep_label, ep_url in hf_endpoints:
                     if downloaded_ok or TASKS.cancel_flag:
                         break
                     TASKS.log(f"  → 连接 {ep_label} ({ep_url})：{item['hf_repo']} ...")
                     TASKS.set_download_item(item["id"], source=ep_label)
                     rc = TASKS.run_cmd(
-                        [sys.executable, "-u", "-c", hf_script, item["hf_repo"], item["hf_path"], str(tmp_dl)],
+                        [sys.executable, "-u", str(fast_dl_script), item["hf_repo"], item["hf_path"], str(tmp_dl)],
                         env={"HF_HUB_DISABLE_XET": "1", "HF_ENDPOINT": ep_url},
                     )
                     staged_file = tmp_dl / item["hf_path"]
