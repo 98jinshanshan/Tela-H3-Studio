@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>漫剧重剪控制台 · 屏 6 时间轴</title>
+<style>
+:root {
+  --bg: #0f1115;
+  --panel: #171a21;
+  --panel-2: #1e222b;
+  --line: #2a2f3a;
+  --text: #e6e9ef;
+  --muted: #8b93a3;
+  --accent: #4f8cff;
+  --warn: #f0a33c;
+  --err: #ef5f5f;
+  --ok: #35c48a;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 13px/1.5 "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.brand { display: flex; align-items: baseline; gap: 10px; }
+.logo { font-size: 16px; font-weight: 650; letter-spacing: .02em; }
+.sub { color: var(--muted); font-size: 12px; }
+
+.meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.meta label { color: var(--muted); font-size: 12px; display: flex; align-items: center; gap: 6px; }
+
+select {
+  background: var(--panel-2);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 4px 8px;
+  font: inherit;
+}
+
+.badge {
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.badge.live { color: var(--ok); border-color: #1f5c43; }
+.badge.degrade { color: var(--warn); border-color: #5c4520; }
+.badge.err { color: var(--err); border-color: #5c2525; }
+
+.summary { padding: 14px 20px 0; }
+.stat-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.stat {
+  display: flex; align-items: center; gap: 8px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 12px;
+  min-width: 128px;
+}
+.stat .dot { width: 10px; height: 10px; border-radius: 3px; }
+.stat .num { font-size: 18px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.stat .lbl { color: var(--muted); font-size: 12px; }
+.stat.dim { opacity: .62; }
+
+.warn {
+  margin-top: 10px;
+  border: 1px solid #5c4520;
+  background: #241d10;
+  color: #f3c98b;
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 12px;
+}
+.warn ul { margin: 4px 0 0; padding-left: 18px; }
+
+main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 14px;
+  padding: 14px 20px 0;
+  align-items: start;
+}
+@media (max-width: 1100px) {
+  main { grid-template-columns: minmax(0, 1fr); }
+}
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin: 0 20px 14px;
+}
+main .panel { margin: 0; }
+.panel-head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; margin-bottom: 10px;
+}
+.panel-head h2 { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: .02em; }
+.hint, .muted { color: var(--muted); font-size: 12px; }
+
+.legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+.legend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; }
+
+.timeline-scroll { overflow-x: auto; overflow-y: hidden; padding-bottom: 6px; }
+.timeline { position: relative; min-width: 100%; }
+
+.ruler {
+  position: relative;
+  height: 20px;
+  border-bottom: 1px solid var(--line);
+  margin-left: 92px;
+}
+.ruler .tick {
+  position: absolute; top: 0; bottom: 0;
+  border-left: 1px solid #2a2f3a;
+}
+.ruler .tick span {
+  position: absolute; top: 2px; left: 4px;
+  font-size: 11px; color: var(--muted); white-space: nowrap;
+}
+
+.rows { display: flex; flex-direction: column; }
+.row { display: flex; align-items: stretch; border-bottom: 1px dashed #20242d; }
+.row:last-child { border-bottom: none; }
+.row-label {
+  width: 92px; flex: 0 0 92px;
+  display: flex; align-items: center;
+  color: var(--muted); font-size: 12px;
+  padding-right: 8px;
+  position: sticky; left: 0;
+  background: var(--panel);
+  z-index: 2;
+}
+.row-track {
+  position: relative;
+  height: 30px;
+  background:
+    repeating-linear-gradient(90deg, #14171d 0 1px, transparent 1px 100px);
+}
+
+.block {
+  position: absolute;
+  top: 4px; bottom: 4px;
+  border-radius: 3px;
+  border: 1px solid rgba(255,255,255,.14);
+  overflow: hidden;
+  font-size: 11px;
+  line-height: 20px;
+  padding: 0 4px;
+  color: #f4f6fa;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: filter .12s ease, transform .12s ease;
+}
+.block:hover { filter: brightness(1.25); z-index: 3; }
+.block.mini { top: 9px; bottom: 9px; }
+
+.detail pre {
+  margin: 0;
+  background: #0c0e12;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px;
+  font-size: 11.5px;
+  line-height: 1.55;
+  max-height: 420px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.detail h3 { margin: 0 0 8px; font-size: 13px; }
+.detail .kv { display: flex; justify-content: space-between; gap: 10px; color: var(--muted); font-size: 12px; }
+.detail .kv b { color: var(--text); font-weight: 500; }
+
+.cards { display: grid; gap: 10px; }
+.act-card {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel-2);
+  padding: 10px 12px;
+}
+.act-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; flex-wrap: wrap; }
+.act-head b { font-size: 13px; }
+.act-head span { color: var(--muted); font-size: 12px; }
+.cand {
+  display: grid;
+  grid-template-columns: 54px 1fr 120px 96px;
+  gap: 8px;
+  padding: 6px 0;
+  border-top: 1px dashed #262b35;
+  font-size: 12px;
+  align-items: center;
+}
+.cand:first-of-type { border-top: none; }
+.cand .score { color: var(--ok); font-variant-numeric: tabular-nums; }
+.cand .path { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cand.baseline { color: var(--muted); font-style: italic; }
+.tag {
+  display: inline-block; border-radius: 999px; padding: 0 8px;
+  font-size: 11px; border: 1px solid var(--line); color: var(--muted);
+}
+.tag.beat { color: var(--ok); border-color: #1f5c43; }
+.tag.free { color: var(--warn); border-color: #5c4520; }
+.tag.err { color: var(--err); border-color: #5c2525; }
+table.flat { width: 100%; border-collapse: collapse; font-size: 12px; }
+table.flat th, table.flat td {
+  text-align: left; padding: 5px 6px; border-bottom: 1px solid #232833;
+  white-space: nowrap;
+}
+table.flat th { color: var(--muted); font-weight: 500; }
+.scroll-x { overflow-x: auto; }
+
+.foot { color: var(--muted); font-size: 12px; padding: 4px 20px 24px; }
+code { background: #0c0e12; border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
+
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="logo">漫剧重剪</span>
+    <span class="sub">只读控制台 · v0.1 · 静态快照（单文件，无服务）</span>
+  </div>
+  <div class="meta">
+    <label>项目
+      <select id="project-select"></select>
+    </label>
+    <span class="badge" id="badge-mode">检查中…</span>
+    <span class="badge" id="badge-duration">—</span>
+    <span class="badge" id="badge-readonly">只读</span>
+  </div>
+</header>
+
+<section class="summary">
+  <div class="stat-row" id="slot-stats"></div>
+  <div class="warn" id="warnings" hidden></div>
+</section>
+
+<main>
+  <section class="panel timeline-panel">
+    <div class="panel-head">
+      <h2>屏 6 · 时间轴</h2>
+      <div class="legend" id="legend"></div>
+    </div>
+    <div class="timeline-scroll" id="timeline-scroll">
+      <div class="timeline" id="timeline">
+        <div class="ruler" id="ruler"></div>
+        <div class="rows" id="rows"></div>
+      </div>
+    </div>
+  </section>
+
+  <aside class="panel side">
+    <div class="panel-head"><h2>详情</h2></div>
+    <div id="detail" class="detail">
+      <p class="muted">点时间轴上任一格 / 镜槽，这里显示原始 JSON 与判据。</p>
+    </div>
+  </aside>
+</main>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2>BGM 入点建议（幕级 top-3 + 无音乐基线）</h2>
+    <span class="hint" id="bgm-note"></span>
+  </div>
+  <div id="bgm-panel" class="cards"></div>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2>卡点音效 A04（事件驱动 + 感知峰值补偿 + 拍位吸附）</h2>
+    <span class="hint" id="sfx-note"></span>
+  </div>
+  <div id="sfx-panel" class="cards"></div>
+</section>
+
+<section class="panel">
+  <div class="panel-head"><h2>A02 v2 schema 校验</h2></div>
+  <div id="schema-panel" class="cards"></div>
+</section>
+
+<footer class="foot">
+  数据真源 <code>data/&lt;project&gt;/timeline/*.json</code> · 本页零写入 ·
+  对齐 <code>api_timeline</code> 只读口径
+</footer>
+
+<script>
+/* 静态快照：无服务、无网络。把 app.js 的 fetch 换成内存取数。 */
+const __PAYLOAD__ = {"/api/health": {"ok": true, "service": "manju-recut-console", "version": "0.1.0", "data_root": "/workspace/Tela-H3-Studio-uwrrmit9/manju-recut-console/data", "read_only": true, "deps": {"tela": {"reachable": false, "degrade": "DEGRADE_PASS", "base_url": "http://127.0.0.1:17860", "error": "<urlopen error [Errno 111] Connection refused>"}, "mode": "degrade"}}, "/api/projects": {"projects": [{"project_id": "demo", "valid": true, "title": "漫剧重剪 · 演示项目", "duration_s": 72.0, "episode": "EP01"}], "data_root": "/workspace/Tela-H3-Studio-uwrrmit9/manju-recut-console/data"}, "/api/timeline?project=demo": {"project_id": "demo", "title": "漫剧重剪 · 演示项目", "episode": "EP01", "fps": 24, "duration_s": 72.0, "acts": [{"act_id": "A1", "name": "冷开场钩", "role": "cold_open", "t0": 0.0, "dur": 8.0}, {"act_id": "A2", "name": "铺垫", "role": "setup", "t0": 8.0, "dur": 10.0}, {"act_id": "A3", "name": "冲突", "role": "conflict", "t0": 18.0, "dur": 12.0}, {"act_id": "A4", "name": "转折", "role": "turn", "t0": 30.0, "dur": 10.0}, {"act_id": "A5", "name": "高潮", "role": "climax", "t0": 40.0, "dur": 12.0}, {"act_id": "A6", "name": "回落", "role": "release", "t0": 52.0, "dur": 10.0}, {"act_id": "A7", "name": "收束", "role": "outro", "t0": 62.0, "dur": 10.0}], "state_labels": {"pending": "待产", "in_progress": "在产", "gated": "过闸", "selected": "选定"}, "state_colors": {"pending": "#4b5563", "in_progress": "#d97706", "gated": "#2563eb", "selected": "#059669"}, "track_labels": {"slots": "镜槽", "v01": "V01 剪段", "kfn": "KFN 关键帧", "fx": "FX 卡片", "trn": "TRN 转场", "flt": "FLT 滤镜", "narration": "A01 旁白", "bgm": "A02 BGM", "beat_sfx": "A04 卡点"}, "tracks": {"slots": [{"lens_id": "L001", "t0": 0.0, "dur": 8.0, "state": "selected", "state_label": "选定", "candidates": 2}, {"lens_id": "L002", "t0": 8.0, "dur": 5.0, "state": "selected", "state_label": "选定", "candidates": 2}, {"lens_id": "L003", "t0": 13.0, "dur": 5.0, "state": "selected", "state_label": "选定", "candidates": 2}, {"lens_id": "L004", "t0": 18.0, "dur": 12.0, "state": "selected", "state_label": "选定", "candidates": 2}, {"lens_id": "L005", "t0": 30.0, "dur": 5.0, "state": "gated", "state_label": "过闸", "candidates": 1}, {"lens_id": "L006", "t0": 35.0, "dur": 5.0, "state": "gated", "state_label": "过闸", "candidates": 1}, {"lens_id": "L007", "t0": 40.0, "dur": 6.0, "state": "gated", "state_label": "过闸", "candidates": 1}, {"lens_id": "L008", "t0": 46.0, "dur": 6.0, "state": "in_progress", "state_label": "在产", "candidates": 2}, {"lens_id": "L009", "t0": 52.0, "dur": 5.0, "state": "in_progress", "state_label": "在产", "candidates": 1}, {"lens_id": "L010", "t0": 57.0, "dur": 5.0, "state": "pending", "state_label": "待产", "candidates": 0}, {"lens_id": "L011", "t0": 62.0, "dur": 5.0, "state": "pending", "state_label": "待产", "candidates": 0}, {"lens_id": "L012", "t0": 67.0, "dur": 5.0, "state": "pending", "state_label": "待产", "candidates": 0}], "v01": [{"event_id": "U001", "label": "L001", "t0": 0.0, "dur": 4.0, "meta": {"src_in_s": 11.0, "src_out_s": 15.0, "src": "src/EP01.mp4"}}, {"event_id": "U002", "label": "L001", "t0": 4.0, "dur": 4.0, "meta": {"src_in_s": 17.8, "src_out_s": 21.8, "src": "src/EP01.mp4"}}, {"event_id": "U003", "label": "L002", "t0": 8.0, "dur": 5.0, "meta": {"src_in_s": 24.6, "src_out_s": 29.6, "src": "src/EP01.mp4"}}, {"event_id": "U004", "label": "L003", "t0": 13.0, "dur": 5.0, "meta": {"src_in_s": 33.1, "src_out_s": 38.1, "src": "src/EP01.mp4"}}, {"event_id": "U005", "label": "L004", "t0": 18.0, "dur": 6.0, "meta": {"src_in_s": 41.6, "src_out_s": 47.6, "src": "src/EP01.mp4"}}, {"event_id": "U006", "label": "L004", "t0": 24.0, "dur": 6.0, "meta": {"src_in_s": 51.8, "src_out_s": 57.8, "src": "src/EP01.mp4"}}, {"event_id": "U007", "label": "L005", "t0": 30.0, "dur": 5.0, "meta": {"src_in_s": 62.0, "src_out_s": 67.0, "src": "src/EP01.mp4"}}, {"event_id": "U008", "label": "L006", "t0": 35.0, "dur": 5.0, "meta": {"src_in_s": 70.5, "src_out_s": 75.5, "src": "src/EP01.mp4"}}, {"event_id": "U009", "label": "L007", "t0": 40.0, "dur": 6.0, "meta": {"src_in_s": 79.0, "src_out_s": 85.0, "src": "src/EP01.mp4"}}, {"event_id": "U010", "label": "L008", "t0": 46.0, "dur": 6.0, "meta": {"src_in_s": 89.2, "src_out_s": 95.2, "src": "src/EP01.mp4"}}, {"event_id": "U011", "label": "L009", "t0": 52.0, "dur": 5.0, "meta": {"src_in_s": 99.4, "src_out_s": 104.4, "src": "src/EP01.mp4"}}, {"event_id": "U012", "label": "L010", "t0": 57.0, "dur": 5.0, "meta": {"src_in_s": 107.9, "src_out_s": 112.9, "src": "src/EP01.mp4"}}, {"event_id": "U013", "label": "L011", "t0": 62.0, "dur": 5.0, "meta": {"src_in_s": 116.4, "src_out_s": 121.4, "src": "src/EP01.mp4"}}, {"event_id": "U014", "label": "L012", "t0": 67.0, "dur": 5.0, "meta": {"src_in_s": 124.9, "src_out_s": 129.9, "src": "src/EP01.mp4"}}], "kfn": [{"event_id": "KFN-001", "label": "push_in", "t0": 0.0, "dur": 0.0, "meta": {"lens_id": "L001", "kind": "push_in", "at": "U001", "target": "U001"}}, {"event_id": "KFN-002", "label": "push_in", "t0": 4.0, "dur": 0.0, "meta": {"lens_id": "L001", "kind": "push_in", "at": "U002", "target": "U002"}}, {"event_id": "KFN-003", "label": "push_in", "t0": 8.0, "dur": 0.0, "meta": {"lens_id": "L002", "kind": "push_in", "at": "U003", "target": "U003"}}, {"event_id": "KFN-004", "label": "push_in", "t0": 13.0, "dur": 0.0, "meta": {"lens_id": "L003", "kind": "push_in", "at": "U004", "target": "U004"}}, {"event_id": "KFN-005", "label": "push_in", "t0": 18.0, "dur": 0.0, "meta": {"lens_id": "L004", "kind": "push_in", "at": "U005", "target": "U005"}}, {"event_id": "KFN-006", "label": "shake", "t0": 24.0, "dur": 0.0, "meta": {"lens_id": "L004", "kind": "shake", "at": "U006", "target": "U006"}}, {"event_id": "KFN-007", "label": "push_in", "t0": 30.0, "dur": 0.0, "meta": {"lens_id": "L005", "kind": "push_in", "at": "U007", "target": "U007"}}, {"event_id": "KFN-008", "label": "hold", "t0": 35.0, "dur": 0.0, "meta": {"lens_id": "L006", "kind": "hold", "at": "U008", "target": "U008"}}, {"event_id": "KFN-009", "label": "push_in", "t0": 40.0, "dur": 0.0, "meta": {"lens_id": "L007", "kind": "push_in", "at": "U009", "target": "U009"}}, {"event_id": "KFN-010", "label": "shake", "t0": 46.0, "dur": 0.0, "meta": {"lens_id": "L008", "kind": "shake", "at": "U010", "target": "U010"}}, {"event_id": "KFN-011", "label": "push_in", "t0": 52.0, "dur": 0.0, "meta": {"lens_id": "L009", "kind": "push_in", "at": "U011", "target": "U011"}}, {"event_id": "KFN-012", "label": "hold", "t0": 57.0, "dur": 0.0, "meta": {"lens_id": "L010", "kind": "hold", "at": "U012", "target": "U012"}}, {"event_id": "KFN-013", "label": "push_in", "t0": 62.0, "dur": 0.0, "meta": {"lens_id": "L011", "kind": "push_in", "at": "U013", "target": "U013"}}, {"event_id": "KFN-014", "label": "shake", "t0": 67.0, "dur": 0.0, "meta": {"lens_id": "L012", "kind": "shake", "at": "U014", "target": "U014"}}, {"event_id": "KFN-015", "label": "push_in", "t0": null, "dur": 0.0, "meta": {"lens_id": "L012", "kind": "push_in", "at": "U999", "target": "U999"}}], "fx": [{"event_id": "FX-001", "label": "card", "t0": 8.0, "dur": 2.5, "meta": {"at": "U003", "kind": "card", "card": "档案卡"}}, {"event_id": "FX-002", "label": "card", "t0": 46.0, "dur": 2.5, "meta": {"at": "U010", "kind": "card", "card": "时间戳卡"}}], "trn": [{"event_id": "TRN-001", "label": "dissolve", "t0": 8.0, "dur": 0.6, "meta": {"at": "U003", "kind": "dissolve"}}, {"event_id": "TRN-002", "label": "cut", "t0": 18.0, "dur": 0.0, "meta": {"at": "U005", "kind": "cut"}}, {"event_id": "TRN-003", "label": "dissolve", "t0": 30.0, "dur": 0.8, "meta": {"at": "U007", "kind": "dissolve"}}, {"event_id": "TRN-004", "label": "cut", "t0": 40.0, "dur": 0.0, "meta": {"at": "U009", "kind": "cut"}}, {"event_id": "TRN-005", "label": "dissolve", "t0": 52.0, "dur": 0.6, "meta": {"at": "U011", "kind": "dissolve"}}, {"event_id": "TRN-006", "label": "cut", "t0": 62.0, "dur": 0.0, "meta": {"at": "U013", "kind": "cut"}}, {"event_id": "TRN-007", "label": "fade", "t0": 67.0, "dur": 1.0, "meta": {"at": "U014", "kind": "fade"}}], "flt": [{"event_id": "FLT-001", "label": "冷暖对切", "t0": 24.0, "dur": 0.0, "meta": {"at": "U006", "name": "冷暖对切"}}, {"event_id": "FLT-002", "label": "雨天颗粒", "t0": 57.0, "dur": 0.0, "meta": {"at": "U012", "name": "雨天颗粒"}}], "narration": [{"event_id": "EP01.A01-001", "label": "EP01.A01-001", "t0": 0.6, "dur": 2.4, "meta": {"at": "U001", "offset_s": 0.6, "text": "她推开门的时候，屋里没有开灯。"}}, {"event_id": "EP01.A01-002", "label": "EP01.A01-002", "t0": 8.6, "dur": 2.2, "meta": {"at": "U002", "offset_s": 4.6, "text": "手机在桌上震了一下，然后停住。"}}, {"event_id": "EP01.A01-003", "label": "EP01.A01-003", "t0": 16.8, "dur": 2.6, "meta": {"at": "U003", "offset_s": 8.8, "text": "「你确定要这么做？」他在电话那头问。"}}, {"event_id": "EP01.A01-004", "label": "EP01.A01-004", "t0": 27.0, "dur": 2.1, "meta": {"at": "U004", "offset_s": 14.0, "text": "她没有回答，只是把窗户推开。"}}, {"event_id": "EP01.A01-005", "label": "EP01.A01-005", "t0": 37.2, "dur": 2.5, "meta": {"at": "U005", "offset_s": 19.2, "text": "楼下那辆车已经停了三个小时。"}}, {"event_id": "EP01.A01-006", "label": "EP01.A01-006", "t0": 49.0, "dur": 2.3, "meta": {"at": "U006", "offset_s": 25.0, "text": "钥匙插进锁孔的声音，比想象中响。"}}, {"event_id": "EP01.A01-007", "label": "EP01.A01-007", "t0": 61.0, "dur": 2.2, "meta": {"at": "U007", "offset_s": 31.0, "text": "「东西我放在老地方了。」"}}, {"event_id": "EP01.A01-008", "label": "EP01.A01-008", "t0": 71.2, "dur": 2.4, "meta": {"at": "U008", "offset_s": 36.2, "text": "他看了一眼时间，把烟按熄。"}}, {"event_id": "EP01.A01-009", "label": "EP01.A01-009", "t0": 81.0, "dur": 2.6, "meta": {"at": "U009", "offset_s": 41.0, "text": "电梯停在十七层，门却没有开。"}}, {"event_id": "EP01.A01-010", "label": "EP01.A01-010", "t0": 93.0, "dur": 2.2, "meta": {"at": "U010", "offset_s": 47.0, "text": "走廊尽头的灯，一盏一盏灭下去。"}}, {"event_id": "EP01.A01-011", "label": "EP01.A01-011", "t0": 105.0, "dur": 2.5, "meta": {"at": "U011", "offset_s": 53.0, "text": "她终于明白，那封信不是写给她的。"}}, {"event_id": "EP01.A01-012", "label": "EP01.A01-012", "t0": 115.0, "dur": 2.3, "meta": {"at": "U012", "offset_s": 58.0, "text": "雨水顺着玻璃往下淌，像在数时间。"}}], "bgm": [{"event_id": "EP01.A02-001", "label": "EP01.A02-001", "t0": 0.0, "dur": 30.0, "meta": {"src": "assets/bgm/bed_a.wav", "track_key": "bed_a", "in_s": 6.0, "out_s": 36.0, "t0": 0.0, "gain": 0.3, "fade_in_s": 0.8, "fade_out_s": 1.5, "duck": {"target": "A01", "depth_db": -10}, "continuity": "inherit"}}, {"event_id": "EP01.A02-002", "label": "EP01.A02-002", "t0": 30.0, "dur": 24.0, "meta": {"src": "assets/bgm/bed_b.wav", "track_key": "bed_b", "in_s": 14.0, "out_s": 38.0, "t0": 30.0, "gain": 0.28, "fade_in_s": 0.5, "fade_out_s": 2.0, "duck": {"target": "A01", "depth_db": -12}, "continuity": "crossfade"}}, {"event_id": "EP01.A02-003", "label": "EP01.A02-003", "t0": 54.0, "dur": 18.0, "meta": {"src": "assets/bgm/bed_a.wav", "track_key": "bed_a", "t0": 54.0, "gain": 0.25, "note": "legacy 段落：s9_compile 兜底整曲通铺，入点丢失（schema 应报错）"}}], "beat_sfx": []}, "counts": {"slots": {"pending": 3, "in_progress": 2, "gated": 3, "selected": 4}, "slots_total": 12, "v01": 14, "kfn": 15, "fx": 2, "trn": 7, "flt": 2, "narration": 12, "bgm": 3, "beat_sfx": 0}, "warnings": [{"code": "UNRESOLVED_TIME", "ref": "KFN-015", "detail": "事件既无 t/t0，也解析不到 V01 落点"}, {"code": "BGM_NO_IN_POINT", "ref": "EP01.A02-003", "detail": "BGM 事件缺 src 入点（v2 schema 必填）"}], "read_only": true}, "/api/bgm/features?project=demo": {"feature_version": 1, "bucket_s": 4.0, "track_count": 2, "failed_count": 0, "tracks": [{"track_key": "bed_a", "src": "data/demo/assets/bgm/bed_a.wav", "duration_s": 72.0, "tempo_bpm": 100.0, "section_bounds": [0.0, 16.0, 40.0, 52.0, 72.0], "energy_curve": [0.16, 0.1614, 0.2671, 0.2731, 0.4146, 0.5356, 0.5498, 0.4421, 0.331, 0.3397, 1.0, 0.9742, 1.0, 0.2597, 0.253, 0.1817, 0.0996, 0.0971], "beat_count": 120}, {"track_key": "bed_b", "src": "data/demo/assets/bgm/bed_b.wav", "duration_s": 72.0, "tempo_bpm": 130.4, "section_bounds": [0.0, 20.0, 40.0, 52.0, 72.0], "energy_curve": [0.1595, 0.16, 0.2643, 0.2704, 0.3986, 0.5507, 0.539, 0.4419, 0.3312, 0.3399, 0.979, 1.0, 0.9746, 0.2597, 0.2541, 0.1821, 0.0998, 0.0976], "beat_count": 155}]}, "/api/bgm/candidates?project=demo": {"project_id": "demo", "granularity": "act", "act_count": 7, "track_count": 2, "acts": [{"act_id": "A1", "act_name": "冷开场钩", "act_role": "cold_open", "t0": 0.0, "dur": 8.0, "target_curve": [0.35, 0.55, 0.85, 0.45], "proposals": [{"kind": "candidate", "track_key": "bed_a", "src": "data/demo/assets/bgm/bed_a.wav", "act_id": "A1", "act_t0": 0.0, "act_dur": 8.0, "in_s": 0.0, "out_s": 8.0, "t0": 0.0, "dur": 8.0, "gain": 0.3, "fade_in_s": 0.8, "fade_out_s": 1.5, "score": 1.0, "corr": 1.0, "climax_delta_s": 0.0, "snap": {"to_section": 0.0, "tol_s": 2.0, "in_s": 0.0}, "beat_ref": {"track_key": "bed_a", "first_beat": 0.0, "tempo_bpm": 100.0}, "preview": {"in_s": 0.0, "out_s": 15.0}}, {"kind": "candidate", "track_key": "bed_b", "src": "data/demo/assets/bgm/bed_b.wav", "act_id": "A1", "act_t0": 0.0, "act_dur": 8.0, "in_s": 0.0, "out_s": 8.0, "t0": 0.0, "dur": 8.0, "gain": 0.3, "fade_in_s": 0.8, "fade_out_s": 1.5, "score": 1.0, "corr": 1.0, "climax_delta_s": 0.0, "snap": {"to_section": 0.0, "tol_s": 2.0, "in_s": 0.0}, "beat_ref": {"track_key": "bed_b", "first_beat": 0.38, "tempo_bpm": 130.4}, "preview": {"in_s": 0.0, "out_s": 15.0}}, {"kind": "candidate", "track_key": "bed_a", "src": "data/demo/assets/bgm/bed_a.wav", "act_id": "A1", "act_t0": 0.0, "act_dur": 8.0, "in_s": 4.2, "out_s": 12.2, "t0": 0.0, "dur": 8.0, "gain": 0.3, "fade_in_s": 0.8, "fade_out_s": 1.5, "score": 1.0, "corr": 1.0, "climax_delta_s": 0.0, "snap": {"to_beat": 4.2, "tol_s": 0.5, "in_s": 4.2}, "beat_ref": {"track_key": "bed_a", "first_beat": 4.2, "tempo_bpm": 100.0}, "preview": {"in_s": 4.2, "out_s": 19.2}}], "baseline": {"kind": "silence_baseline", "track_key": null, "src": null, "act_id": "A1", "act_t0": 0.0, "act_dur": 8.0, "in_s": null, "out_s": null, "t0": 0.0, "dur": 8.0, "gain": 0.0, "score": null, "note": "无音乐基线：人闸判「这段到底需不需要 BGM」"}, "same_track_min_in_s": 0.0}, {"act_id": "A2", "act_name": "铺垫", "act_role": "setup", "t0": 8.0, "dur": 10.0, "target_curve": [0.3, 0.4, 0.5, 0.55], "proposals": [{"kind": "candidate", "track_key": "bed_a", "src": "data/demo/assets/bgm/bed_a.wav", "act_id": "A2", "act_t0": 8.0, "act_dur": 10.0, "in_s": 7.8, "out_s": 17.8, "t0": 8.0, "dur": 10.0, "gain": 0.3, "fade_in_s": 0.8, "fade_out_s": 1.5, "score": 1.0, "corr": 1.0, "climax_delta_s": 0.0, "snap": {"to_beat": 7.8, "tol_s": 0.5, "in_s": 7.8}, "beat_ref": {"track_key": "bed_a", "first_beat": 7.8, "tempo_bpm": 100.0}, "preview": {"in_s": 7.8, "out_s": 22.8}}, {"kind": "candidate", "track_key": "bed_b", "src": "data/demo/assets/bgm/bed_b.wav", "act_id": "A2", "act_t0": 8.0, "act_dur": 10.0, "in_s": 0.0, "out_s": 10.0, "t0": 8.0, "dur": 10.0, "gain": 0.3, "fade_in_s": 0.8, "fade_out_s": 1.5, "score": 1.0, "corr": 1.0, "climax_delta_s": 0.0, "snap": {"to_section": 0.0, "tol_s": 2.0, "in_s": 0.0}, "beat_ref": {"track_key": "bed_b", "first_beat": 0.38, "tempo_bpm": 130.4}, "preview": {"in_s": 0.0, "out_s": 15.0}}, {"kind": "candidate", "track_key": "bed_a", "src": "data/demo/assets/bgm/bed_a.wav", "act_id": "A2", "act_t0": 8.0, "act_dur": 10.0, "in_s": 16.0, "out_s": 26.0, "t0": 8.0, "dur": 10.0, "gain": 0.3, "fade_in_s": 0.8, "fade_out_s": 1.5, "score": 1.0, "corr": 1.0, "climax_delta_s": 0.0, "snap": {"to_section": 16.0, "tol_s": 2.0, "in_s": 16.0}, "beat_ref": {"track_key": "bed_a", "first_beat": 16.2, "tempo_bpm": 100.0}, "preview": {"in_s": 16.0, "out_s": 31.0}}], "baseline": {"kind": "silence_baseline", "track_key": null, "src": null, "act_id": "A2", "act_t0": 8.0, "act_dur": 10.0, "in_s": null, "out_s": null, "t0": 8.0, "dur": 10.0, "gain": 0.0, "score": null, "note": "无音乐基线：人闸判「这段到底需不需要 BGM」"}, "same_track_min_in_s": 8.0}, {"act_id": "A3", "act_name": "冲突", "act_role": "conflict", "t0": 18.0, "dur": 12.0, "target_curve": [0.55, 0.7, 0.95, 0.65], "proposals": [{"kind": "candidate", "track_key": "bed_b", "src": "data/demo/assets/bgm/bed_b.wav", "act_id": "A3", "act_t0": 18.0, "act_dur": 12.0, "in_s": 40.0, "out_s": 52.0, "t0": 18.0, "dur": 12.0, "gain": 0.3, "fade_in_s": 0.8, "fade_out_s": 1.5, "score": 0.8833, "corr": 0.8627, "climax_delta_s": 0.0, "snap": {"to_section": 40.0, "tol_s": 2.0, "in_s": 40.0}, "beat_ref": {"track_key": "bed_b", "first_beat": 40.4, "tempo_bpm": 130.4}, "preview": {"in_s": 40.0, "out_s": 55.0}}, {"kind": "candidate", "track_key": "bed_b", "src": "data/demo/assets/bgm/bed_b.wav", "act_id": "A3", "act_t0": 18.0, "act_dur": 12.0, "in_s": 16.02, "out_s": 28.02, "t0": 18.0, "dur": 12.0, "gain": 0.3, "fade_in_s": 0.8, "fade_out_s": 1.5, "score": 0.8464, "corr": 0.8193, "climax_delta_s": 0.0, "snap": {"to_beat": 16.02, "tol_s": 0.5, "in_s": 16.02}, "beat_ref": {"track_key": "bed_b", "first_beat": 16.02, "tempo_bpm": 130.4}, "preview": {"in_s": 16.02, "out_s": 31.02}}, {"kind": "candidate", "track_key": "bed_a", "src": "data/demo/assets/bgm/bed_a.wav", "act_id": "A3", "act_t0": 18.0, "act_dur": 12.0, "in_s": 36.0, "out_s": 48.0, "t0": 18.0, "dur": 12.0, "gain": 0.3, "fade_in_s": 0.8, "fade_out_s": 1.5, "score": 0.8291, "corr": 0.7989, "climax_delta_s": 0.0, "snap": {"to_beat": 36.0, "tol_s": 0.5, "in_s": 36.0}, "beat_ref": {"track_key": "bed_a", "first_beat": 36.0, "tempo_bpm": 100.0}, "preview": {"in_s": 36.0, "out_s": 51.0}}], "baseline": {"kind": "silence_baseline", "track_key": null, "src": null, "act_id": "A3", "act_t0": 18.0, "act_dur": 12.0, "in_s": null, "out_s": null, "t0": 18.0, "dur": 12.0, "gain": 0.0, "score": null, "note": "无音乐基线：人闸判「这段到底需不需要 BGM」"}, "same_track_min_in_s": 17.8}, {"act_id": "A4", "act_name": "转折", "act_role": "turn", "t0": 30.0, "dur": 10.0, "target_curve": [0.6, 0.45, 0.75, 0.55], "proposals": [{"kind": "candidate", "track_key": "bed_a", "src": "data/demo/assets/bgm/bed_a.wav", "act_id": "A4", "act_t0": 30.0, "act_dur": 10.0, "in_s": 24.0, "out_s": 34.0, "t0": 30.0, "dur": 10.0, "gain": 0.3, "fade_in_s": 0.8, "fade_out_s": 1.5, "score": 1.0, "corr": 1.0, "climax_delta_s": 0.0, "snap": {"to_beat": 24.0, "tol_s": 0.5, "in_s": 24.0}, "beat_ref": {"track_key": "bed_a", "first_beat": 24.0, "tempo_bpm": 100.0}, "preview": {"in_s": 24.0, "out_s": 39.0}}, {"kind": "candidate", "track_key": "bed_b", "src": "data/demo/assets/bgm/bed_b.wav", "act_id": "A4", "act_t0": 30.0, "act_dur": 10.0, "in_s": 52.0, "out_s": 62.0, "t0": 30.0, "dur": 10.0, "gain": 0.3, "fade_in_s": 0.8, "fade_out_s": 1.5, "score": 1.0, "corr": 1.0, "climax_delta_s": 0.0, "snap": {"to_section": 52.0, "tol_s": 2.0, "in_s": 52.0}, "beat_ref": {"track_key": "bed_b", "first_beat": 52.36, "tempo_bpm": 130.4}, "preview": {"in_s": 52.0, "out_s": 67.0}}, {"kind": "candidate", "track_key": "bed_a", "src": "data/demo/assets/bgm/bed_a.wav", "act_id": "A4", "act_t0": 30.0, "act_dur": 10.0, "in_s": 40.0, "out_s": 50.0, "t0": 30.0, "dur": 10.0, "gain": 0.3, "fade_in_s": 0.8, "fade_out_s": 1.5, "score": 1.0, "corr": 1.0, "climax_delta_s": 0.0, "snap": {"to_section": 40.0, "tol_s": 2.0, "in_s": 40.0}, "beat_ref": {"track_key": "bed_a", "first_beat": 40.2, "tempo_bpm": 100.0}, "preview": {"in_s": 40.0, "out_s": 55.0}}], "baseline": {"kind": "silence_baseline", "track_key": null, "src": null, "act_id": "A4", "act_t0": 30.0, "act_dur": 10.0, "in_s": null, "out_s": null, "t0": 30.0, "dur": 10.0, "gain": 0.0, "score": null, "note": "无音乐基线：人闸判「这段到底需不需要 BGM」"}, "same_track_min_in_s": 52.0}, {"act_id": "A5", "act_name": "高潮", "act_role": "climax", "t0": 40.0, "dur": 12.0, "target_curve": [0.75, 0.95, 1.0, 0.7], "proposals": [{"kind": "candidate", "track_key": "bed_b", "src": "data/demo/assets/bgm/bed_b.wav", "act_id": "A5", "act_t0": 40.0, "act_dur": 12.0, "in_s": 40.0, "out_s": 52.0, "t0": 40.0, "dur": 12.0, "gain": 0.3, "fade_in_s": 0.8, "fade_out_s": 1.5, "score": 1.0, "corr": 1.0, "climax_delta_s": 0.0, "snap": {"to_section": 40.0, "tol_s": 2.0, "in_s": 40.0}, "beat_ref": {"track_key": "bed_b", "first_beat": 40.4, "tempo_bpm": 130.4}, "preview": {"in_s": 40.0, "out_s": 55.0}}, {"kind": "candidate", "track_key": "bed_a", "src": "data/demo/assets/bgm/bed_a.wav", "act_id": "A5", "act_t0": 40.0, "act_dur": 12.0, "in_s": 43.8, "out_s": 55.8, "t0": 40.0, "dur": 12.0, "gain": 0.3, "fade_in_s": 0.8, "fade_out_s": 1.5, "score": 0.7142, "corr": 0.6637, "climax_delta_s": 0.0, "snap": {"to_beat": 43.8, "tol_s": 0.5, "in_s": 43.8}, "beat_ref": {"track_key": "bed_a", "first_beat": 43.8, "tempo_bpm": 100.0}, "preview": {"in_s": 43.8, "out_s": 58.8}}, {"kind": "candidate", "track_key": "bed_b", "src": "data/demo/assets/bgm/bed_b.wav", "act_id": "A5", "act_t0": 40.0, "act_dur": 12.0, "in_s": 52.0, "out_s": 64.0, "t0": 40.0, "dur": 12.0, "gain": 0.3, "fade_in_s": 0.8, "fade_out_s": 1.5, "score": 0.501, "corr": 0.5894, "climax_delta_s": 4.0, "snap": {"to_section": 52.0, "tol_s": 2.0, "in_s": 52.0}, "beat_ref": {"track_key": "bed_b", "first_beat": 52.36, "tempo_bpm": 130.4}, "preview": {"in_s": 52.0, "out_s": 67.0}}], "baseline": {"kind": "silence_baseline", "track_key": null, "src": null, "act_id": "A5", "act_t0": 40.0, "act_dur": 12.0, "in_s": null, "out_s": null, "t0": 40.0, "dur": 12.0, "gain": 0.0, "score": null, "note": "无音乐基线：人闸判「这段到底需不需要 BGM」"}, "same_track_min_in_s": 34.0}, {"act_id": "A6", "act_name": "回落", "act_role": "release", "t0": 52.0, "dur": 10.0, "target_curve": [0.5, 0.35, 0.3, 0.25], "proposals": [{"kind": "candidate", "track_key": "bed_a", "src": "data/demo/assets/bgm/bed_a.wav", "act_id": "A6", "act_t0": 52.0, "act_dur": 10.0, "in_s": 24.0, "out_s": 34.0, "t0": 52.0, "dur": 10.0, "gain": 0.3, "fade_in_s": 0.8, "fade_out_s": 1.5, "score": 1.0, "corr": 1.0, "climax_delta_s": 0.0, "snap": {"to_beat": 24.0, "tol_s": 0.5, "in_s": 24.0}, "beat_ref": {"track_key": "bed_a", "first_beat": 24.0, "tempo_bpm": 100.0}, "preview": {"in_s": 24.0, "out_s": 39.0}}, {"kind": "candidate", "track_key": "bed_b", "src": "data/demo/assets/bgm/bed_b.wav", "act_id": "A6", "act_t0": 52.0, "act_dur": 10.0, "in_s": 52.0, "out_s": 62.0, "t0": 52.0, "dur": 10.0, "gain": 0.3, "fade_in_s": 0.8, "fade_out_s": 1.5, "score": 1.0, "corr": 1.0, "climax_delta_s": 0.0, "snap": {"to_section": 52.0, "tol_s": 2.0, "in_s": 52.0}, "beat_ref": {"track_key": "bed_b", "first_beat": 52.36, "tempo_bpm": 130.4}, "preview": {"in_s": 52.0, "out_s": 67.0}}, {"kind": "candidate", "track_key": "bed_a", "src": "data/demo/assets/bgm/bed_a.wav", "act_id": "A6", "act_t0": 52.0, "act_dur": 10.0, "in_s": 40.0, "out_s": 50.0, "t0": 52.0, "dur": 10.0, "gain": 0.3, "fade_in_s": 0.8, "fade_out_s": 1.5, "score": 1.0, "corr": 1.0, "climax_delta_s": 0.0, "snap": {"to_section": 40.0, "tol_s": 2.0, "in_s": 40.0}, "beat_ref": {"track_key": "bed_a", "first_beat": 40.2, "tempo_bpm": 100.0}, "preview": {"in_s": 40.0, "out_s": 55.0}}], "baseline": {"kind": "silence_baseline", "track_key": null, "src": null, "act_id": "A6", "act_t0": 52.0, "act_dur": 10.0, "in_s": null, "out_s": null, "t0": 52.0, "dur": 10.0, "gain": 0.0, "score": null, "note": "无音乐基线：人闸判「这段到底需不需要 BGM」"}, "same_track_min_in_s": 52.0}, {"act_id": "A7", "act_name": "收束", "act_role": "outro", "t0": 62.0, "dur": 10.0, "target_curve": [0.4, 0.3, 0.25, 0.15], "proposals": [{"kind": "candidate", "track_key": "bed_a", "src": "data/demo/assets/bgm/bed_a.wav", "act_id": "A7", "act_t0": 62.0, "act_dur": 10.0, "in_s": 40.0, "out_s": 50.0, "t0": 62.0, "dur": 10.0, "gain": 0.3, "fade_in_s": 0.8, "fade_out_s": 1.5, "score": 1.0, "corr": 1.0, "climax_delta_s": 0.0, "snap": {"to_section": 40.0, "tol_s": 2.0, "in_s": 40.0}, "beat_ref": {"track_key": "bed_a", "first_beat": 40.2, "tempo_bpm": 100.0}, "preview": {"in_s": 40.0, "out_s": 55.0}}, {"kind": "candidate", "track_key": "bed_b", "src": "data/demo/assets/bgm/bed_b.wav", "act_id": "A7", "act_t0": 62.0, "act_dur": 10.0, "in_s": 20.0, "out_s": 30.0, "t0": 62.0, "dur": 10.0, "gain": 0.3, "fade_in_s": 0.8, "fade_out_s": 1.5, "score": 1.0, "corr": 1.0, "climax_delta_s": 0.0, "snap": {"to_section": 20.0, "tol_s": 2.0, "in_s": 20.0}, "beat_ref": {"track_key": "bed_b", "first_beat": 20.16, "tempo_bpm": 130.4}, "preview": {"in_s": 20.0, "out_s": 35.0}}, {"kind": "candidate", "track_key": "bed_a", "src": "data/demo/assets/bgm/bed_a.wav", "act_id": "A7", "act_t0": 62.0, "act_dur": 10.0, "in_s": 48.0, "out_s": 58.0, "t0": 62.0, "dur": 10.0, "gain": 0.3, "fade_in_s": 0.8, "fade_out_s": 1.5, "score": 1.0, "corr": 1.0, "climax_delta_s": 0.0, "snap": {"to_beat": 48.0, "tol_s": 0.5, "in_s": 48.0}, "beat_ref": {"track_key": "bed_a", "first_beat": 48.0, "tempo_bpm": 100.0}, "preview": {"in_s": 48.0, "out_s": 63.0}}], "baseline": {"kind": "silence_baseline", "track_key": null, "src": null, "act_id": "A7", "act_t0": 62.0, "act_dur": 10.0, "in_s": null, "out_s": null, "t0": 62.0, "dur": 10.0, "gain": 0.0, "score": null, "note": "无音乐基线：人闸判「这段到底需不需要 BGM」"}, "same_track_min_in_s": 34.0}], "read_only": true, "note": "本结果仅为建议；写回 A02 需人闸（L2）+ schema 校验"}, "/api/sfx/place?project=demo": {"track": "A04", "type": "beat_sfx", "route": "mixed", "beat_grid": {"track_key": "bed_a", "first_beat": 0.0, "tempo_bpm": 100.0, "beat_count": 110}, "events": [{"event_id": "DEMO.A04-001", "class": "impact", "route": "beat", "src_event": "KFN-001", "visual_t": 0.0, "onset_t": -0.05, "peak_comp_s": 0.05, "beat_pos": {"t": 0.0, "delta_s": 0.0, "delta_ms": 0.0}, "sfx_id": "SFX-IMP-01", "src": "assets/sfx/impact_01.wav", "in_s": 0.02, "gain": 0.55, "needs_review": false, "note": ""}, {"event_id": "DEMO.A04-002", "class": "impact", "route": "free", "src_event": "KFN-002", "visual_t": 4.0, "onset_t": 3.92, "peak_comp_s": 0.08, "beat_pos": {"t": 4.2, "delta_s": -0.2, "delta_ms": -200.0}, "sfx_id": "SFX-IMP-07", "src": "assets/sfx/impact_07.wav", "in_s": 0.0, "gain": 0.55, "needs_review": true, "note": ""}, {"event_id": "DEMO.A04-003", "class": "impact", "route": "free", "src_event": "KFN-003", "visual_t": 8.0, "onset_t": 7.95, "peak_comp_s": 0.05, "beat_pos": {"t": 7.8, "delta_s": 0.2, "delta_ms": 200.0}, "sfx_id": "SFX-IMP-01", "src": "assets/sfx/impact_01.wav", "in_s": 0.02, "gain": 0.55, "needs_review": true, "note": ""}, {"event_id": "DEMO.A04-004", "class": "whoosh", "route": "free", "src_event": "TRN-001", "visual_t": 8.0, "onset_t": 7.66, "peak_comp_s": 0.34, "beat_pos": {"t": 7.8, "delta_s": 0.2, "delta_ms": 200.0}, "sfx_id": "SFX-WHO-02", "src": "assets/sfx/whoosh_02.wav", "in_s": 0.1, "gain": 0.35, "needs_review": true, "note": ""}, {"event_id": "DEMO.A04-005", "class": "card", "route": "free", "src_event": "FX-001", "visual_t": 8.0, "onset_t": 7.96, "peak_comp_s": 0.04, "beat_pos": {"t": 7.8, "delta_s": 0.2, "delta_ms": 200.0}, "sfx_id": "SFX-CARD-01", "src": "assets/sfx/card_01.wav", "in_s": 0.01, "gain": 0.4, "needs_review": true, "note": ""}, {"event_id": "DEMO.A04-006", "class": "impact", "route": "free", "src_event": "KFN-004", "visual_t": 13.0, "onset_t": 12.92, "peak_comp_s": 0.08, "beat_pos": {"t": 13.2, "delta_s": -0.2, "delta_ms": -200.0}, "sfx_id": "SFX-IMP-07", "src": "assets/sfx/impact_07.wav", "in_s": 0.0, "gain": 0.55, "needs_review": true, "note": ""}, {"event_id": "DEMO.A04-007", "class": "impact", "route": "beat", "src_event": "KFN-005", "visual_t": 18.0, "onset_t": 17.95, "peak_comp_s": 0.05, "beat_pos": {"t": 18.0, "delta_s": 0.0, "delta_ms": 0.0}, "sfx_id": "SFX-IMP-01", "src": "assets/sfx/impact_01.wav", "in_s": 0.02, "gain": 0.55, "needs_review": false, "note": ""}, {"event_id": "DEMO.A04-008", "class": "whoosh", "route": "beat", "src_event": "TRN-002", "visual_t": 18.0, "onset_t": 17.66, "peak_comp_s": 0.34, "beat_pos": {"t": 18.0, "delta_s": 0.0, "delta_ms": 0.0}, "sfx_id": "SFX-WHO-02", "src": "assets/sfx/whoosh_02.wav", "in_s": 0.1, "gain": 0.35, "needs_review": false, "note": ""}, {"event_id": "DEMO.A04-009", "class": "impact", "route": "beat", "src_event": "KFN-006", "visual_t": 24.0, "onset_t": 23.95, "peak_comp_s": 0.05, "beat_pos": {"t": 24.0, "delta_s": 0.0, "delta_ms": 0.0}, "sfx_id": "SFX-IMP-01", "src": "assets/sfx/impact_01.wav", "in_s": 0.02, "gain": 0.55, "needs_review": false, "note": ""}, {"event_id": "DEMO.A04-010", "class": "impact", "route": "beat", "src_event": "KFN-007", "visual_t": 30.0, "onset_t": 29.92, "peak_comp_s": 0.08, "beat_pos": {"t": 30.0, "delta_s": 0.0, "delta_ms": 0.0}, "sfx_id": "SFX-IMP-07", "src": "assets/sfx/impact_07.wav", "in_s": 0.0, "gain": 0.55, "needs_review": false, "note": ""}, {"event_id": "DEMO.A04-011", "class": "whoosh", "route": "beat", "src_event": "TRN-003", "visual_t": 30.0, "onset_t": 29.66, "peak_comp_s": 0.34, "beat_pos": {"t": 30.0, "delta_s": 0.0, "delta_ms": 0.0}, "sfx_id": "SFX-WHO-02", "src": "assets/sfx/whoosh_02.wav", "in_s": 0.1, "gain": 0.35, "needs_review": false, "note": ""}, {"event_id": "DEMO.A04-012", "class": "stinger", "route": "free", "src_event": "KFN-008", "visual_t": 35.0, "onset_t": 34.78, "peak_comp_s": 0.22, "beat_pos": {"t": 34.8, "delta_s": 0.2, "delta_ms": 200.0}, "sfx_id": "SFX-STG-03", "src": "assets/sfx/stinger_03.wav", "in_s": 0.05, "gain": 0.5, "needs_review": true, "note": ""}, {"event_id": "DEMO.A04-013", "class": "impact", "route": "free", "src_event": "KFN-009", "visual_t": 40.0, "onset_t": 39.95, "peak_comp_s": 0.05, "beat_pos": {"t": 40.2, "delta_s": -0.2, "delta_ms": -200.0}, "sfx_id": "SFX-IMP-01", "src": "assets/sfx/impact_01.wav", "in_s": 0.02, "gain": 0.55, "needs_review": true, "note": ""}, {"event_id": "DEMO.A04-014", "class": "whoosh", "route": "free", "src_event": "TRN-004", "visual_t": 40.0, "onset_t": 39.66, "peak_comp_s": 0.34, "beat_pos": {"t": 40.2, "delta_s": -0.2, "delta_ms": -200.0}, "sfx_id": "SFX-WHO-02", "src": "assets/sfx/whoosh_02.wav", "in_s": 0.1, "gain": 0.35, "needs_review": true, "note": ""}, {"event_id": "DEMO.A04-015", "class": "impact", "route": "free", "src_event": "KFN-010", "visual_t": 46.0, "onset_t": 45.95, "peak_comp_s": 0.05, "beat_pos": {"t": 46.2, "delta_s": -0.2, "delta_ms": -200.0}, "sfx_id": "SFX-IMP-01", "src": "assets/sfx/impact_01.wav", "in_s": 0.02, "gain": 0.55, "needs_review": true, "note": ""}, {"event_id": "DEMO.A04-016", "class": "card", "route": "free", "src_event": "FX-002", "visual_t": 46.0, "onset_t": 45.96, "peak_comp_s": 0.04, "beat_pos": {"t": 46.2, "delta_s": -0.2, "delta_ms": -200.0}, "sfx_id": "SFX-CARD-01", "src": "assets/sfx/card_01.wav", "in_s": 0.01, "gain": 0.4, "needs_review": true, "note": ""}, {"event_id": "DEMO.A04-017", "class": "impact", "route": "free", "src_event": "KFN-011", "visual_t": 52.0, "onset_t": 51.95, "peak_comp_s": 0.05, "beat_pos": {"t": 52.2, "delta_s": -0.2, "delta_ms": -200.0}, "sfx_id": "SFX-IMP-01", "src": "assets/sfx/impact_01.wav", "in_s": 0.02, "gain": 0.55, "needs_review": true, "note": ""}, {"event_id": "DEMO.A04-018", "class": "whoosh", "route": "free", "src_event": "TRN-005", "visual_t": 52.0, "onset_t": 51.66, "peak_comp_s": 0.34, "beat_pos": {"t": 52.2, "delta_s": -0.2, "delta_ms": -200.0}, "sfx_id": "SFX-WHO-02", "src": "assets/sfx/whoosh_02.wav", "in_s": 0.1, "gain": 0.35, "needs_review": true, "note": ""}, {"event_id": "DEMO.A04-019", "class": "stinger", "route": "beat", "src_event": "KFN-012", "visual_t": 57.0, "onset_t": 56.78, "peak_comp_s": 0.22, "beat_pos": {"t": 57.0, "delta_s": 0.0, "delta_ms": 0.0}, "sfx_id": "SFX-STG-03", "src": "assets/sfx/stinger_03.wav", "in_s": 0.05, "gain": 0.5, "needs_review": false, "note": ""}, {"event_id": "DEMO.A04-020", "class": "impact", "route": "free", "src_event": "KFN-013", "visual_t": 62.0, "onset_t": 61.92, "peak_comp_s": 0.08, "beat_pos": {"t": 61.8, "delta_s": 0.2, "delta_ms": 200.0}, "sfx_id": "SFX-IMP-07", "src": "assets/sfx/impact_07.wav", "in_s": 0.0, "gain": 0.55, "needs_review": true, "note": ""}, {"event_id": "DEMO.A04-021", "class": "whoosh", "route": "free", "src_event": "TRN-006", "visual_t": 62.0, "onset_t": 61.66, "peak_comp_s": 0.34, "beat_pos": {"t": 61.8, "delta_s": 0.2, "delta_ms": 200.0}, "sfx_id": "SFX-WHO-02", "src": "assets/sfx/whoosh_02.wav", "in_s": 0.1, "gain": 0.35, "needs_review": true, "note": ""}, {"event_id": "DEMO.A04-022", "class": "impact", "route": "free", "src_event": "KFN-014", "visual_t": 67.0, "onset_t": 66.92, "peak_comp_s": 0.08, "beat_pos": {"t": 65.4, "delta_s": 1.6, "delta_ms": 1600.0}, "sfx_id": "SFX-IMP-07", "src": "assets/sfx/impact_07.wav", "in_s": 0.0, "gain": 0.55, "needs_review": true, "note": ""}, {"event_id": "DEMO.A04-023", "class": "whoosh", "route": "free", "src_event": "TRN-007", "visual_t": 67.0, "onset_t": 66.66, "peak_comp_s": 0.34, "beat_pos": {"t": 65.4, "delta_s": 1.6, "delta_ms": 1600.0}, "sfx_id": "SFX-WHO-02", "src": "assets/sfx/whoosh_02.wav", "in_s": 0.1, "gain": 0.35, "needs_review": true, "note": ""}], "suppressed": [], "needs_review": ["KFN-002: off-beat -200.0ms（未吸附，需试听决定是否挪拍）", "KFN-003: off-beat 200.0ms（未吸附，需试听决定是否挪拍）", "TRN-001: off-beat 200.0ms（未吸附，需试听决定是否挪拍）", "FX-001: off-beat 200.0ms（未吸附，需试听决定是否挪拍）", "KFN-004: off-beat -200.0ms（未吸附，需试听决定是否挪拍）", "KFN-008: off-beat 200.0ms（未吸附，需试听决定是否挪拍）", "KFN-009: off-beat -200.0ms（未吸附，需试听决定是否挪拍）", "TRN-004: off-beat -200.0ms（未吸附，需试听决定是否挪拍）", "KFN-010: off-beat -200.0ms（未吸附，需试听决定是否挪拍）", "FX-002: off-beat -200.0ms（未吸附，需试听决定是否挪拍）", "KFN-011: off-beat -200.0ms（未吸附，需试听决定是否挪拍）", "TRN-005: off-beat -200.0ms（未吸附，需试听决定是否挪拍）", "KFN-013: off-beat 200.0ms（未吸附，需试听决定是否挪拍）", "TRN-006: off-beat 200.0ms（未吸附，需试听决定是否挪拍）"], "read_only": true, "note": "六类映射与稀疏阈值均为 Q-AUD-06/07 草案；写回 A04 需人闸 + schema 校验"}, "/api/schema/a02?project=demo": {"ok": false, "events": 3, "errors": 2, "issues": [{"level": "error", "code": "E_MISSING", "field": "in_s", "message": "必填字段缺失：in_s", "event_id": "EP01.A02-003"}, {"level": "error", "code": "E_MISSING", "field": "out_s", "message": "必填字段缺失：out_s", "event_id": "EP01.A02-003"}, {"level": "warn", "code": "W_SWAP_OFF_BOUNDARY", "field": "src", "message": "EP01.A02-003 换曲于 t0=54.0s，不在幕界/转场点上"}], "project_id": "demo"}};
+(function () {
+  const norm = (u) => {
+    const x = new URL(typeof u === "string" ? u : u.url, location.href);
+    return x.pathname.replace(/\/$/, "") + x.search;
+  };
+  window.fetch = async function (input) {
+    const key = norm(input);
+    const data = __PAYLOAD__[key];
+    if (data === undefined) {
+      return { ok: false, status: 404, json: async () => ({ ok: false, error: "静态快照无此数据：" + key }) };
+    }
+    return { ok: true, status: 200, json: async () => JSON.parse(JSON.stringify(data)) };
+  };
+  try { window.localStorage.getItem("__probe__"); } catch (e) {
+    try {
+      Object.defineProperty(window, "localStorage", {
+        configurable: true,
+        value: { getItem() { return null; }, setItem() {}, removeItem() {} },
+      });
+    } catch (_) {}
+  }
+})();
+</script>
+<script>
+/* 屏 6 时间轴 v0（只读）——对应会话里的 renderTimeline + 音轨前置讨论稿。
+ * 渲染约定：
+ *   - 比例尺按全片时长等比铺开，最小 1200px，超出横向滚动；
+ *   - 解析不出时刻的事件不画格子（不猜位置），只在行标签上记 ⚠ 数量并进 warn 区；
+ *   - 点任一格子把该条原始 JSON 打到右侧详情，不做任何写回。
+ */
+(() => {
+  "use strict";
+
+  const TRACK_COLORS = {
+    v01: "#3b4a63",
+    kfn: "#4f8cff",
+    fx: "#a56bff",
+    trn: "#22b8cf",
+    flt: "#5c6b82",
+    narration: "#e0a53c",
+    bgm: "#35c48a",
+    beat_sfx: "#ef5f5f",
+  };
+
+  const state = {
+    project: localStorage.getItem("recut.project") || "demo",
+    timeline: null,
+    pxPerSec: 16,
+  };
+
+  const $ = (id) => document.getElementById(id);
+
+  async function api(path) {
+    const res = await fetch(path, { headers: { Accept: "application/json" } });
+    if (!res.ok) throw new Error(`${path} → HTTP ${res.status}`);
+    return res.json();
+  }
+
+  function el(tag, cls, text) {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function fmt(n, digits = 2) {
+    return typeof n === "number" ? n.toFixed(digits) : "—";
+  }
+
+  /* ---------------- 顶部：项目 / 健康 ---------------- */
+
+  async function loadProjects() {
+    const data = await api("/api/projects");
+    const select = $("project-select");
+    select.innerHTML = "";
+    (data.projects || []).forEach((p) => {
+      const opt = el("option", "", `${p.project_id}${p.title ? " · " + p.title : ""}`);
+      opt.value = p.project_id;
+      if (p.project_id === state.project) opt.selected = true;
+      select.appendChild(opt);
+    });
+    if (!data.projects?.length) {
+      const opt = el("option", "", "（data/ 下没有项目）");
+      opt.value = "";
+      select.appendChild(opt);
+    }
+    select.onchange = () => {
+      state.project = select.value;
+      localStorage.setItem("recut.project", state.project);
+      refreshAll();
+    };
+    if (data.projects?.length && !data.projects.some((p) => p.project_id === state.project)) {
+      state.project = data.projects[0].project_id;
+      select.value = state.project;
+    }
+  }
+
+  async function loadHealth() {
+    try {
+      const health = await api("/api/health");
+      const badge = $("badge-mode");
+      const mode = health.deps?.mode || "unknown";
+      badge.textContent = mode === "live" ? "Tela 在线" : "Tela DEGRADE_PASS";
+      badge.className = "badge " + (mode === "live" ? "live" : "degrade");
+      badge.title = health.deps?.tela?.error || "Tela 队列接口可用";
+    } catch (err) {
+      const badge = $("badge-mode");
+      badge.textContent = "自检失败";
+      badge.className = "badge err";
+      badge.title = String(err);
+    }
+  }
+
+  /* ---------------- 时间轴 ---------------- */
+
+  function renderRuler(duration) {
+    const ruler = $("ruler");
+    ruler.innerHTML = "";
+    const step = duration > 240 ? 60 : duration > 120 ? 30 : 10;
+    for (let t = 0; t <= duration + 0.001; t += step) {
+      const tick = el("div", "tick");
+      tick.style.left = `${t * state.pxPerSec}px`;
+      tick.appendChild(el("span", "", `${Math.round(t)}s`));
+      ruler.appendChild(tick);
+    }
+  }
+
+  function blockAt(row, item, color, opts = {}) {
+    if (item.t0 === null || item.t0 === undefined) return null;
+    const block = el("div", "block" + (opts.mini ? " mini" : ""), opts.text ?? item.label ?? "");
+    block.style.left = `${item.t0 * state.pxPerSec}px`;
+    block.style.width = `${Math.max(3, (item.dur || 0.4) * state.pxPerSec)}px`;
+    block.style.background = color;
+    block.title = `${item.label ?? ""} @ ${fmt(item.t0)}s`;
+    block.onclick = () => showDetail(item, opts.trackName);
+    row.appendChild(block);
+    return block;
+  }
+
+  function renderTimeline(data) {
+    state.timeline = data;
+    const duration = data.duration_s || 0;
+    state.pxPerSec = Math.max(1200 / Math.max(duration, 1), 14);
+
+    $("badge-duration").textContent = `${fmt(duration, 2)}s · ${data.counts.slots_total} 镜`;
+    renderRuler(duration);
+    renderStats(data);
+    renderLegend(data);
+    renderWarnings(data);
+
+    const rows = $("rows");
+    rows.innerHTML = "";
+    const width = Math.max(1200, duration * state.pxPerSec);
+
+    const addRow = (name, labelText, items, color, opts = {}) => {
+      const row = el("div", "row");
+      const label = el("div", "row-label");
+      const unresolved = items.filter((i) => i.t0 === null || i.t0 === undefined).length;
+      label.textContent = labelText + (unresolved ? ` ⚠${unresolved}` : "");
+      if (unresolved) label.style.color = "#f0a33c";
+      const track = el("div", "row-track");
+      track.style.width = `${width}px`;
+      row.appendChild(label);
+      row.appendChild(track);
+      items.forEach((item) =>
+        blockAt(track, item, typeof color === "function" ? color(item) : color, { ...opts, trackName: name })
+      );
+      rows.appendChild(row);
+    };
+
+    addRow("slots", "镜槽（四态）", data.tracks.slots, (s) => data.state_colors[s.state] || "#4b5563", { text: "" });
+    // 镜槽格子补上镜号文本
+    [...rows.children[0].querySelectorAll(".block")].forEach((block, idx) => {
+      const slot = data.tracks.slots[idx];
+      block.textContent = slot ? `${slot.lens_id}·${slot.state_label}` : "";
+      block.title = slot ? `${slot.lens_id} ${slot.state_label}｜候选 ${slot.candidates}` : "";
+    });
+
+    addRow("v01", "V01 剪段", data.tracks.v01, TRACK_COLORS.v01, { mini: false });
+    addRow("kfn", "KFN 关键帧", data.tracks.kfn, TRACK_COLORS.kfn, { mini: true });
+    addRow("fx", "FX 卡片", data.tracks.fx, TRACK_COLORS.fx, { mini: true });
+    addRow("trn", "TRN 转场", data.tracks.trn, TRACK_COLORS.trn, { mini: true });
+    addRow("flt", "FLT 滤镜", data.tracks.flt, TRACK_COLORS.flt, { mini: true });
+    addRow("narration", "A01 旁白", data.tracks.narration, TRACK_COLORS.narration, { mini: true });
+    addRow("bgm", "A02 BGM", data.tracks.bgm, TRACK_COLORS.bgm, { mini: false });
+    addRow(
+      "beat_sfx",
+      "A04 卡点",
+      (data.tracks.beat_sfx || []).map((e) => ({ ...e, dur: 0.6 })),
+      TRACK_COLORS.beat_sfx,
+      { mini: true }
+    );
+  }
+
+  function renderStats(data) {
+    const wrap = $("slot-stats");
+    wrap.innerHTML = "";
+    ["pending", "in_progress", "gated", "selected"].forEach((key) => {
+      const card = el("div", "stat" + (data.counts.slots[key] ? "" : " dim"));
+      const dot = el("span", "dot");
+      dot.style.background = data.state_colors[key];
+      card.appendChild(dot);
+      card.appendChild(el("span", "num", String(data.counts.slots[key] ?? 0)));
+      card.appendChild(el("span", "lbl", data.state_labels[key] || key));
+      wrap.appendChild(card);
+    });
+    const detail = el("div", "stat");
+    detail.appendChild(el("span", "lbl", "事件"));
+    detail.appendChild(el("span", "num", `${data.counts.kfn}/${data.counts.fx}/${data.counts.trn}/${data.counts.flt}`));
+    detail.appendChild(el("span", "lbl", "KFN/FX/TRN/FLT"));
+    wrap.appendChild(detail);
+  }
+
+  function renderLegend(data) {
+    const legend = $("legend");
+    legend.innerHTML = "";
+    Object.entries(data.state_labels).forEach(([key, label]) => {
+      const item = el("span");
+      const dot = el("i");
+      dot.style.background = data.state_colors[key];
+      item.appendChild(dot);
+      item.appendChild(document.createTextNode(label));
+      legend.appendChild(item);
+    });
+  }
+
+  function renderWarnings(data) {
+    const box = $("warnings");
+    const warnings = data.warnings || [];
+    if (!warnings.length) {
+      box.hidden = true;
+      return;
+    }
+    box.hidden = false;
+    box.innerHTML = "";
+    box.appendChild(el("div", "", `诚实边界：${warnings.length} 条未解析/缺失（未猜测任何时间）`));
+    const list = el("ul");
+    warnings.slice(0, 8).forEach((w) => list.appendChild(el("li", "", `${w.code} · ${w.ref || "-"} · ${w.detail}`)));
+    if (warnings.length > 8) list.appendChild(el("li", "", `… 其余 ${warnings.length - 8} 条`));
+    box.appendChild(list);
+  }
+
+  function showDetail(item, trackName) {
+    const box = $("detail");
+    box.innerHTML = "";
+    box.appendChild(el("h3", "", `${trackName || ""} · ${item.label || item.event_id || ""}`));
+    const kv = el("div", "kv");
+    kv.innerHTML = `<span>t0</span><b>${fmt(item.t0, 3)}s</b>`;
+    box.appendChild(kv);
+    const kvDur = el("div", "kv");
+    kvDur.innerHTML = `<span>dur</span><b>${fmt(item.dur, 3)}s</b>`;
+    box.appendChild(kvDur);
+    if (item.state) {
+      const kvState = el("div", "kv");
+      kvState.innerHTML = `<span>state</span><b>${item.state_label}（${item.state}）</b>`;
+      box.appendChild(kvState);
+      const kvCand = el("div", "kv");
+      kvCand.innerHTML = `<span>ledger 候选</span><b>${item.candidates}</b>`;
+      box.appendChild(kvCand);
+    }
+    box.appendChild(el("pre", "", JSON.stringify(item, null, 2)));
+  }
+
+  /* ---------------- BGM 入点建议 ---------------- */
+
+  function renderBgmCandidates(data) {
+    const panel = $("bgm-panel");
+    panel.innerHTML = "";
+    $("bgm-note").textContent = data.note || "";
+    if (!data.acts?.length) {
+      panel.appendChild(el("p", "muted", data.note || "没有幕结构，或曲库特征为空。"));
+      return;
+    }
+    data.acts.forEach((act) => {
+      const card = el("div", "act-card");
+      const head = el("div", "act-head");
+      head.appendChild(el("b", "", `${act.act_id} ${act.act_name || ""}`));
+      head.appendChild(el("span", "", `${act.act_role || "-"} · ${fmt(act.t0, 1)}s → ${fmt(act.t0 + act.dur, 1)}s`));
+      head.appendChild(el("span", "", `目标能量 ${act.target_curve.map((v) => v.toFixed(2)).join(" / ")}`));
+      card.appendChild(head);
+
+      if (!act.proposals.length) card.appendChild(el("p", "muted", "该幕无候选（曲库太短或全部越界）。"));
+      act.proposals.forEach((p, idx) => {
+        const row = el("div", "cand");
+        row.appendChild(el("span", "score", `${p.score.toFixed(3)}`));
+        row.appendChild(el("span", "", `${idx === 0 ? "◈ " : ""}${p.track_key} · ${fmt(p.in_s, 2)}s→${fmt(p.out_s, 2)}s`));
+        const snap = p.snap?.to_section != null ? "结构吸附" : p.snap?.to_beat != null ? "拍点吸附" : "未吸附";
+        row.appendChild(el("span", "path", snap));
+        row.appendChild(el("span", "path", `first_beat ${fmt(p.beat_ref?.first_beat, 2)}`));
+        row.title = JSON.stringify(p, null, 2);
+        card.appendChild(row);
+      });
+      if (act.baseline) {
+        const row = el("div", "cand baseline");
+        row.appendChild(el("span", "score", "—"));
+        row.appendChild(el("span", "", act.baseline.note));
+        row.appendChild(el("span", "", ""));
+        row.appendChild(el("span", "", "gain 0"));
+        card.appendChild(row);
+      }
+      panel.appendChild(card);
+    });
+  }
+
+  /* ---------------- A04 卡点 ---------------- */
+
+  function renderSfx(data) {
+    const panel = $("sfx-panel");
+    panel.innerHTML = "";
+    const grid = data.beat_grid || {};
+    $("sfx-note").textContent = grid.beat_count
+      ? `拍格 ${grid.tempo_bpm} BPM / ${grid.beat_count} 拍 · 起点 ${fmt(grid.first_beat, 2)}s`
+      : "无 BGM 拍格：全部按 off-beat 放置";
+
+    if (!data.events.length) {
+      panel.appendChild(el("p", "muted", data.note || "画面侧没有可映射的事件。"));
+      return;
+    }
+    const wrap = el("div", "scroll-x");
+    const table = el("table", "flat");
+    table.innerHTML = `<thead><tr>
+      <th>event</th><th>类</th><th>画面 t</th><th>onset</th><th>峰值补偿</th>
+      <th>route</th><th>拍位偏差</th><th>素材</th></tr></thead>`;
+    const tbody = el("tbody");
+    data.events.forEach((e) => {
+      const tr = el("tr");
+      tr.appendChild(el("td", "", e.event_id));
+      tr.appendChild(el("td", "", e.class));
+      tr.appendChild(el("td", "", fmt(e.visual_t, 2)));
+      tr.appendChild(el("td", "", fmt(e.onset_t, 2)));
+      tr.appendChild(el("td", "", `${fmt(e.peak_comp_s, 3)}s`));
+      const tdRoute = el("td");
+      tdRoute.appendChild(el("span", `tag ${e.route}`, e.route));
+      tr.appendChild(tdRoute);
+      tr.appendChild(el("td", "", e.beat_pos ? `${fmt(e.beat_pos.delta_ms, 0)}ms` : "—"));
+      tr.appendChild(el("td", "", e.sfx_id || "（待补/V2A）"));
+      tr.title = JSON.stringify(e, null, 2);
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+    wrap.appendChild(table);
+    panel.appendChild(wrap);
+
+    const foot = el("p", "muted");
+    foot.textContent = `稀疏化压制 ${data.suppressed.length} 条；需试听 ${data.needs_review.length} 条。${data.note || ""}`;
+    panel.appendChild(foot);
+    if (data.suppressed.length) {
+      const list = el("ul", "muted");
+      data.suppressed.slice(0, 5).forEach((s) => list.appendChild(el("li", "", `${s.src_event} · ${s.reason}`)));
+      panel.appendChild(list);
+    }
+  }
+
+  /* ---------------- A02 schema ---------------- */
+
+  function renderSchema(data) {
+    const panel = $("schema-panel");
+    panel.innerHTML = "";
+    const head = el("p");
+    head.appendChild(el("span", `tag ${data.ok ? "beat" : "err"}`, data.ok ? "通过" : "拒绝写入"));
+    head.appendChild(document.createTextNode(` ${data.events} 条事件 · ${data.errors} 个 error`));
+    panel.appendChild(head);
+    if (!data.issues.length) {
+      panel.appendChild(el("p", "muted", "A02 全部合规。"));
+      return;
+    }
+    const wrap = el("div", "scroll-x");
+    const table = el("table", "flat");
+    table.innerHTML = `<thead><tr><th>级别</th><th>事件</th><th>字段</th><th>说明</th></tr></thead>`;
+    const tbody = el("tbody");
+    data.issues.forEach((i) => {
+      const tr = el("tr");
+      const tdLevel = el("td");
+      tdLevel.appendChild(el("span", `tag ${i.level === "error" ? "err" : "free"}`, i.level));
+      tr.appendChild(tdLevel);
+      tr.appendChild(el("td", "", i.event_id || "-"));
+      tr.appendChild(el("td", "", i.field || "-"));
+      tr.appendChild(el("td", "", i.message));
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+    wrap.appendChild(table);
+    panel.appendChild(wrap);
+  }
+
+  /* ---------------- 启动 ---------------- */
+
+  async function refreshAll() {
+    if (!state.project) return;
+    const q = `?project=${encodeURIComponent(state.project)}`;
+    const results = await Promise.allSettled([
+      api(`/api/timeline${q}`),
+      api(`/api/bgm/candidates${q}`),
+      api(`/api/sfx/place${q}`),
+      api(`/api/schema/a02${q}`),
+    ]);
+    const [timeline, bgm, sfx, schema] = results;
+    if (timeline.status === "fulfilled") renderTimeline(timeline.value);
+    else $("warnings").hidden = true;
+    if (bgm.status === "fulfilled") renderBgmCandidates(bgm.value);
+    if (sfx.status === "fulfilled") renderSfx(sfx.value);
+    if (schema.status === "fulfilled") renderSchema(schema.value);
+  }
+
+  async function boot() {
+    await loadHealth();
+    try {
+      await loadProjects();
+      await refreshAll();
+    } catch (err) {
+      $("detail").textContent = String(err);
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", boot);
+})();
+
+</script>
+</body>
+</html>
