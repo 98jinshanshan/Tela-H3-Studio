@@ -1,0 +1,27 @@
+{
+  "track": "A03",
+  "events": [
+    {
+      "event_id": "EP01.A03-001",
+      "at": "U005",
+      "kind": "ambience",
+      "origin": "source",
+      "dur": 6.0
+    },
+    {
+      "event_id": "EP01.A03-002",
+      "at": "U009",
+      "kind": "ambience",
+      "origin": "source",
+      "dur": 6.0
+    },
+    {
+      "event_id": "EP01.A03-003",
+      "at": "U013",
+      "kind": "ambience",
+      "origin": "source",
+      "dur": 5.0
+    }
+  ],
+  "note": "A03 现为原片裁床（origin=source），Q-AUD-02 裁定混合替换后逐步迁出"
+}

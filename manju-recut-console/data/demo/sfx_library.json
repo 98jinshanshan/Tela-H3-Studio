@@ -1,0 +1,53 @@
+{
+  "source": "CC0 采样库索引（VCSL / Freesound 子集）",
+  "items": [
+    {
+      "sfx_id": "SFX-IMP-01",
+      "class": "impact",
+      "src": "assets/sfx/impact_01.wav",
+      "transient_start_s": 0.02,
+      "peak_offset_s": 0.05,
+      "duration_s": 0.9
+    },
+    {
+      "sfx_id": "SFX-IMP-07",
+      "class": "impact",
+      "src": "assets/sfx/impact_07.wav",
+      "transient_start_s": 0.0,
+      "peak_offset_s": 0.08,
+      "duration_s": 1.2
+    },
+    {
+      "sfx_id": "SFX-WHO-02",
+      "class": "whoosh",
+      "src": "assets/sfx/whoosh_02.wav",
+      "transient_start_s": 0.1,
+      "peak_offset_s": 0.34,
+      "duration_s": 1.1
+    },
+    {
+      "sfx_id": "SFX-CARD-01",
+      "class": "card",
+      "src": "assets/sfx/card_01.wav",
+      "transient_start_s": 0.01,
+      "peak_offset_s": 0.04,
+      "duration_s": 0.5
+    },
+    {
+      "sfx_id": "SFX-STG-03",
+      "class": "stinger",
+      "src": "assets/sfx/stinger_03.wav",
+      "transient_start_s": 0.05,
+      "peak_offset_s": 0.22,
+      "duration_s": 2.0
+    },
+    {
+      "sfx_id": "SFX-AMB-04",
+      "class": "ambience",
+      "src": "assets/sfx/amb_04.wav",
+      "transient_start_s": 0.3,
+      "peak_offset_s": 0.55,
+      "duration_s": 8.0
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "schema": "a02.v2",
+  "events": [
+    {
+      "event_id": "EP01.A02-001",
+      "src": "assets/bgm/bed_a.wav",
+      "track_key": "bed_a",
+      "in_s": 6.0,
+      "out_s": 36.0,
+      "t0": 0.0,
+      "dur": 30.0,
+      "gain": 0.3,
+      "fade_in_s": 0.8,
+      "fade_out_s": 1.5,
+      "duck": {
+        "target": "A01",
+        "depth_db": -10
+      },
+      "continuity": "inherit"
+    },
+    {
+      "event_id": "EP01.A02-002",
+      "src": "assets/bgm/bed_b.wav",
+      "track_key": "bed_b",
+      "in_s": 14.0,
+      "out_s": 38.0,
+      "t0": 30.0,
+      "dur": 24.0,
+      "gain": 0.28,
+      "fade_in_s": 0.5,
+      "fade_out_s": 2.0,
+      "duck": {
+        "target": "A01",
+        "depth_db": -12
+      },
+      "continuity": "crossfade"
+    },
+    {
+      "event_id": "EP01.A02-003",
+      "src": "assets/bgm/bed_a.wav",
+      "track_key": "bed_a",
+      "t0": 54.0,
+      "dur": 18.0,
+      "gain": 0.25,
+      "note": "legacy 段落：s9_compile 兜底整曲通铺，入点丢失（schema 应报错）"
+    }
+  ]
+}

@@ -1,0 +1,247 @@
+{
+  "beat_index": [
+    {
+      "act_id": "A1",
+      "name": "冷开场钩",
+      "role": "cold_open",
+      "t0": 0,
+      "dur": 8
+    },
+    {
+      "act_id": "A2",
+      "name": "铺垫",
+      "role": "setup",
+      "t0": 8,
+      "dur": 10
+    },
+    {
+      "act_id": "A3",
+      "name": "冲突",
+      "role": "conflict",
+      "t0": 18,
+      "dur": 12
+    },
+    {
+      "act_id": "A4",
+      "name": "转折",
+      "role": "turn",
+      "t0": 30,
+      "dur": 10
+    },
+    {
+      "act_id": "A5",
+      "name": "高潮",
+      "role": "climax",
+      "t0": 40,
+      "dur": 12
+    },
+    {
+      "act_id": "A6",
+      "name": "回落",
+      "role": "release",
+      "t0": 52,
+      "dur": 10
+    },
+    {
+      "act_id": "A7",
+      "name": "收束",
+      "role": "outro",
+      "t0": 62,
+      "dur": 10
+    }
+  ],
+  "kfn": [
+    {
+      "event_id": "KFN-001",
+      "lens_id": "L001",
+      "kind": "push_in",
+      "at": "U001",
+      "target": "U001",
+      "t": 0.0
+    },
+    {
+      "event_id": "KFN-002",
+      "lens_id": "L001",
+      "kind": "push_in",
+      "at": "U002",
+      "target": "U002",
+      "t": 4.0
+    },
+    {
+      "event_id": "KFN-003",
+      "lens_id": "L002",
+      "kind": "push_in",
+      "at": "U003",
+      "target": "U003",
+      "t": 8.0
+    },
+    {
+      "event_id": "KFN-004",
+      "lens_id": "L003",
+      "kind": "push_in",
+      "at": "U004",
+      "target": "U004",
+      "t": 13.0
+    },
+    {
+      "event_id": "KFN-005",
+      "lens_id": "L004",
+      "kind": "push_in",
+      "at": "U005",
+      "target": "U005",
+      "t": 18.0
+    },
+    {
+      "event_id": "KFN-006",
+      "lens_id": "L004",
+      "kind": "shake",
+      "at": "U006",
+      "target": "U006",
+      "t": 24.0
+    },
+    {
+      "event_id": "KFN-007",
+      "lens_id": "L005",
+      "kind": "push_in",
+      "at": "U007",
+      "target": "U007",
+      "t": 30.0
+    },
+    {
+      "event_id": "KFN-008",
+      "lens_id": "L006",
+      "kind": "hold",
+      "at": "U008",
+      "target": "U008",
+      "t": 35.0
+    },
+    {
+      "event_id": "KFN-009",
+      "lens_id": "L007",
+      "kind": "push_in",
+      "at": "U009",
+      "target": "U009",
+      "t": 40.0
+    },
+    {
+      "event_id": "KFN-010",
+      "lens_id": "L008",
+      "kind": "shake",
+      "at": "U010",
+      "target": "U010",
+      "t": 46.0
+    },
+    {
+      "event_id": "KFN-011",
+      "lens_id": "L009",
+      "kind": "push_in",
+      "at": "U011",
+      "target": "U011",
+      "t": 52.0
+    },
+    {
+      "event_id": "KFN-012",
+      "lens_id": "L010",
+      "kind": "hold",
+      "at": "U012",
+      "target": "U012",
+      "t": 57.0
+    },
+    {
+      "event_id": "KFN-013",
+      "lens_id": "L011",
+      "kind": "push_in",
+      "at": "U013",
+      "target": "U013",
+      "t": 62.0
+    },
+    {
+      "event_id": "KFN-014",
+      "lens_id": "L012",
+      "kind": "shake",
+      "at": "U014",
+      "target": "U014",
+      "t": 67.0
+    },
+    {
+      "event_id": "KFN-015",
+      "lens_id": "L012",
+      "kind": "push_in",
+      "at": "U999",
+      "target": "U999",
+      "t": null
+    }
+  ],
+  "trn": [
+    {
+      "event_id": "TRN-001",
+      "at": "U003",
+      "kind": "dissolve",
+      "dur": 0.6
+    },
+    {
+      "event_id": "TRN-002",
+      "at": "U005",
+      "kind": "cut",
+      "dur": 0.0
+    },
+    {
+      "event_id": "TRN-003",
+      "at": "U007",
+      "kind": "dissolve",
+      "dur": 0.8
+    },
+    {
+      "event_id": "TRN-004",
+      "at": "U009",
+      "kind": "cut",
+      "dur": 0.0
+    },
+    {
+      "event_id": "TRN-005",
+      "at": "U011",
+      "kind": "dissolve",
+      "dur": 0.6
+    },
+    {
+      "event_id": "TRN-006",
+      "at": "U013",
+      "kind": "cut",
+      "dur": 0.0
+    },
+    {
+      "event_id": "TRN-007",
+      "at": "U014",
+      "kind": "fade",
+      "dur": 1.0
+    }
+  ],
+  "fx": [
+    {
+      "event_id": "FX-001",
+      "at": "U003",
+      "kind": "card",
+      "card": "档案卡",
+      "dur": 2.5
+    },
+    {
+      "event_id": "FX-002",
+      "at": "U010",
+      "kind": "card",
+      "card": "时间戳卡",
+      "dur": 2.5
+    }
+  ],
+  "flt": [
+    {
+      "event_id": "FLT-001",
+      "at": "U006",
+      "name": "冷暖对切"
+    },
+    {
+      "event_id": "FLT-002",
+      "at": "U012",
+      "name": "雨天颗粒"
+    }
+  ]
+}

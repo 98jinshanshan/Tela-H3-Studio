@@ -1,0 +1,131 @@
+{
+  "version": 1,
+  "units": [
+    {
+      "unit_id": "U001",
+      "lens_id": "L001",
+      "src": "src/EP01.mp4",
+      "src_in_s": 11.0,
+      "src_out_s": 15.0,
+      "t0": 0.0,
+      "dur": 4.0
+    },
+    {
+      "unit_id": "U002",
+      "lens_id": "L001",
+      "src": "src/EP01.mp4",
+      "src_in_s": 17.8,
+      "src_out_s": 21.8,
+      "t0": 4.0,
+      "dur": 4.0
+    },
+    {
+      "unit_id": "U003",
+      "lens_id": "L002",
+      "src": "src/EP01.mp4",
+      "src_in_s": 24.6,
+      "src_out_s": 29.6,
+      "t0": 8.0,
+      "dur": 5.0
+    },
+    {
+      "unit_id": "U004",
+      "lens_id": "L003",
+      "src": "src/EP01.mp4",
+      "src_in_s": 33.1,
+      "src_out_s": 38.1,
+      "t0": 13.0,
+      "dur": 5.0
+    },
+    {
+      "unit_id": "U005",
+      "lens_id": "L004",
+      "src": "src/EP01.mp4",
+      "src_in_s": 41.6,
+      "src_out_s": 47.6,
+      "t0": 18.0,
+      "dur": 6.0
+    },
+    {
+      "unit_id": "U006",
+      "lens_id": "L004",
+      "src": "src/EP01.mp4",
+      "src_in_s": 51.8,
+      "src_out_s": 57.8,
+      "t0": 24.0,
+      "dur": 6.0
+    },
+    {
+      "unit_id": "U007",
+      "lens_id": "L005",
+      "src": "src/EP01.mp4",
+      "src_in_s": 62.0,
+      "src_out_s": 67.0,
+      "t0": 30.0,
+      "dur": 5.0
+    },
+    {
+      "unit_id": "U008",
+      "lens_id": "L006",
+      "src": "src/EP01.mp4",
+      "src_in_s": 70.5,
+      "src_out_s": 75.5,
+      "t0": 35.0,
+      "dur": 5.0
+    },
+    {
+      "unit_id": "U009",
+      "lens_id": "L007",
+      "src": "src/EP01.mp4",
+      "src_in_s": 79.0,
+      "src_out_s": 85.0,
+      "t0": 40.0,
+      "dur": 6.0
+    },
+    {
+      "unit_id": "U010",
+      "lens_id": "L008",
+      "src": "src/EP01.mp4",
+      "src_in_s": 89.2,
+      "src_out_s": 95.2,
+      "t0": 46.0,
+      "dur": 6.0
+    },
+    {
+      "unit_id": "U011",
+      "lens_id": "L009",
+      "src": "src/EP01.mp4",
+      "src_in_s": 99.4,
+      "src_out_s": 104.4,
+      "t0": 52.0,
+      "dur": 5.0
+    },
+    {
+      "unit_id": "U012",
+      "lens_id": "L010",
+      "src": "src/EP01.mp4",
+      "src_in_s": 107.9,
+      "src_out_s": 112.9,
+      "t0": 57.0,
+      "dur": 5.0
+    },
+    {
+      "unit_id": "U013",
+      "lens_id": "L011",
+      "src": "src/EP01.mp4",
+      "src_in_s": 116.4,
+      "src_out_s": 121.4,
+      "t0": 62.0,
+      "dur": 5.0
+    },
+    {
+      "unit_id": "U014",
+      "lens_id": "L012",
+      "src": "src/EP01.mp4",
+      "src_in_s": 124.9,
+      "src_out_s": 129.9,
+      "t0": 67.0,
+      "dur": 5.0
+    }
+  ]
+}

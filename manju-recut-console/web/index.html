@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>漫剧重剪控制台 · 屏 6 时间轴</title>
+<link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="logo">漫剧重剪</span>
+    <span class="sub">只读控制台 · v0.1</span>
+  </div>
+  <div class="meta">
+    <label>项目
+      <select id="project-select"></select>
+    </label>
+    <span class="badge" id="badge-mode">检查中…</span>
+    <span class="badge" id="badge-duration">—</span>
+    <span class="badge" id="badge-readonly">只读</span>
+  </div>
+</header>
+
+<section class="summary">
+  <div class="stat-row" id="slot-stats"></div>
+  <div class="warn" id="warnings" hidden></div>
+</section>
+
+<main>
+  <section class="panel timeline-panel">
+    <div class="panel-head">
+      <h2>屏 6 · 时间轴</h2>
+      <div class="legend" id="legend"></div>
+    </div>
+    <div class="timeline-scroll" id="timeline-scroll">
+      <div class="timeline" id="timeline">
+        <div class="ruler" id="ruler"></div>
+        <div class="rows" id="rows"></div>
+      </div>
+    </div>
+  </section>
+
+  <aside class="panel side">
+    <div class="panel-head"><h2>详情</h2></div>
+    <div id="detail" class="detail">
+      <p class="muted">点时间轴上任一格 / 镜槽，这里显示原始 JSON 与判据。</p>
+    </div>
+  </aside>
+</main>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2>BGM 入点建议（幕级 top-3 + 无音乐基线）</h2>
+    <span class="hint" id="bgm-note"></span>
+  </div>
+  <div id="bgm-panel" class="cards"></div>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2>卡点音效 A04（事件驱动 + 感知峰值补偿 + 拍位吸附）</h2>
+    <span class="hint" id="sfx-note"></span>
+  </div>
+  <div id="sfx-panel" class="cards"></div>
+</section>
+
+<section class="panel">
+  <div class="panel-head"><h2>A02 v2 schema 校验</h2></div>
+  <div id="schema-panel" class="cards"></div>
+</section>
+
+<footer class="foot">
+  数据真源 <code>data/&lt;project&gt;/timeline/*.json</code> · 本页零写入 ·
+  对齐 <code>api_timeline</code> 只读口径
+</footer>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

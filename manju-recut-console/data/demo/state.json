@@ -1,0 +1,40 @@
+{
+  "GEN": {
+    "by_lens": {
+      "L001": {
+        "selected_cat": "VID",
+        "first_frame_gen": "gen/L001.png",
+        "selected": "EP01.VID.L001-02"
+      },
+      "L002": {
+        "selected_cat": "VID",
+        "first_frame_gen": "gen/L002.png",
+        "selected": "EP01.VID.L002-01"
+      },
+      "L003": {
+        "selected_cat": "VID",
+        "first_frame_gen": "gen/L003.png",
+        "selected": "EP01.VID.L003-03"
+      },
+      "L004": {
+        "selected_cat": "VID",
+        "first_frame_gen": "gen/L004.png",
+        "selected": "EP01.VID.L004-01"
+      },
+      "L005": {
+        "first_frame_gen": "gen/L005.png"
+      },
+      "L006": {
+        "first_frame_gen": "gen/L006.png"
+      },
+      "L007": {
+        "first_frame_gen": "gen/L007.png"
+      },
+      "L008": {},
+      "L009": {},
+      "L010": {},
+      "L011": {},
+      "L012": {}
+    }
+  }
+}

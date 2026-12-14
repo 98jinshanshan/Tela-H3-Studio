@@ -1,0 +1,59 @@
+{
+  "project_id": "demo",
+  "title": "漫剧重剪 · 演示项目",
+  "episode": "EP01",
+  "fps": 24,
+  "duration_s": 72.0,
+  "acts": [
+    {
+      "act_id": "A1",
+      "name": "冷开场钩",
+      "role": "cold_open",
+      "t0": 0.0,
+      "dur": 8.0
+    },
+    {
+      "act_id": "A2",
+      "name": "铺垫",
+      "role": "setup",
+      "t0": 8.0,
+      "dur": 10.0
+    },
+    {
+      "act_id": "A3",
+      "name": "冲突",
+      "role": "conflict",
+      "t0": 18.0,
+      "dur": 12.0
+    },
+    {
+      "act_id": "A4",
+      "name": "转折",
+      "role": "turn",
+      "t0": 30.0,
+      "dur": 10.0
+    },
+    {
+      "act_id": "A5",
+      "name": "高潮",
+      "role": "climax",
+      "t0": 40.0,
+      "dur": 12.0
+    },
+    {
+      "act_id": "A6",
+      "name": "回落",
+      "role": "release",
+      "t0": 52.0,
+      "dur": 10.0
+    },
+    {
+      "act_id": "A7",
+      "name": "收束",
+      "role": "outro",
+      "t0": 62.0,
+      "dur": 10.0
+    }
+  ],
+  "note": "演示数据；真实项目的数据真源是 timeline/*.json"
+}
