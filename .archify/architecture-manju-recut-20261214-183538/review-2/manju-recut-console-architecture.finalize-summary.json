@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "architecture",
+  "quality": "showcase",
+  "specification": {
+    "path": "/workspace/Tela-H3-Studio-uwrrmit9/.archify/architecture-manju-recut-20261214-183538/candidate.json",
+    "sha256": "869c48fd7387f0b94d56b90169463142a83f3b563dcf71f2281f1a8b64301adf",
+    "bytes": 9017
+  },
+  "artifact": {
+    "path": "/workspace/Tela-H3-Studio-uwrrmit9/.archify/architecture-manju-recut-20261214-183538/manju-recut-console-architecture.html",
+    "sha256": "bd42e0b78a5cc7fee4c046a8fccd22128a82eb7aad348024467af32643500a13",
+    "bytes": 858287
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "/workspace/Tela-H3-Studio-uwrrmit9/.archify/architecture-manju-recut-20261214-183538/review-2/manju-recut-console-architecture.finalize.json",
+    "summaryReceipt": "/workspace/Tela-H3-Studio-uwrrmit9/.archify/architecture-manju-recut-20261214-183538/review-2/manju-recut-console-architecture.finalize-summary.json",
+    "browserCheckReceipt": "/workspace/Tela-H3-Studio-uwrrmit9/.archify/architecture-manju-recut-20261214-183538/review-2/manju-recut-console-architecture.browser-check.json"
+  },
+  "visualReview": "not-requested",
+  "durationMs": 5265,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  },
+  "visualReviewRecommendation": {
+    "action": "inspect-route-readability",
+    "signals": {
+      "routesOverSuggestedBends": 2
+    },
+    "reason": "Automated gates passed, but crossings or detours still need perceptual review before claiming visual quality.",
+    "affectedRoutes": {
+      "crossings": [],
+      "detours": [
+        {
+          "relationship": {
+            "id": "e-console-schema",
+            "from": "console",
+            "to": "schema",
+            "label": "A02 门禁",
+            "collectionIndex": 5,
+            "artifactIndex": 6
+          },
+          "bends": 3,
+          "stretch": 1
+        },
+        {
+          "relationship": {
+            "id": "e-console-bridge",
+            "from": "console",
+            "to": "telaBridge",
+            "label": "队列透传",
+            "collectionIndex": 19,
+            "artifactIndex": 20
+          },
+          "bends": 4,
+          "stretch": 1
+        }
+      ],
+      "truncated": false
+    },
+    "hints": [
+      "console → schema needs 3 bends: move node console or schema so they share a row or column with matching centers, or sit diagonally with a clear corner.",
+      "console → telaBridge needs 4 bends: move node console or telaBridge so they share a row or column with matching centers, or sit diagonally with a clear corner."
+    ],
+    "repair": "Trace these relationships at the desktop viewport. For Architecture, use references/architecture-layout-repair.md: reflow a blocked main path or tangled connected scene, and repair an isolated defect locally only when the surrounding composition is accepted. Preserve all semantic content and user-fixed geometry. Rerun finalize once after the edit."
+  }
+}

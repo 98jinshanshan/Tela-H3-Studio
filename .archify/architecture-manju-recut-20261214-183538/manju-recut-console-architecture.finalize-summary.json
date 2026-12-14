@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "ok": false,
+  "command": "finalize",
+  "status": "fail",
+  "type": "architecture",
+  "quality": "showcase",
+  "specification": {
+    "path": "/workspace/Tela-H3-Studio-uwrrmit9/.archify/architecture-manju-recut-20261214-183538/candidate.json",
+    "sha256": "869c48fd7387f0b94d56b90169463142a83f3b563dcf71f2281f1a8b64301adf",
+    "bytes": 9017
+  },
+  "artifact": {
+    "path": "/workspace/Tela-H3-Studio-uwrrmit9/.archify/architecture-manju-recut-20261214-183538/manju-recut-console-architecture.html",
+    "sha256": "bd42e0b78a5cc7fee4c046a8fccd22128a82eb7aad348024467af32643500a13",
+    "bytes": 858287
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "fail"
+  },
+  "failedStage": "browser-check",
+  "diagnostics": [
+    {
+      "code": "viewer/browser-check-runtime",
+      "severity": "error",
+      "message": "browser-check could not complete its Chrome inspection.",
+      "subject": {
+        "artifact": "/workspace/Tela-H3-Studio-uwrrmit9/.archify/architecture-manju-recut-20261214-183538/manju-recut-console-architecture.html"
+      },
+      "evidence": {
+        "reason": "Chrome DevTools read pipe failed: stream ended\nChrome process: still running.\nChrome stderr:\nCannot open managed browser: Browser entrypoint accepts URLs/files, not Chrome launch flags\nChrome transport: Node v22.23.4, libuv 1.51.0, linux; pid=56729, exitCode=null, signalCode=null.\nChrome read pipe: readable=false, ended=true, destroyed=false, receivedBytes=0, messages=0, bufferedBytes=0.\nChrome write pipe: writable=true, ended=false, destroyed=false, completedWrites=1, writtenBytes=50, bufferedBytes=0."
+      },
+      "supportedFixes": [
+        "resolve the reported Chrome inspection error, then rerun browser-check"
+      ]
+    }
+  ],
+  "diagnosticSummary": {
+    "total": 1,
+    "shown": 1,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "/workspace/Tela-H3-Studio-uwrrmit9/.archify/architecture-manju-recut-20261214-183538/manju-recut-console-architecture.finalize.json",
+    "summaryReceipt": "/workspace/Tela-H3-Studio-uwrrmit9/.archify/architecture-manju-recut-20261214-183538/manju-recut-console-architecture.finalize-summary.json",
+    "browserCheckReceipt": "/workspace/Tela-H3-Studio-uwrrmit9/.archify/architecture-manju-recut-20261214-183538/manju-recut-console-architecture.browser-check.json"
+  },
+  "visualReview": "not-requested",
+  "durationMs": 1377,
+  "browserCheck": {
+    "requested": true,
+    "ran": false
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "2efe3ab5-256d-4249-a075-540fbcf5608f",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "/workspace/Tela-H3-Studio-uwrrmit9/.archify/architecture-manju-recut-20261214-183538/candidate.json",
+  "output": "/workspace/Tela-H3-Studio-uwrrmit9/.archify/architecture-manju-recut-20261214-183538/manju-recut-console-architecture.html",
+  "specification": {
+    "sha256": "ee10b0f294507f757295071047be5c9b00cb0d5eb954d57576ff7c06f37b25ac",
+    "bytes": 12818
+  },
+  "artifact": {
+    "sha256": "8e1c122357838f27e3fa919c1142a63cf5ac9ac9a822e0d85c5018a660670a5b",
+    "bytes": 858143
+  }
+}

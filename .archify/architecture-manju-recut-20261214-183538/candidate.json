@@ -1,0 +1,634 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "manju-recut 控制台架构：只读重剪工作台与 Tela 边界",
+    "locale": "zh-CN",
+    "output": ".archify/architecture-manju-recut-20261214-183538/manju-recut-console-architecture.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/98jinshanshan/Tela-H3-Studio.git",
+      "revision": "83e2cc9b6114926486dadd7e0e1b37f1e5b676df"
+    }
+  },
+  "components": [
+    {
+      "id": "s0",
+      "type": "external",
+      "label": "s0 拆解",
+      "sublabel": "拆解段 · 镜表",
+      "pos": [
+        20,
+        30
+      ],
+      "size": [
+        140,
+        56
+      ],
+      "tag": "上游流水线",
+      "sources": [
+        {
+          "path": "manju-recut-console/docs/ARCHITECTURE.md",
+          "line": 24
+        }
+      ]
+    },
+    {
+      "id": "b012",
+      "type": "external",
+      "label": "b0/b1/b2 改编",
+      "sublabel": "改编稿 · 幕结构",
+      "pos": [
+        215,
+        30
+      ],
+      "size": [
+        140,
+        56
+      ],
+      "sources": [
+        {
+          "path": "manju-recut-console/docs/ARCHITECTURE.md",
+          "line": 25
+        }
+      ]
+    },
+    {
+      "id": "b34",
+      "type": "external",
+      "label": "b3/b4 配音",
+      "sublabel": "A01 旁白",
+      "pos": [
+        410,
+        30
+      ],
+      "size": [
+        140,
+        56
+      ],
+      "sources": [
+        {
+          "path": "manju-recut-console/docs/ARCHITECTURE.md",
+          "line": 25
+        }
+      ]
+    },
+    {
+      "id": "s7",
+      "type": "external",
+      "label": "S7 生成链",
+      "sublabel": "锚点 → 出图 → 出片",
+      "pos": [
+        605,
+        30
+      ],
+      "size": [
+        140,
+        56
+      ],
+      "sources": [
+        {
+          "path": "manju-recut-console/docs/ARCHITECTURE.md",
+          "line": 26
+        }
+      ]
+    },
+    {
+      "id": "s9",
+      "type": "external",
+      "label": "S9 铺轨",
+      "sublabel": "段化选区 · 编译",
+      "pos": [
+        800,
+        30
+      ],
+      "size": [
+        140,
+        56
+      ],
+      "sources": [
+        {
+          "path": "manju-recut-console/docs/ARCHITECTURE.md",
+          "line": 27
+        }
+      ]
+    },
+    {
+      "id": "browser",
+      "type": "external",
+      "label": "浏览器",
+      "sublabel": "屏 6 只读页面",
+      "pos": [
+        20,
+        260
+      ],
+      "size": [
+        140,
+        70
+      ],
+      "sources": [
+        {
+          "path": "manju-recut-console/web/index.html",
+          "line": 1
+        },
+        {
+          "path": "manju-recut-console/web/app.js",
+          "line": 33
+        }
+      ]
+    },
+    {
+      "id": "console",
+      "type": "backend",
+      "label": "console_server",
+      "sublabel": "标准库 HTTP :17920 · 11 GET + 4 POST",
+      "pos": [
+        230,
+        270
+      ],
+      "size": [
+        175,
+        90
+      ],
+      "sources": [
+        {
+          "path": "manju-recut-console/console_server.py",
+          "line": 207,
+          "end_line": 225
+        }
+      ]
+    },
+    {
+      "id": "web",
+      "type": "frontend",
+      "label": "web/ 单页前端",
+      "sublabel": "index.html · app.js · style.css",
+      "pos": [
+        20,
+        360
+      ],
+      "size": [
+        140,
+        70
+      ],
+      "sources": [
+        {
+          "path": "manju-recut-console/web/index.html",
+          "line": 1
+        },
+        {
+          "path": "manju-recut-console/web/app.js",
+          "line": 33
+        }
+      ]
+    },
+    {
+      "id": "timeline",
+      "type": "backend",
+      "label": "recut/timeline",
+      "sublabel": "9 轨聚合 · 镜槽四态",
+      "pos": [
+        520,
+        150
+      ],
+      "size": [
+        180,
+        62
+      ],
+      "sources": [
+        {
+          "path": "manju-recut-console/recut/timeline.py",
+          "line": 148
+        }
+      ]
+    },
+    {
+      "id": "bgmmatch",
+      "type": "backend",
+      "label": "recut/bgm_match",
+      "sublabel": "幕级滑窗 · 结构/拍点吸附",
+      "pos": [
+        520,
+        230
+      ],
+      "size": [
+        180,
+        62
+      ],
+      "sources": [
+        {
+          "path": "manju-recut-console/recut/bgm_match.py",
+          "line": 271
+        }
+      ]
+    },
+    {
+      "id": "sfxplace",
+      "type": "backend",
+      "label": "recut/sfx_place",
+      "sublabel": "A04 卡点 · 峰值对拍",
+      "pos": [
+        520,
+        310
+      ],
+      "size": [
+        180,
+        62
+      ],
+      "sources": [
+        {
+          "path": "manju-recut-console/recut/sfx_place.py",
+          "line": 67
+        }
+      ]
+    },
+    {
+      "id": "schema",
+      "type": "backend",
+      "label": "recut/schema",
+      "sublabel": "A02 v2 门禁",
+      "pos": [
+        520,
+        390
+      ],
+      "size": [
+        180,
+        62
+      ],
+      "sources": [
+        {
+          "path": "manju-recut-console/recut/schema.py",
+          "line": 23
+        }
+      ]
+    },
+    {
+      "id": "store",
+      "type": "backend",
+      "label": "recut/store",
+      "sublabel": "只读解析 · 路径防线",
+      "pos": [
+        770,
+        300
+      ],
+      "size": [
+        200,
+        100
+      ],
+      "sources": [
+        {
+          "path": "manju-recut-console/recut/store.py",
+          "line": 47
+        },
+        {
+          "path": "manju-recut-console/recut/store.py",
+          "line": 79
+        }
+      ]
+    },
+    {
+      "id": "data",
+      "type": "database",
+      "label": "data/demo",
+      "sublabel": "timeline/ · state.json · ledger.json",
+      "pos": [
+        770,
+        150
+      ],
+      "size": [
+        200,
+        100
+      ],
+      "tag": "唯一真源",
+      "sources": [
+        {
+          "path": "manju-recut-console/data/demo/project.json",
+          "line": 1
+        },
+        {
+          "path": "manju-recut-console/data/demo/state.json",
+          "line": 1
+        },
+        {
+          "path": "manju-recut-console/data/demo/ledger.json",
+          "line": 1
+        }
+      ]
+    },
+    {
+      "id": "tools",
+      "type": "backend",
+      "label": "tools/ + tests/",
+      "sublabel": "造数 · 特征 · 打包 · 80 条回归",
+      "pos": [
+        1030,
+        150
+      ],
+      "size": [
+        180,
+        80
+      ],
+      "tag": "开发期",
+      "sources": [
+        {
+          "path": "manju-recut-console/tools/make_demo_project.py",
+          "line": 198
+        },
+        {
+          "path": "manju-recut-console/tools/make_package.py",
+          "line": 50
+        },
+        {
+          "path": "manju-recut-console/tests/test_api.py",
+          "line": 1
+        }
+      ]
+    },
+    {
+      "id": "bgmfeat",
+      "type": "backend",
+      "label": "recut/bgm_features",
+      "sublabel": "R-AUD-09 · ffmpeg 解码",
+      "pos": [
+        1030,
+        300
+      ],
+      "size": [
+        180,
+        90
+      ],
+      "sources": [
+        {
+          "path": "manju-recut-console/recut/bgm_features.py",
+          "line": 42
+        },
+        {
+          "path": "manju-recut-console/recut/bgm_features.py",
+          "line": 38
+        }
+      ]
+    },
+    {
+      "id": "telaBridge",
+      "type": "backend",
+      "label": "recut/tela_bridge",
+      "sublabel": "队列透传 · 端口发现",
+      "pos": [
+        450,
+        470
+      ],
+      "size": [
+        180,
+        60
+      ],
+      "sources": [
+        {
+          "path": "manju-recut-console/recut/tela_bridge.py",
+          "line": 91
+        },
+        {
+          "path": "manju-recut-console/recut/tela_bridge.py",
+          "line": 49
+        }
+      ]
+    },
+    {
+      "id": "telaProc",
+      "type": "backend",
+      "label": "recut/tela_process",
+      "sublabel": "Popen · PID · SIGTERM",
+      "pos": [
+        450,
+        555
+      ],
+      "size": [
+        180,
+        60
+      ],
+      "sources": [
+        {
+          "path": "manju-recut-console/recut/tela_process.py",
+          "line": 169
+        },
+        {
+          "path": "manju-recut-console/recut/tela_process.py",
+          "line": 236
+        }
+      ]
+    },
+    {
+      "id": "tela",
+      "type": "external",
+      "label": "Tela-H3-Studio 引擎",
+      "sublabel": "run_tela.py · /api/queue",
+      "pos": [
+        760,
+        470
+      ],
+      "size": [
+        210,
+        120
+      ],
+      "sources": [
+        {
+          "path": "run_tela.py",
+          "line": 116
+        },
+        {
+          "path": "run_tela.py",
+          "line": 49
+        }
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "security-group",
+      "label": "独立仓库 · 未 import 引擎",
+      "wraps": [
+        "tela"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "e-browser-console",
+      "from": "browser",
+      "to": "console",
+      "label": "HTTP :17920"
+    },
+    {
+      "id": "e-console-web",
+      "from": "console",
+      "to": "web",
+      "label": "静态托管",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "e-console-timeline",
+      "from": "console",
+      "to": "timeline",
+      "label": "9 轨聚合"
+    },
+    {
+      "id": "e-console-bgmmatch",
+      "from": "console",
+      "to": "bgmmatch",
+      "label": "入点建议"
+    },
+    {
+      "id": "e-console-sfx",
+      "from": "console",
+      "to": "sfxplace",
+      "label": "A04 卡点"
+    },
+    {
+      "id": "e-console-schema",
+      "from": "console",
+      "to": "schema",
+      "label": "A02 门禁"
+    },
+    {
+      "id": "e-timeline-store",
+      "from": "timeline",
+      "to": "store"
+    },
+    {
+      "id": "e-bgmmatch-store",
+      "from": "bgmmatch",
+      "to": "store"
+    },
+    {
+      "id": "e-sfx-store",
+      "from": "sfxplace",
+      "to": "store"
+    },
+    {
+      "id": "e-schema-store",
+      "from": "schema",
+      "to": "store"
+    },
+    {
+      "id": "e-store-data",
+      "from": "store",
+      "to": "data",
+      "label": "只读 JSON",
+      "fromSide": "top",
+      "toSide": "bottom"
+    },
+    {
+      "id": "e-s0-b012",
+      "from": "s0",
+      "to": "b012",
+      "label": "镜表"
+    },
+    {
+      "id": "e-b012-b34",
+      "from": "b012",
+      "to": "b34",
+      "label": "稿本"
+    },
+    {
+      "id": "e-b34-s7",
+      "from": "b34",
+      "to": "s7",
+      "label": "A01"
+    },
+    {
+      "id": "e-s7-s9",
+      "from": "s7",
+      "to": "s9",
+      "label": "片段"
+    },
+    {
+      "id": "e-s9-data",
+      "from": "s9",
+      "to": "data",
+      "label": "写 V01/A02/A04",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "labelAt": [
+        870,
+        108
+      ]
+    },
+    {
+      "id": "e-tools-data",
+      "from": "tools",
+      "to": "data",
+      "label": "生成/校验",
+      "fromSide": "left",
+      "toSide": "right"
+    },
+    {
+      "id": "e-tools-bgmfeat",
+      "from": "tools",
+      "to": "bgmfeat",
+      "label": "R-AUD-09",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "e-bgmfeat-data",
+      "from": "bgmfeat",
+      "to": "data",
+      "label": "写 features",
+      "fromSide": "top",
+      "toSide": "right"
+    },
+    {
+      "id": "e-console-bridge",
+      "from": "console",
+      "to": "telaBridge",
+      "label": "队列透传"
+    },
+    {
+      "id": "e-console-proc",
+      "from": "console",
+      "to": "telaProc",
+      "label": "spawn / stop"
+    },
+    {
+      "id": "e-bridge-tela",
+      "from": "telaBridge",
+      "to": "tela",
+      "label": "HTTP /api/queue"
+    },
+    {
+      "id": "e-proc-tela",
+      "from": "telaProc",
+      "to": "tela",
+      "label": "Popen run_tela.py"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "与 Tela-H3-Studio 的边界",
+      "items": [
+        "只借 run_tela.py 的 _ensure_utf8_stdio / _pick_free_port 两个纯函数",
+        "不 import studio/ 或引擎包，不申请显存、不派发生成任务",
+        "运行期只走 HTTP：/api/queue、/api/queue/pause、/api/task/cancel"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "真实进程，不是降级桩",
+      "items": [
+        "launch 真 Popen run_tela.py，PID 落 logs/tela.pid，日志落 logs/tela.launch.log",
+        "stop 先 SIGTERM 进程组再 SIGKILL，并 wait() 回收避免僵尸",
+        "Tela 用「17860 起第一个空闲端口」，被占时自动发现 17861"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "只读与数据真源",
+      "items": [
+        "全部接口只读：不写回 timeline，不拖拽改段",
+        "timeline/*.json + state.json + ledger.json 是唯一真源",
+        "features/bgm_features.json 由 tools/gen_bgm_features.py 预生成"
+      ]
+    }
+  ]
+}

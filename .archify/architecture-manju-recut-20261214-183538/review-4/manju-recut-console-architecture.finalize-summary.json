@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "architecture",
+  "quality": "showcase",
+  "specification": {
+    "path": "/workspace/Tela-H3-Studio-uwrrmit9/.archify/architecture-manju-recut-20261214-183538/candidate.json",
+    "sha256": "ee10b0f294507f757295071047be5c9b00cb0d5eb954d57576ff7c06f37b25ac",
+    "bytes": 12818
+  },
+  "artifact": {
+    "path": "/workspace/Tela-H3-Studio-uwrrmit9/.archify/architecture-manju-recut-20261214-183538/manju-recut-console-architecture.html",
+    "sha256": "8e1c122357838f27e3fa919c1142a63cf5ac9ac9a822e0d85c5018a660670a5b",
+    "bytes": 858143
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "/workspace/Tela-H3-Studio-uwrrmit9/.archify/architecture-manju-recut-20261214-183538/review-4/manju-recut-console-architecture.finalize.json",
+    "summaryReceipt": "/workspace/Tela-H3-Studio-uwrrmit9/.archify/architecture-manju-recut-20261214-183538/review-4/manju-recut-console-architecture.finalize-summary.json",
+    "browserCheckReceipt": "/workspace/Tela-H3-Studio-uwrrmit9/.archify/architecture-manju-recut-20261214-183538/review-4/manju-recut-console-architecture.browser-check.json"
+  },
+  "visualReview": "not-requested",
+  "durationMs": 4632,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  },
+  "visualReviewRecommendation": {
+    "action": "inspect-route-readability",
+    "signals": {
+      "routesOverSuggestedBends": 1,
+      "routesOverSuggestedStretch": 1
+    },
+    "reason": "Automated gates passed, but crossings or detours still need perceptual review before claiming visual quality.",
+    "affectedRoutes": {
+      "crossings": [],
+      "detours": [
+        {
+          "relationship": {
+            "id": "e-console-web",
+            "from": "console",
+            "to": "web",
+            "label": "静态托管",
+            "collectionIndex": 1,
+            "artifactIndex": 2
+          },
+          "bends": 4,
+          "stretch": 1.435
+        }
+      ],
+      "truncated": false
+    },
+    "hints": [
+      "console → web needs 4 bends: move node console or web so they share a row or column with matching centers, or sit diagonally with a clear corner."
+    ],
+    "repair": "Trace these relationships at the desktop viewport. For Architecture, use references/architecture-layout-repair.md: reflow a blocked main path or tangled connected scene, and repair an isolated defect locally only when the surrounding composition is accepted. Preserve all semantic content and user-fixed geometry. Rerun finalize once after the edit."
+  }
+}
