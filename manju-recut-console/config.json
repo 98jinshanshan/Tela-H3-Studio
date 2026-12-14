@@ -1,0 +1,11 @@
+{
+  "host": "127.0.0.1",
+  "port": 17920,
+  "log_dir": "logs",
+  "tela": {
+    "base_url": "http://127.0.0.1:17860",
+    "cwd": "..",
+    "cmd": null,
+    "launch_timeout_s": 3.0
+  }
+}

@@ -20,13 +20,45 @@ import urllib.error
 import urllib.request
 from typing import Any, Dict, Optional
 
+from . import config
+
 DEFAULT_BASE = "http://127.0.0.1:17860"
 TIMEOUT_S = 1.5
 DEGRADE = "DEGRADE_PASS"
+DISCOVER_SPAN = 30
+
+_RUNTIME_BASE: Optional[str] = None
+
+
+def set_runtime_base(url: Optional[str]) -> None:
+    """运行期发现到的实际地址（Tela 会用 17860 起第一个空闲端口，不能写死）。"""
+    global _RUNTIME_BASE
+    _RUNTIME_BASE = url.rstrip("/") if url else None
 
 
 def base_url() -> str:
-    return (os.environ.get("RECUT_TELA_BASE") or DEFAULT_BASE).rstrip("/")
+    """优先运行期发现值，其次环境变量 RECUT_TELA_BASE，最后 config.json。"""
+    if _RUNTIME_BASE:
+        return _RUNTIME_BASE
+    env = os.environ.get("RECUT_TELA_BASE")
+    if env:
+        return env.rstrip("/")
+    return str(config.load()["tela"]["base_url"]).rstrip("/") or DEFAULT_BASE
+
+
+def discover_quiet(span: int = DISCOVER_SPAN) -> Optional[str]:
+    """扫 17860..17860+span，看谁真的在应答 /api/queue。"""
+    base_port = 17860
+    for port in range(base_port, base_port + span):
+        url = f"http://127.0.0.1:{port}"
+        req = urllib.request.Request(f"{url}/api/queue", headers={"Accept": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=0.35) as resp:
+                if resp.status == 200:
+                    return url
+        except (urllib.error.URLError, OSError, ValueError):
+            continue
+    return None
 
 
 def _request(path: str, method: str = "GET", payload: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:

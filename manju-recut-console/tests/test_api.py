@@ -29,6 +29,7 @@ class ApiCase(unittest.TestCase):
     def setUpClass(cls) -> None:
         os.environ["RECUT_DATA_ROOT"] = str(H.ROOT / "data")
         os.environ["RECUT_TELA_BASE"] = "http://127.0.0.1:9"  # 必然拒连 → 降级分支
+        os.environ["RECUT_TELA_DISCOVER"] = "0"  # 关端口发现，避免本机真跑着 Tela 时结果漂移
         cls.port = _free_port()
         cls.server = console_server.serve("127.0.0.1", cls.port)
         cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
@@ -40,6 +41,7 @@ class ApiCase(unittest.TestCase):
         cls.server.server_close()
         os.environ.pop("RECUT_DATA_ROOT", None)
         os.environ.pop("RECUT_TELA_BASE", None)
+        os.environ.pop("RECUT_TELA_DISCOVER", None)
 
     def request(self, path: str, method: str = "GET", body: dict | None = None):
         conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)

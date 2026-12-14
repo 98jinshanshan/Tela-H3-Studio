@@ -13,10 +13,14 @@
     GET  /api/sfx/place            卡点音效 A04 事件表建议
     GET  /api/schema/a02           A02 v2 事件校验报告
     GET  /api/tela/queue           Tela 队列快照（只读）
+    GET  /api/tela/process         真实子进程状态（PID 存活 / 队列探活 / 日志尾巴）
+    GET  /api/tools/probe          依赖探针（真实执行 ffmpeg -version）
     POST /api/tela/pause           暂停/恢复 Tela 派发（透传）
     POST /api/tela/cancel          取消 Tela 在跑任务（透传）
+    POST /api/tela/launch          真实拉起外部 tela（只接受候选名）
+    POST /api/tela/stop            停止外部 tela（SIGTERM → SIGKILL）
 
-写盘为零：除 Tela 透传接口外，所有路由只读；``/api/*`` 的 POST 只有上面两个透传口。
+写盘为零：除 Tela 透传/进程控制接口外，其余路由只读。
 """
 
 from __future__ import annotations
@@ -31,7 +35,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, Optional
 from urllib.parse import parse_qs, urlparse
 
-from recut import bgm_features, bgm_match, schema, sfx_place, store, tela_bridge, timeline
+from recut import bgm_features, bgm_match, schema, sfx_place, store, tela_bridge, tela_process, timeline
 from third_party.tela_studio import launcher
 
 ROOT = Path(__file__).resolve().parent
@@ -74,7 +78,27 @@ def _api_health(query: Dict[str, list]) -> Dict[str, Any]:
         "data_root": str(store.data_root()),
         "read_only": True,
         "deps": tela_bridge.health(),
+        "tela_process": tela_process.status(),
     }
+
+
+def _api_tela_process(query: Dict[str, list]) -> Dict[str, Any]:
+    """真实子进程状态：PID 存活 + 队列接口探活 + 日志尾巴 + 候选入口。"""
+    return tela_process.status()
+
+
+def _api_tela_launch(query: Dict[str, list], body: Dict[str, Any]) -> Dict[str, Any]:
+    """真实拉起外部 tela（只接受候选名，不接受任意命令）。"""
+    return tela_process.launch((body or {}).get("name"))
+
+
+def _api_tela_stop(query: Dict[str, list], body: Dict[str, Any]) -> Dict[str, Any]:
+    return tela_process.stop()
+
+
+def _api_tools_probe(query: Dict[str, list]) -> Dict[str, Any]:
+    """依赖自检：真实跑一次 ffmpeg -version，返回退出码与首行。"""
+    return {"ffmpeg": tela_process.probe_program(["ffmpeg", "-version"])}
 
 
 def _api_bgm_features(query: Dict[str, list]) -> Dict[str, Any]:
@@ -189,11 +213,15 @@ GET_ROUTES: Dict[str, Callable[[Dict[str, list]], Dict[str, Any]]] = {
     "/api/sfx/place": _api_sfx_place,
     "/api/schema/a02": _api_schema_a02,
     "/api/tela/queue": _api_tela_queue,
+    "/api/tela/process": _api_tela_process,
+    "/api/tools/probe": _api_tools_probe,
 }
 
 POST_ROUTES: Dict[str, Callable[[Dict[str, list], Dict[str, Any]], Dict[str, Any]]] = {
     "/api/tela/pause": _api_tela_pause,
     "/api/tela/cancel": _api_tela_cancel,
+    "/api/tela/launch": _api_tela_launch,
+    "/api/tela/stop": _api_tela_stop,
 }
 
 
