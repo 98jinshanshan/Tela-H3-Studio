@@ -1,7 +1,7 @@
-# Tela Studio v0.4.14
+# Tela Studio v0.4.15
 
 [![Language: English | 简体中文 | 繁體中文](https://img.shields.io/badge/Language-EN%20%7C%20%E7%AE%80%E4%BD%93%20%7C%20%E7%B9%81%E9%AB%94-blue)](#language-support--多语言支持)
-[![Release: v0.4.14](https://img.shields.io/badge/Release-v0.4.14-2563EB)](https://github.com/panxxpan/Tela-H3-Studio/releases)
+[![Release: v0.4.15](https://img.shields.io/badge/Release-v0.4.15-2563EB)](https://github.com/panxxpan/Tela-H3-Studio/releases)
 [![Engine: tela v0.5.20 / main](https://img.shields.io/badge/Best%20Engine-tela%20v0.5.20%20%2F%20main-10B981)](https://github.com/sfumato-ai/tela/releases)
 
 **English** | [简体中文](./README.zh-CN.md) | [Changelog](./CHANGELOG.md)
@@ -23,7 +23,26 @@ Tela Studio is an unofficial local web workbench for [sfumato-ai/tela](https://g
 - Switching languages affects presentation only — model identifiers, user prompts, CLI flags, and generation payloads stay 100% identical.
 - See the [localization guide](./docs/I18N.md) for the i18n architecture, `tools/audit_i18n.py` maintenance workflow, and adding new languages.
 
-## What's New in v0.4.14
+## What's New in v0.4.15
+
+- **Multi-Route Fast Model Downloader ([PR #42](https://github.com/panxxpan/Tela-H3-Studio/pull/42), thanks [@pokedo0](https://github.com/pokedo0))**:
+  - Added 4 download routing modes (`auto`, `hf_mirror`, `huggingface`, `modelscope`) with Model Manager + Settings sync and concurrent HTTP Range downloads (`studio/fast_hf_downloader.py`) with resume bitmaps and upstream `hf_hub` / `modelscope` single-thread fallback.
+- **Gallery Pagination, Stage Clear Preview & Brand Favicon ([Issue #40](https://github.com/panxxpan/Tela-H3-Studio/issues/40), [#38](https://github.com/panxxpan/Tela-H3-Studio/issues/38), thanks [@YN-WeiWei](https://github.com/YN-WeiWei), [@34262315716](https://github.com/34262315716))**:
+  - Removed the 24-item gallery cap in `GET /api/gallery` and added paginated gallery browsing (`12` per page per tab) plus a **Clear Preview** button across all 4 stages (without deleting local outputs).
+  - Added vector favicon (`studio/static/favicon.svg` + `/favicon.ico`).
+- **ComfyUI `unet` / `checkpoints` Scan, Pillow Dependency & Visible VRAM Strategy ([Issue #37](https://github.com/panxxpan/Tela-H3-Studio/issues/37), [#35](https://github.com/panxxpan/Tela-H3-Studio/issues/35), [#39](https://github.com/panxxpan/Tela-H3-Studio/issues/39), thanks [@34262315716](https://github.com/34262315716), [@MarsSovereign](https://github.com/MarsSovereign))**:
+  - Extended DiT discovery to ComfyUI `models/unet/` and `models/checkpoints/` with deduplication and absolute CLI path emission when models sit outside `diffusion_models/`.
+  - Added `pillow>=10.0.0` to `requirements.txt` and `studio/bootstrap.ps1` for Image color matching (`_color_match_image`).
+  - Surfaced active effective runtime VRAM policy flags (`--vram-budget`, `--qkv-chunk`, `--preload-codecs`, `--gpu-limit`, auto per-stage offload) directly inside the hardware status bar.
+- **Storyboard Raw References, SelfLift Refine & Recipe Canvas Preservation ([Issue #44](https://github.com/panxxpan/Tela-H3-Studio/issues/44), [#41](https://github.com/panxxpan/Tela-H3-Studio/issues/41), [#43](https://github.com/panxxpan/Tela-H3-Studio/issues/43), thanks [@MarsSovereign](https://github.com/MarsSovereign), [@wanshengvip-svg](https://github.com/wanshengvip-svg), [@pokedo0](https://github.com/pokedo0))**:
+  - Added direct global + per-shot raw reference image uploads in Storyboard (`--shots`), automatically selecting `ref2va` and emitting `--ref` + `shots.json` `ref[]`.
+  - Unlocked `--shots` + `--latent-upscaler` on `tela v0.5.20+`, added the L3 `split` + windowing mutex guard (`latent_upscaler_split_window_mutex`) with one-click `refine` switch, and displayed live estimated Pass-2 Refine step counts.
+  - Built-in recipes now default to preserving user canvas dimensions/seconds while custom saved recipes restore saved canvas geometry.
+- **Settings Auto-Save, Workspace Prefs Persistence & Prompt Expand Editor**:
+  - Closing Settings with `×` / backdrop / `Esc` automatically saves dirty changes; reusable workspace tuning preferences persist in browser storage with a one-click reset.
+  - Added an expandable large prompt editor modal (`⤢ Expand`) with live character/`||`-beat stats and `@` autocomplete across all prompt inputs including dynamic Storyboard shot cards.
+
+### Earlier in v0.4.14
 
 - **Exact 5s Reference Video Duration Preservation (No More 4s Truncation)**:
   - Fixed Swap `5s Preview` slicing (`-t 5.1` producing 122–123 frames floored to `107 frames = 4.46s` on MiniMax-H3's `17k + 5` grid) by switching preview extraction to exact `124 frames` (`-frames:v 124 -t 5.18`) and changing default `start_sec` from `4.0` to `0.0` (with auto-clamping on uploaded ≤ 5.5s clips).
@@ -133,7 +152,7 @@ Tela Studio is an unofficial local web workbench for [sfumato-ai/tela](https://g
 
 ## Installation
 
-1. Download `Tela-H3-Studio-v0.4.14.zip` from [Releases](https://github.com/panxxpan/Tela-H3-Studio/releases) (or click **Code → Download ZIP**) and extract it.
+1. Download `Tela-H3-Studio-v0.4.15.zip` from [Releases](https://github.com/panxxpan/Tela-H3-Studio/releases) (or click **Code → Download ZIP**) and extract it.
 2. Copy `studio/`, `run_tela.py`, and `启动Tela创作中台.bat` into your extracted `tela` folder alongside `bin`:
 
    ```text

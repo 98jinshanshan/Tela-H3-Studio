@@ -6,6 +6,27 @@
 
 ---
 
+## v0.4.15（2026-12-14）
+
+### 社区 PR #42 并发高速下载器、画廊翻页与清除预览、故事板原始参考图、潜空间 Refine、设置关闭自动保存与提示词放大弹窗
+- **4 路模型下载源路由与 HTTP 并发断点续传（[PR #42](https://github.com/panxxpan/Tela-H3-Studio/pull/42)，感谢 [@pokedo0](https://github.com/pokedo0)）**：
+  - 合并社区 PR #42：新增「自动智能 / HF-Mirror / HuggingFace 官方 / ModelScope 魔搭」四路下载路由（模型管家与全局设置双向同步，持久化至 `studio_config.json`），加入纯标准库 8 并发 Range 断点续传下载器（`studio/fast_hf_downloader.py`）及同源单线程平滑回退，并补充 Singularity 官方 HF 源。
+- **作品画廊翻页、舞台一键「清除预览」与品牌图标（[Issue #40](https://github.com/panxxpan/Tela-H3-Studio/issues/40)、[#38](https://github.com/panxxpan/Tela-H3-Studio/issues/38)，感谢 [@YN-WeiWei](https://github.com/YN-WeiWei)、[@34262315716](https://github.com/34262315716)）**：
+  - 移除 `GET /api/gallery` 的 24/40 条硬上限（支持最高 500 条及 `page`/`page_size` 分页查询），前端画廊按标签独立每页 12 项分页浏览；四大舞台新增「清除预览」（暂停播放器并恢复初始空白占位框，绝不删除磁盘原片）；新增矢量图标 `studio/static/favicon.svg` 与 `/favicon.ico`。
+- **兼容扫描 `unet` / `checkpoints`、补齐 Pillow 依赖与可见显存策略（[Issue #37](https://github.com/panxxpan/Tela-H3-Studio/issues/37)、[#35](https://github.com/panxxpan/Tela-H3-Studio/issues/35)、[#39](https://github.com/panxxpan/Tela-H3-Studio/issues/39)，感谢 [@34262315716](https://github.com/34262315716)、[@MarsSovereign](https://github.com/MarsSovereign)）**：
+  - `scan_models_directory()` 同时递归扫描 ComfyUI `models/unet/` 与 `models/checkpoints/` 并按 `resolve()` 路径去重，对非 `diffusion_models/` 目录底模在 `resolve_model_cli_spec()` 自动输出绝对路径。
+  - 在 `requirements.txt` 与 `studio/bootstrap.ps1` 增加 `pillow>=10.0.0` / `PIL` 自检并优化缺失依赖提示日志；新增 `_enrich_vram_plan_policy()` 在新手/专业显存状态条内直接显示生效的 `--vram-budget`、`--qkv-chunk`、`--preload-codecs`、`--gpu-limit` 与自动按阶段流式卸载策略。
+- **故事板原始参考图、潜空间 Refine 二段步数估算与内置流派保留画布（[Issue #44](https://github.com/panxxpan/Tela-H3-Studio/issues/44)、[#41](https://github.com/panxxpan/Tela-H3-Studio/issues/41)、[#43](https://github.com/panxxpan/Tela-H3-Studio/issues/43)，感谢 [@MarsSovereign](https://github.com/MarsSovereign)、[@wanshengvip-svg](https://github.com/wanshengvip-svg)、[@pokedo0](https://github.com/pokedo0)）**：
+  - 故事板（`--shots`）开放全局（`shotsRefs` → `--ref`）与单镜（`sh.ref[]`）原始参考图上传及删除卡片，自动切选 `ref2va` 底座并兼容 `v0.5.13+` 与首尾帧混用。
+  - 解除 `v0.5.20+` 下 `--shots` 与 `--latent-upscaler` 联动限制；新增 `split` 与分窗滑窗（`--window-frames`）L3 互斥拦截与一键切换 `refine` 修复；短片非滑窗启用 `split` 时跳过 `single_pass_lock_wf`；`refine` 模式界面实时显示预计二段高分步数（`max(min(steps, 4), ceil(steps * denoise))`）。
+  - 点击专业模式内置流派卡默认 `preserveCanvas: true` 保留画布比例/像素/时长，自定义保存配方仍按配方完整还原。
+- **全局设置关闭自动保存、工作区参数持久化与提示词放大弹窗**：
+  - 「全局设置」打开时录制配置快照，点 `×` / 遮罩 / `Esc` 关闭如有修改自动调用 `saveSettings()` 保存并生效（提供「放弃更改」按钮跳过保存）。
+  - 自动持久化画幅、时长、二采、超分、流派与专业采样等常用工作区参数至浏览器 `localStorage`（绝不保存临时上传素材路径），支持设置内「恢复默认参数」。
+  - 所有正向/负向提示词框及动态故事板逐镜卡片新增 `⤢ 放大` 弹窗编辑器（`#promptExpandModal`），支持实时字数/`||` 段数统计、`@` 引用联想、`Ctrl+Enter` 完成。
+
+---
+
 ## v0.4.14（2026-12-13）
 
 ### 精确修复「5 秒参考视频生成变 4 秒」截短问题与全链路真随机种子

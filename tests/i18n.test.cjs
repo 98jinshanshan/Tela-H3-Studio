@@ -198,7 +198,7 @@ test('Beginner swap blur_mode syncs and drag-drop prevents navigation while uplo
 
 test('Storyboard Dual-Mode cleanly separates Frame+Text cuts and RefMod Pack mode plus v0.4.5 UI controls',async()=>{
   const html=read('studio/static/index.html');
-  assert.ok(html.includes('<title>Tela Studio v0.4.14</title>'));
+  assert.ok(html.includes('<title>Tela Studio v0.4.15</title>'));
   assert.ok(html.includes('id="bShotFirstDrop"')&&html.includes('id="bShotLastDrop"'));
   assert.ok(html.includes('id="pShotFirstDrop"')&&html.includes('id="pShotLastDrop"'));
   assert.ok(html.includes('id="bShotsModeSeg"')&&html.includes('id="pShotsModeSeg"'));
@@ -1060,4 +1060,122 @@ test('model download source route selector persists via /api/settings and syncs 
   assert.equal(calls[2].url,'/api/download-bundle');
   assert.equal(calls[2].body.download_source,'hf_mirror');
   assert.equal(getEl('cfgDownloadSource').value,'hf_mirror');
+});
+
+test('v0.4.15 features: gallery paging, clear preview, built-in recipe canvas preservation, refine hint, shots refs, settings auto-save, workspace prefs & prompt expand',async()=>{
+  const f=await fixture();
+  const html=read('studio/static/index.html');
+  assert.ok(html.includes('href="/static/favicon.svg"'));
+  assert.ok(html.includes('id="promptExpandModal"'));
+  assert.ok(html.includes('id="galPager"'));
+
+  const forms=new Map();
+  const makeEl=id=>({
+    id,value:'',checked:false,textContent:'',innerHTML:'',href:'',src:'',disabled:false,dataset:{},options:[],selectedOptions:[],
+    type:id.includes('Auto')||id==='cfgComfyFallback'||id==='cfgAutoCheckUpdate'||id==='cfgLlmAuto'||id==='bShotsFollowFirst'||id==='bShotsSplitExport'||id==='pShotsFollowFirst'||id==='pShotsSplitExport'||id==='pvKeepRaw'||id==='piKeepRaw'||id==='psKeepBg'?'checkbox':'text',
+    tagName:'DIV',
+    style:{},
+    _classes:new Set(),
+    classList:{
+      toggle(c,force){if(force===undefined){this._s.has(c)?this._s.delete(c):this._s.add(c);}else if(force){this._s.add(c);}else{this._s.delete(c);}},
+      add(c){this._s.add(c);},remove(c){this._s.delete(c);},contains(c){return this._s.has(c);},
+    },
+    getAttribute(){return null;},querySelector:()=>null,querySelectorAll:()=>[],
+    removeAttribute(){},load(){},focus(){},setSelectionRange(){},dispatchEvent(){},
+  });
+  const getEl=id=>{
+    if(!forms.has(id)){
+      const el=makeEl(id);
+      el.classList._s=el._classes;
+      forms.set(id,el);
+    }
+    return forms.get(id);
+  };
+  const savedSettingsBodies=[];
+  f.context.document.documentElement={classList:{add(){},remove(){},toggle(){},contains:()=>false},setAttribute(){},removeAttribute(){},getAttribute:()=>'light'};
+  f.context.document.getElementById=getEl;
+  f.context.document.querySelectorAll=()=>[];
+  f.context.document.querySelector=()=>({after(){}});
+  f.context.document.activeElement=null;
+  f.context.window.addEventListener=()=>{};
+  f.context.requestAnimationFrame=fn=>{try{fn();}catch{}};
+  f.context.setTimeout=fn=>1; f.context.clearTimeout=()=>{};
+  f.context.fetch=async(url,opts)=>{
+    if(url==='/api/settings'){savedSettingsBodies.push(JSON.parse(opts.body));return{ok:true,json:async()=>({ok:true,config:{}})};}
+    return{ok:true,json:async()=>({ok:true,items:[]})};
+  };
+  const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  f.context.I18n=f.i18n;
+  vm.runInContext(script,f.context);
+  vm.runInContext("appStatus={version:'0.4.15',config:{models_dir:'D:/M',vram_policy:'auto',comfyui_fallback:true,llm_auto_analyze:true,auto_check_update:true,model_download_source:'auto'},env:{vram_presets:{min_custom_gb:3,max_custom_gb:96},ram_total_gb:64},models:{available_dit:[{filename:'minimax_h3_fl2va_pruned_int8_convrot.safetensors',role:'fl2va',precision:'int8'}],available_loras:[],available_refmods:[]}};",f.context);
+
+  // 1. Gallery pagination (30 items -> 8 per page -> 4 pages) + clearActiveStage()
+  vm.runInContext(`task='video';galleryItems=Array.from({length:30},(_,i)=>({kind:'video',name:'v'+i+'.mp4',rel:'v'+i+'.mp4',url:'/outputs/videos/v'+i+'.mp4',orientation:'landscape',meta:{size:'1312x736',seconds:5},size_mb:1.2}));renderGallery();`,f.context);
+  assert.equal(getEl('galPager').classList.contains('hidden'),false);
+  assert.equal(getEl('galPageInfo').textContent,'1 / 4 · 共 30 项');
+  assert.equal(getEl('galPrevBtn').disabled,true);
+  assert.equal(getEl('galNextBtn').disabled,false);
+  vm.runInContext("setGalPage(1,true);",f.context);
+  assert.equal(getEl('galPageInfo').textContent,'2 / 4 · 共 30 项');
+  assert.equal(getEl('galPrevBtn').disabled,false);
+  vm.runInContext("selectGalleryItem(galleryItems[0]);",f.context);
+  assert.equal(getEl('stVidClear').classList.contains('hidden'),false);
+  vm.runInContext("clearActiveStage();",f.context);
+  assert.equal(vm.runInContext("activeStageItem",f.context),null);
+  assert.equal(getEl('stVidClear').classList.contains('hidden'),true);
+  assert.equal(getEl('stVidEmpty').classList.contains('hidden'),false);
+
+  // 2. Built-in recipe preserves user canvas; custom recipe restores saved canvas
+  vm.runInContext(`recipes=[{id:'b1',builtin:true,name:'B',params:{aspect:'16:9',mp:'0.98',seconds:10}},{id:'c1',builtin:false,name:'C',params:{aspect:'9:16',mp:'0.5',seconds:3}}];state.video.aspect='21:9';state.video.mp='0.7';state.video.seconds=15;applyRecipe('b1');`,f.context);
+  assert.equal(vm.runInContext("state.video.aspect",f.context),'21:9');
+  assert.equal(vm.runInContext("state.video.seconds",f.context),15);
+  vm.runInContext("applyRecipe('c1');",f.context);
+  assert.equal(vm.runInContext("state.video.aspect",f.context),'9:16');
+  assert.equal(vm.runInContext("state.video.seconds",f.context),3);
+
+  // 3. VRAM policy bar + refine steps hint
+  vm.runInContext("mode='pro';task='video';getElSteps=20;renderConflictsAndVram({vram_plan:{level:'ok',summary:'OK',active_policy_summary:'生效显存策略：--vram-budget 12gb · --qkv-chunk auto · 自动按阶段流式卸载'},latent_upscaler_meta:{refine_base_steps:20,refine_stage2_steps:9},conflicts:[]});",f.context);
+  assert.equal(getEl('pOomPolicy').classList.contains('hidden'),false);
+  assert.ok(getEl('pOomPolicy').textContent.includes('--vram-budget 12gb'));
+  assert.ok(getEl('pvLuRefineStepsHint').textContent.includes('约 9 步'));
+
+  // 4. Storyboard raw global + per-shot references
+  vm.runInContext("setVidSubmode('shots');applyUploadedFile('shotsGlobalRef',{path:'/ref_g.png',url:'/u/ref_g.png',orig_name:'hero.png',media_type:'image'});applyUploadedFile('shotRef:0',{path:'/ref_s0.png',url:'/u/ref_s0.png',orig_name:'prop.png',media_type:'image'});",f.context);
+  assert.equal(vm.runInContext("inferVideoTargetRoleJs()",f.context),'ref2va');
+  const shotPay=JSON.parse(vm.runInContext("JSON.stringify(buildTaskPayload(true))",f.context));
+  assert.deepEqual(shotPay.ref_items,['/ref_g.png']);
+  assert.deepEqual(shotPay.shots[0].ref,['/ref_s0.png']);
+
+  // 5. Prompt expand modal 2-way sync (static + dynamic shot card)
+  vm.runInContext("task='video';setVidSubmode('standard');openPromptExpand('bVidPrompt','视频分镜提示词');",f.context);
+  getEl('promptExpandTextarea').value='A sweeping aerial shot || second beat';
+  vm.runInContext("onPromptExpandInput();",f.context);
+  assert.equal(vm.runInContext("state.video.prompt",f.context),'A sweeping aerial shot || second beat');
+  assert.ok(getEl('promptExpandStats').textContent.includes('2 段 ||'));
+  vm.runInContext("closeModal('promptExpandModal');setVidSubmode('shots');openPromptExpand({value:''},'Shot 1',{shotIdx:0,noCut:true});",f.context);
+  getEl('promptExpandTextarea').value='Close-up portrait';
+  vm.runInContext("onPromptExpandInput();",f.context);
+  assert.equal(vm.runInContext("state.video.shots[0].prompt",f.context),'Close-up portrait');
+
+  // 6. Settings auto-save on dirty close + skip when discarded
+  vm.runInContext("openModal('settingsModal');",f.context);
+  getEl('cfgModelsDir').value='E:/NewModels';
+  await vm.runInContext("closeModal('settingsModal');",f.context);
+  assert.equal(savedSettingsBodies.length,1);
+  assert.equal(savedSettingsBodies[0].models_dir,'E:/NewModels');
+  vm.runInContext("openModal('settingsModal');",f.context);
+  getEl('cfgModelsDir').value='E:/Discarded';
+  vm.runInContext("closeModal('settingsModal',{discard:true});",f.context);
+  assert.equal(savedSettingsBodies.length,1);
+
+  // 7. Workspace prefs persist reusable tuning (and never file paths) across restore
+  vm.runInContext("_workspacePrefsReady=true;state.video.submode='standard';state.video.singlePath='/secret/local.png';syncVidField('aspect','21:9');syncVidField('seconds',15);saveWorkspacePrefs(true);",f.context);
+  const rawWs=f.storage.get('tela.ui.workspace_prefs.v1');
+  assert.ok(rawWs && !rawWs.includes('/secret/local.png'));
+  vm.runInContext("state.video.aspect='16:9';state.video.seconds=5;restoreWorkspacePrefs();",f.context);
+  assert.equal(vm.runInContext("state.video.aspect",f.context),'21:9');
+  assert.equal(vm.runInContext("state.video.seconds",f.context),15);
+  vm.runInContext("resetWorkspacePrefs();",f.context);
+  const clearedWs=f.storage.get('tela.ui.workspace_prefs.v1');
+  assert.ok(clearedWs===undefined||clearedWs==='');
 });

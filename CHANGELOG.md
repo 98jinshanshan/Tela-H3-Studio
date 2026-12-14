@@ -6,6 +6,30 @@ All notable changes to **Tela Studio** are documented in this file.
 
 ---
 
+## v0.4.15 (2026-12-14)
+
+### Community PR #42 & Multi-Route Fast Downloader, Gallery Pagination, Storyboard Raw Refs, SelfLift Refine, Auto-Save Settings & Prompt Editor
+- **Community PR #42 & Concurrent Model Downloader ([PR #42](https://github.com/panxxpan/Tela-H3-Studio/pull/42), thanks [@pokedo0](https://github.com/pokedo0))**:
+  - Merged multi-route download source selector (`auto` / `hf_mirror` / `huggingface` / `modelscope`) with persistent config (`model_download_source`), stdlib 8-connection HTTP Range downloader (`studio/fast_hf_downloader.py`) with resume bitmap & same-source SDK fallback, and official HF source for Singularity.
+- **Gallery Pagination, Stage Clear Preview & Brand Favicon ([Issue #40](https://github.com/panxxpan/Tela-H3-Studio/issues/40), [#38](https://github.com/panxxpan/Tela-H3-Studio/issues/38), thanks [@YN-WeiWei](https://github.com/YN-WeiWei), [@34262315716](https://github.com/34262315716))**:
+  - Removed the 24/40 cap in `GET /api/gallery` (now supporting up to 500 items and optional `page` / `page_size` pagination) and added client-side pagination controls (`12` per page per tab).
+  - Added **Clear Preview** across all 4 stages (`swap`, `video`, `image`, `upscale`) to clear media playback and restore empty placeholders without touching files on disk.
+  - Added vector favicon (`studio/static/favicon.svg`, `/favicon.ico`) and registered it in updater/release manifests.
+- **ComfyUI `unet` / `checkpoints` DiT Scan, Pillow Dependency & Visible VRAM Strategy ([Issue #37](https://github.com/panxxpan/Tela-H3-Studio/issues/37), [#35](https://github.com/panxxpan/Tela-H3-Studio/issues/35), [#39](https://github.com/panxxpan/Tela-H3-Studio/issues/39), thanks [@34262315716](https://github.com/34262315716), [@MarsSovereign](https://github.com/MarsSovereign))**:
+  - Scanned `models/unet/` and `models/checkpoints/` alongside `diffusion_models/` with resolved-path deduplication; updated `resolve_model_cli_spec()` to emit absolute paths for non-`diffusion_models/` entries.
+  - Added `pillow>=10.0.0` to `requirements.txt` and `studio/bootstrap.ps1`, plus clearer missing-Pillow logging in `_color_match_image()`.
+  - Added `_enrich_vram_plan_policy()` to surface exact emitted runtime flags (`--vram-budget`, `--qkv-chunk`, `--preload-codecs`, `--gpu-limit`, auto per-stage offload) directly inside the VRAM status bar in Beginner and Pro modes.
+- **Storyboard Raw References, SelfLift `refine` & Built-in Recipe Canvas Preservation ([Issue #44](https://github.com/panxxpan/Tela-H3-Studio/issues/44), [#41](https://github.com/panxxpan/Tela-H3-Studio/issues/41), [#43](https://github.com/panxxpan/Tela-H3-Studio/issues/43), thanks [@MarsSovereign](https://github.com/MarsSovereign), [@wanshengvip-svg](https://github.com/wanshengvip-svg), [@pokedo0](https://github.com/pokedo0))**:
+  - Exposed global (`shotsRefs` → `--ref`) and per-shot (`sh.ref[]`) raw reference image uploads in Storyboard (`--shots`) with `ref2va` role routing and full UI removal/preview chips.
+  - Unlocked `--shots` + `--latent-upscaler` on `tela v0.5.20+`, added L3 `latent_upscaler_split_window_mutex` guard (with one-click switch to `refine`), omitted `single_pass_lock_wf` when `split` is requested, and computed live Pass-2 Refine step estimates (`max(min(steps, 4), ceil(steps * denoise))`).
+  - Built-in Pro recipes (`r.builtin`) now default to `preserveCanvas: true` while custom saved recipes restore saved canvas geometry.
+- **Auto-Save Settings on Close, Workspace Persistence & Prompt Expand Editor**:
+  - `#settingsModal` now snapshots values on open and auto-saves dirty changes on `×` / backdrop / `Esc` close (with an explicit **Discard** button).
+  - Persists reusable workspace tuning parameters in `localStorage` (`tela.ui.workspace_prefs.v1`) across reloads without storing ephemeral uploaded file paths, paired with a **Reset Workspace Defaults** button.
+  - Added `#promptExpandModal` (`⤢ Expand`) for all prompt inputs (including dynamic Storyboard shot textareas) with real-time 2-way sync, `@` autocomplete, character/`||` beat counters, and `Ctrl+Enter` shortcut.
+
+---
+
 ## v0.4.14 (2026-12-13)
 
 ### Exact 5s Reference Video Duration Preservation & True OS CSPRNG Random Seeds

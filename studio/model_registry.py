@@ -1539,7 +1539,7 @@ def _iter_category_safetensors(cat_dir: Path) -> list[Path]:
 
 
 def resolve_model_cli_spec(name_or_rel: str, records: list[dict[str, Any]]) -> str:
-    """Returns bare filename for top-level models, or absolute path for nested subfolder models (avoiding hardlink copies)."""
+    """Returns bare filename for top-level models, or absolute path for nested/extra-folder models (avoiding hardlink copies)."""
     raw = (name_or_rel or "").strip()
     if not raw or raw.lower() in ("auto", "none", "off"):
         return raw
@@ -1550,10 +1550,11 @@ def resolve_model_cli_spec(name_or_rel: str, records: list[dict[str, Any]]) -> s
     for rec in records or []:
         fname = str(rec.get("filename") or "").replace("\\", "/")
         abs_p = str(rec.get("abs_path") or "").strip()
+        folder = str(rec.get("folder") or "").strip().lower()
         if not fname:
             continue
         if fname.lower() == low or (low != "diffusion_pytorch_model.safetensors" and Path(fname).name.lower() == base_low):
-            if ("/" in fname or rec.get("from_fallback")) and abs_p:
+            if ("/" in fname or rec.get("from_fallback") or (folder and folder != "diffusion_models")) and abs_p:
                 return abs_p
             return fname
     return raw
@@ -1626,7 +1627,11 @@ def scan_models_directory(
         matched = ""
         matched_abs = ""
         matched_fb = False
-        cat_folders = ("diffusion_models", "upscale_models") if item.get("role") == "upscaler" else (item["category"],)
+        cat_folders = (
+            ("diffusion_models", "upscale_models")
+            if item.get("role") == "upscaler"
+            else (("diffusion_models", "unet", "checkpoints") if item["category"] == "diffusion_models" else (item["category"],))
+        )
         for root, is_fb in search_roots:
             for folder in cat_folders:
                 cat_dir = root / folder
@@ -1682,48 +1687,67 @@ def scan_models_directory(
         entry["from_fallback"] = matched_fb
         result["catalog"].append(entry)
 
-    # 2. Scan diffusion_models across roots recursively (no hardlink flattening required)
+    # 2. Scan diffusion_models (+ ComfyUI unet/ and checkpoints/) across roots recursively without hardlinks
     seen_dit: set[str] = set()
+    seen_dit_keys: set[str] = set()
+    seen_dit_paths: set[str] = set()
     for root, is_fb in search_roots:
-        dit_dir = root / "diffusion_models"
-        for p in _root_cat_files(root, "diffusion_models"):
-            key_name = p.name.lower()
-            if key_name in seen_dit or p.stat().st_size < 10 * 1024 * 1024:
-                continue
-            h = inspect_safetensors_header(p, gpu_cc=gpu_cc)
-            if not h.get("is_h3_family", False):
-                continue
-            rel_name = p.name if p.parent == dit_dir else str(p.relative_to(dit_dir)).replace("\\", "/")
-            if "viggle" in key_name or "remake" in key_name:
-                role = "remake_edit" if "edit" in key_name else "remake_swap"
-            elif "ref2va" in key_name or "singularity" in key_name or "omniref" in key_name or "fasth3" in key_name:
-                role = "ref2va"
-            elif "fl2va" in key_name:
-                role = "fl2va"
-            elif h.get("is_pdd_image") or "image" in key_name:
-                role = "image"
-            else:
-                role = "general"
-            if "runtime_mixed" in key_name and h.get("is_tela_compatible", False):
-                h = dict(h)
-                h["is_tela_compatible"] = False
-                h["reason"] = "混合 runtime 量化底模：comfy_quant 布局与 Tela 不兼容，加载会直接退出"
-            rec = {
-                "filename": rel_name,
-                "abs_path": str(p),
-                "size_gb": round(p.stat().st_size / (1024**3), 2),
-                "role": role,
-                "precision": h["precision"],
-                "compatible": h["is_tela_compatible"],
-                "reason": h["reason"],
-                "from_fallback": is_fb,
-                "source_root": str(root),
-            }
-            if rec["compatible"]:
-                seen_dit.add(key_name)
-                result["available_dit"].append(rec)
-            else:
-                result["incompatible_dit"].append(rec)
+        for folder_sub in ("diffusion_models", "unet", "checkpoints"):
+            dit_dir = root / folder_sub
+            for p in _root_cat_files(root, folder_sub):
+                try:
+                    resolved_key = str(p.resolve()).lower()
+                except OSError:
+                    resolved_key = str(p).lower()
+                if resolved_key in seen_dit_paths or p.stat().st_size < 10 * 1024 * 1024:
+                    continue
+                key_name = p.name.lower()
+                rel_sub = p.name if p.parent == dit_dir else str(p.relative_to(dit_dir)).replace("\\", "/")
+                if folder_sub == "diffusion_models":
+                    if key_name in seen_dit:
+                        continue
+                    rel_name = rel_sub
+                else:
+                    folder_rel = f"{folder_sub}/{rel_sub}"
+                    if folder_rel.lower() in seen_dit_keys:
+                        continue
+                    rel_name = folder_rel if key_name in seen_dit else rel_sub
+                h = inspect_safetensors_header(p, gpu_cc=gpu_cc)
+                if not h.get("is_h3_family", False):
+                    continue
+                if "viggle" in key_name or "remake" in key_name:
+                    role = "remake_edit" if "edit" in key_name else "remake_swap"
+                elif "ref2va" in key_name or "singularity" in key_name or "omniref" in key_name or "fasth3" in key_name:
+                    role = "ref2va"
+                elif "fl2va" in key_name:
+                    role = "fl2va"
+                elif h.get("is_pdd_image") or "image" in key_name:
+                    role = "image"
+                else:
+                    role = "general"
+                if "runtime_mixed" in key_name and h.get("is_tela_compatible", False):
+                    h = dict(h)
+                    h["is_tela_compatible"] = False
+                    h["reason"] = "混合 runtime 量化底模：comfy_quant 布局与 Tela 不兼容，加载会直接退出"
+                rec = {
+                    "filename": rel_name,
+                    "abs_path": str(p),
+                    "size_gb": round(p.stat().st_size / (1024**3), 2),
+                    "role": role,
+                    "precision": h["precision"],
+                    "compatible": h["is_tela_compatible"],
+                    "reason": h["reason"],
+                    "from_fallback": is_fb,
+                    "folder": folder_sub,
+                    "source_root": str(root),
+                }
+                seen_dit_paths.add(resolved_key)
+                if rec["compatible"]:
+                    seen_dit.add(key_name)
+                    seen_dit_keys.add(f"{folder_sub}/{rel_sub}".lower())
+                    result["available_dit"].append(rec)
+                else:
+                    result["incompatible_dit"].append(rec)
 
     prec_order = {"nvfp4": 0, "int4": 1, "int8": 2, "bf16": 3} if gpu_cc >= 120 else {"int4": 0, "int8": 1, "bf16": 2, "nvfp4": 9}
     role_order = {"ref2va": 0, "fl2va": 1, "remake_swap": 2, "remake_edit": 3, "general": 4, "image": 5}

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Tela Studio v0.4.14 — Visual Workbench & Production Backend for sfumato-ai/tela."""
+"""Tela Studio v0.4.15 — Visual Workbench & Production Backend for sfumato-ai/tela."""
 
 from __future__ import annotations
 
@@ -106,7 +106,7 @@ from studio.mcp_server import (
     resolve_opaque_media_id,
 )
 
-STUDIO_VERSION = "0.4.14"
+STUDIO_VERSION = "0.4.15"
 RECOMMENDED_TELA_VERSION = "0.5.1"
 BEST_TELA_VERSION = "0.5.20"
 os.environ.setdefault("CUDA_DEVICE_ORDER", "PCI_BUS_ID")
@@ -4403,6 +4403,30 @@ def evaluate_vram_and_window(
     }
 
 
+def _enrich_vram_plan_policy(vplan: dict[str, Any], cmd: list[str]) -> None:
+    """Annotates `vram_plan` with the actual effective runtime VRAM flags emitted in `cmd`."""
+    if not isinstance(vplan, dict):
+        return
+    flags: list[str] = []
+    i = 0
+    tracked = {"--vram-budget", "--qkv-chunk", "--preload-codecs", "--gpu-limit", "--ram-budget", "--spill-dir"}
+    while i < len(cmd):
+        tok = str(cmd[i])
+        if tok in tracked and i + 1 < len(cmd):
+            flags.append(f"{tok} {cmd[i + 1]}")
+            i += 2
+        else:
+            i += 1
+    has_budget = any(f.startswith("--vram-budget ") for f in flags)
+    parts: list[str] = []
+    if not has_budget:
+        parts.append("全量显存调度")
+    parts.extend(flags)
+    parts.append("自动按阶段流式卸载")
+    vplan["active_policy_flags"] = flags
+    vplan["active_policy_summary"] = "生效显存策略：" + " · ".join(parts)
+
+
 def should_auto_window(vram_total_gb: float, width: int, height: int, seconds: float) -> bool:
     """Backward-compatible wrapper using realistic INT8-safe single-pass limits."""
     plan = evaluate_vram_and_window(
@@ -6089,15 +6113,17 @@ def _build_latent_upscaler_cli_spec(
     is_remake: bool = False,
     denoise_val: float = 1.0,
     audio_arg: str = "",
+    use_window: bool = False,
+    tela_caps: dict[str, Any] | None = None,
 ) -> tuple[str, dict[str, Any]]:
     """Builds validated `--latent-upscaler` CLI spec (`split`, `refine`, or `upscale_only`, tela v0.5.20+)."""
     raw = (latent_upscaler or "off").strip()
     low = raw.lower()
     if not raw or low in ("off", "none"):
-        return "", {"scale": 1.0, "size": "", "mode": "split", "s1": 0, "s2": 0}
+        return "", {"scale": 1.0, "size": "", "mode": "split", "s1": 0, "s2": 0, "refine_base_steps": 0, "refine_stage2_steps": 0}
 
     tela_ver = str(doc.get("tela_version") or "")
-    caps = doc.get("tela_caps") if isinstance(doc.get("tela_caps"), dict) else compute_tela_capabilities(tela_ver, probe_cli=True)
+    caps = tela_caps if isinstance(tela_caps, dict) else (doc.get("tela_caps") if isinstance(doc.get("tela_caps"), dict) else compute_tela_capabilities(tela_ver, probe_cli=True))
     if not caps.get("latent_upscaler"):
         _add_conflict(
             conflicts,
@@ -6169,14 +6195,14 @@ def _build_latent_upscaler_cli_spec(
             fix_label="关闭潜空间超分",
             fix_patch={"latent_upscaler": "off"},
         )
-    if submode == "shots":
+    if submode == "shots" and not caps.get("shots_upscaler_fixed"):
         _add_conflict(
             conflicts,
             cid="latent_upscaler_shots_mutex",
             layer="L3",
             severity="error",
             hard=True,
-            message="`--latent-upscaler` 暂不支持故事板连拍 (`--shots`)。",
+            message="`--latent-upscaler` 在故事板连拍 (`--shots`) 下需 tela v0.5.20+。",
             fix_label="关闭潜空间超分",
             fix_patch={"latent_upscaler": "off"},
         )
@@ -6197,9 +6223,22 @@ def _build_latent_upscaler_cli_spec(
         lu_mode = "refine"
     if lu_mode not in ("split", "refine", "upscale_only"):
         lu_mode = "split"
+    if lu_mode == "split" and use_window:
+        _add_conflict(
+            conflicts,
+            cid="latent_upscaler_split_window_mutex",
+            layer="L3",
+            severity="error",
+            hard=True,
+            message="split（换模型二采）内部依赖 --stop-after-step，底层禁止与长视频分窗滑窗（--window-frames）同时使用；请改用 refine（同模型二采）或关闭分窗单次直出。",
+            fix_label="切换 refine（同模型二采）",
+            fix_patch={"latent_upscaler_mode": "refine"},
+        )
     parts = [base_tok]
     v_s1 = 0
     v_s2 = 0
+    refine_base_steps = 0
+    refine_stage2_steps = 0
     if lu_mode == "split":
         raw_s1 = int(s1 if s1 is not None else 0)
         raw_s2 = int(s2 if s2 is not None else 0)
@@ -6293,6 +6332,13 @@ def _build_latent_upscaler_cli_spec(
                 fix_patch={"latent_upscaler_denoise": 0.45},
             )
             dn = 0.45
+        k_steps_ref = (len(valid_knots.split(",")) - 1) if valid_knots else 0
+        refine_base_steps = (
+            k_steps_ref
+            if k_steps_ref >= 1
+            else (int(eff_steps) if eff_steps and int(eff_steps) > 0 else max(1, int(default_total_steps or 8)))
+        )
+        refine_stage2_steps = max(min(refine_base_steps, 4), math.ceil(refine_base_steps * dn))
         parts.append(f"denoise={dn:g}")
     else:
         # upscale_only mode: no :<S1>+<S2> and no :denoise=; upstream rejects --dwd-adapter here
@@ -6349,6 +6395,8 @@ def _build_latent_upscaler_cli_spec(
         "mode": lu_mode,
         "s1": v_s1,
         "s2": v_s2,
+        "refine_base_steps": refine_base_steps,
+        "refine_stage2_steps": refine_stage2_steps,
     }
 
 
@@ -6884,6 +6932,10 @@ def compile_video_plan(
         img_refs = [req.ref_image.strip()] if req.ref_image.strip() else []
         vid_refs = []
         aud_refs = []
+    elif submode == "shots":
+        img_refs = [x for x in items if not _is_video_path(x) and not _is_audio_path(x)][:9]
+        vid_refs = [x for x in items if _is_video_path(x)][:16]
+        aud_refs = [x for x in items if _is_audio_path(x)][:max_aud_refs]
     else:
         img_refs = []
         vid_refs = []
@@ -6930,16 +6982,13 @@ def compile_video_plan(
     if submode == "inpaint":
         prefer_role = "ref2va"
     elif submode == "shots":
-        shot_has_frames = bool(
-            req.first_frame.strip()
-            or req.last_frame.strip()
-            or any(isinstance(sh, dict) and (str(sh.get("first_frame") or "").strip() or str(sh.get("last_frame") or "").strip()) for sh in raw_shots_list)
-        )
         shot_has_refs = bool(
-            refmod_entries
+            img_refs
+            or vid_refs
+            or refmod_entries
             or any(isinstance(sh, dict) and (sh.get("refmod") or sh.get("refmods") or sh.get("ref")) for sh in raw_shots_list)
         )
-        prefer_role = "ref2va" if (shot_has_refs and not shot_has_frames) else "fl2va"
+        prefer_role = "ref2va" if shot_has_refs else "fl2va"
     elif submode == "fl2va" or is_pure_t2v:
         prefer_role = "fl2va"
     else:
@@ -7659,10 +7708,13 @@ def compile_video_plan(
     if eff_cfg > 1.0 and neg_prompt_arg:
         cmd += ["--prompt-neg", neg_prompt_arg]
 
+    _lu_raw_vid = (getattr(req, "latent_upscaler", "off") or "off").strip().lower()
+    _lu_mode_vid = (getattr(req, "latent_upscaler_mode", "split") or "split").strip().lower()
+    _lu_is_split_vid = bool(_lu_raw_vid and _lu_raw_vid not in ("off", "none") and _lu_mode_vid == "split")
     if use_window:
         w_rope = req.window_rope if req.window_rope in ("local", "global") else "local"
         cmd += ["--window-frames", str(wf), "--window-overlap", str(wo), "--window-rope", w_rope, "--window-blend", valid_w_blend]
-    elif wsafe.get("single_pass_lock_wf", 0) > 0:
+    elif wsafe.get("single_pass_lock_wf", 0) > 0 and not _lu_is_split_vid:
         cmd += ["--window-frames", str(wsafe["single_pass_lock_wf"])]
 
     for rm in refmod_entries:
@@ -7716,6 +7768,18 @@ def compile_video_plan(
         ):
             cmd += ["--ref", rspec]
     elif submode == "shots":
+        ordered_shots_refs = img_refs + vid_refs + aud_refs
+        if ordered_shots_refs:
+            mp_cap_shots = "0.92mp" if len(img_refs) <= 2 else "0.5mp"
+            for rspec in _validate_and_format_ref_list(
+                ordered_shots_refs,
+                conflicts=conflicts,
+                tela_caps=tela_caps_vid,
+                tela_ver=tela_ver,
+                allow_window=False,
+                default_size_fn=lambda _: mp_cap_shots,
+            ):
+                cmd += ["--ref", rspec]
         if req.first_frame.strip():
             cmd += ["--first-frame", req.first_frame.strip()]
         if req.last_frame.strip():
@@ -7791,6 +7855,8 @@ def compile_video_plan(
         is_remake=False,
         denoise_val=denoise_val,
         audio_arg=audio_arg,
+        use_window=bool(use_window or any(tok == "--window-frames" for tok in extra_tokens)),
+        tela_caps=tela_caps_vid,
     )
     chained_two_pass = bool(lu_spec and upscaler_spec)
     if upscaler_spec and not chained_two_pass:
@@ -7880,6 +7946,7 @@ def compile_video_plan(
         cmd += ["-o", out_path_str]
         cmd_display_vid = _format_cmd_display(cmd)
 
+    _enrich_vram_plan_policy(vplan, cmd)
     model_conflicts: list[dict[str, Any]] = []
     _add_model_readiness(model_conflicts, scan_vid, req, effective_ckpt, prefer_role, effective_lora)
     has_hard_errors = any(c["severity"] == "error" and c["hard"] for c in conflicts)
@@ -7931,6 +7998,7 @@ def compile_video_plan(
             "gpu_device": int(doc.get("gpu_device") or 0),
             "gpu_count": int(doc.get("gpu_count") or 1),
         },
+        "latent_upscaler_meta": lu_meta,
         "vram_plan": vplan,
         "conflicts": conflicts,
         "model_conflicts": model_conflicts,
@@ -8612,11 +8680,15 @@ def compile_swap_plan(
     if eff_cfg > 1.0 and neg_prompt_arg:
         cmd += ["--prompt-neg", neg_prompt_arg]
 
+    _lu_raw_sw = (getattr(req, "latent_upscaler", "off") or "off").strip().lower()
+    _lu_mode_sw = (getattr(req, "latent_upscaler_mode", "split") or "split").strip().lower()
+    _lu_is_split_sw = bool(_lu_raw_sw and _lu_raw_sw not in ("off", "none") and _lu_mode_sw == "split")
     if use_window:
         w_rope = req.window_rope if req.window_rope in ("local", "global") else "local"
         cmd += ["--window-frames", str(wf), "--window-overlap", str(wo), "--window-rope", w_rope, "--window-blend", valid_w_blend]
     elif (
         (req.window_mode or "auto").strip().lower() == "off"
+        and not _lu_is_split_sw
         and frames > 22
         and (frames / 24.0) <= MAX_SAFE_SINGLE_PASS_SECONDS
         and not vplan.get("stream_floor_tight")
@@ -8674,6 +8746,8 @@ def compile_swap_plan(
         is_remake=is_remake,
         denoise_val=1.0,
         audio_arg=eff_audio,
+        use_window=bool(use_window or any(tok == "--window-frames" for tok in extra_tokens)),
+        tela_caps=tela_caps_swap,
     )
     chained_two_pass_sw = bool(lu_spec_sw and upscaler_spec)
     if upscaler_spec and not chained_two_pass_sw:
@@ -8762,6 +8836,7 @@ def compile_swap_plan(
         cmd += ["-o", out_path_str]
         cmd_display_sw = _format_cmd_display(cmd)
 
+    _enrich_vram_plan_policy(vplan, cmd)
     model_conflicts: list[dict[str, Any]] = []
     _add_model_readiness(model_conflicts, scan_rm, req, final_ckpt, prefer_role, final_lora, use_second_lora=not is_remake)
     has_hard_errors = any(c["severity"] == "error" and c["hard"] for c in conflicts)
@@ -8811,6 +8886,7 @@ def compile_swap_plan(
             "gpu_device": int(doc.get("gpu_device") or 0),
             "gpu_count": int(doc.get("gpu_count") or 1),
         },
+        "latent_upscaler_meta": lu_meta_sw,
         "vram_plan": vplan,
         "conflicts": conflicts,
         "model_conflicts": model_conflicts,
@@ -9121,6 +9197,7 @@ def compile_image_plan(
         cmd += ["--preview", "on"]
     cmd += ["--prompt", prompt_arg, "-o", out_path_str]
 
+    _enrich_vram_plan_policy(vplan, cmd)
     model_conflicts: list[dict[str, Any]] = []
     _add_model_readiness(model_conflicts, scan_img, req, final_ckpt, prefer_role, final_lora,
                          use_image_vae=infer_ckpt_role(final_ckpt) == "image")
@@ -10372,6 +10449,11 @@ def _run_fingerprint(cfg: dict[str, Any]) -> dict[str, Any]:
 @app.get("/", response_class=HTMLResponse)
 def index_page() -> FileResponse:
     return FileResponse(STUDIO_DIR / "static" / "index.html")
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon_ico() -> FileResponse:
+    return FileResponse(STUDIO_DIR / "static" / "favicon.svg", media_type="image/svg+xml")
 
 
 @app.get("/api/hw")
@@ -12766,9 +12848,8 @@ def _write_output_meta(out_path: Path, payload: dict[str, Any]) -> None:
 
 
 @app.get("/api/gallery")
-def api_gallery(kind: str = "") -> dict[str, Any]:
+def api_gallery(kind: str = "", page: int = 0, page_size: int = 0) -> dict[str, Any]:
     want = (kind or "").strip().lower()
-    per_kind_limit = 40 if want in ("swap", "video", "image", "upscale") else 24
     items: list[dict[str, Any]] = []
     for folder, item_kind in (("swaps", "swap"), ("videos", "video"), ("images", "image"), ("upscales", "upscale")):
         if want in ("swap", "video", "image", "upscale") and item_kind != want:
@@ -12835,9 +12916,24 @@ def api_gallery(kind: str = "") -> dict[str, Any]:
                 "meta": meta_obj,
             })
         folder_items.sort(key=lambda x: x["mtime"], reverse=True)
-        items.extend(folder_items[:per_kind_limit])
+        items.extend(folder_items[:500])
     items.sort(key=lambda x: x["mtime"], reverse=True)
-    return {"items": items}
+    items = items[:500]
+    total = len(items)
+    if page >= 1 and page_size >= 1:
+        ps = max(1, min(100, int(page_size)))
+        total_pages = max(1, math.ceil(total / ps))
+        cur_page = min(int(page), total_pages)
+        start = (cur_page - 1) * ps
+        return {
+            "items": items[start : start + ps],
+            "page": cur_page,
+            "page_size": ps,
+            "total": total,
+            "total_pages": total_pages,
+            "has_more": cur_page < total_pages,
+        }
+    return {"items": items, "total": total}
 
 
 @app.post("/api/gallery/delete")
@@ -14667,7 +14763,14 @@ def _color_match_image(out_path: Path, src_path: Path, mode: str) -> bool:
         return False
     try:
         from PIL import Image, ImageStat
+    except ImportError:
+        try:
+            TASKS.log("色彩还原跳过：缺少 Pillow 依赖，请执行 pip install pillow>=10.0.0")
+        except Exception:
+            pass
+        return False
 
+    try:
         resampling = getattr(Image, "Resampling", Image).LANCZOS
         with Image.open(out_path) as im:
             has_alpha = im.mode == "RGBA"

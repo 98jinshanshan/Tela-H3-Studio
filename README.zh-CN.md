@@ -1,7 +1,7 @@
-# Tela Studio v0.4.14
+# Tela Studio v0.4.15
 
 [![多语言支持 / Language Support: English · 简体中文 · 繁體中文](https://img.shields.io/badge/Language-EN%20%7C%20%E7%AE%80%E4%BD%93%20%7C%20%E7%B9%81%E9%AB%94-blue)](#多语言支持--language-support)
-[![Release: v0.4.14](https://img.shields.io/badge/Release-v0.4.14-2563EB)](https://github.com/panxxpan/Tela-H3-Studio/releases)
+[![Release: v0.4.15](https://img.shields.io/badge/Release-v0.4.15-2563EB)](https://github.com/panxxpan/Tela-H3-Studio/releases)
 [![最佳兼容引擎: tela v0.5.20 / main](https://img.shields.io/badge/Best%20Engine-tela%20v0.5.20%20%2F%20main-10B981)](https://github.com/sfumato-ai/tela/releases)
 
 [English](./README.md) | **简体中文** | [完整更新日志](./CHANGELOG.zh-CN.md)
@@ -23,7 +23,23 @@ Tela Studio 的**新手模式**和**专业模式**均支持简体中文、繁體
 - 语言切换仅影响界面显示，模型标识、用户提示词、CLI 参数和推理载荷保持完全一致。
 - 了解本地化架构、上游更新后的翻译审计流程及添加新语言的方法，请参阅[本地化文档](./docs/I18N.md)。
 
-## 最新更新（v0.4.14）
+## 最新更新（v0.4.15）
+
+- **4 路模型下载源智能路由与并发分片加速（[PR #42](https://github.com/panxxpan/Tela-H3-Studio/pull/42)，感谢 [@pokedo0](https://github.com/pokedo0)）**：
+  - 新增下载源选择（自动智能 / HF-Mirror / HuggingFace 官方 / ModelScope 魔搭），模型管家与全局设置实时联动持久化，内置 HTTP Range 8 并发断点续传下载器（`studio/fast_hf_downloader.py`）与同源单线程平滑回退，并补充 Singularity 官方 HuggingFace 源。
+- **作品画廊翻页、舞台一键「清除预览」与品牌图标（[Issue #40](https://github.com/panxxpan/Tela-H3-Studio/issues/40)、[#38](https://github.com/panxxpan/Tela-H3-Studio/issues/38)，感谢 [@YN-WeiWei](https://github.com/YN-WeiWei)、[@34262315716](https://github.com/34262315716)）**：
+  - 移除 `/api/gallery` 的 24 条硬截断上限并支持分页查询，前端画廊每页 12 项自由翻页；四大舞台新增「清除预览」（仅重置预览区，不删磁盘原片）；补充 SVG 网站图标及 `/favicon.ico`。
+- **扩展扫描 `models/unet` 与 `checkpoints`、补齐 Pillow 依赖与可见显存策略（[Issue #37](https://github.com/panxxpan/Tela-H3-Studio/issues/37)、[#35](https://github.com/panxxpan/Tela-H3-Studio/issues/35)、[#39](https://github.com/panxxpan/Tela-H3-Studio/issues/39)，感谢 [@34262315716](https://github.com/34262315716)、[@MarsSovereign](https://github.com/MarsSovereign)）**：
+  - 自动扫描 `models/unet/` 与 `models/checkpoints/` 兼容 H3 底模（去重解析），并对非 `diffusion_models` 目录模型自动传绝对路径；补齐 `requirements.txt` 与 `studio/bootstrap.ps1` 的 `pillow>=10.0.0` 依赖以支撑图像色调迁移。
+  - 在新手/专业显存状态条内直接显示生效的 `--vram-budget`、`--qkv-chunk`、`--preload-codecs`、`--gpu-limit` 与自动按阶段流式卸载策略，不再隐藏于折叠日志。
+- **故事板支持原始参考图、潜空间二采 Refine 提示与内置流派保留画布（[Issue #44](https://github.com/panxxpan/Tela-H3-Studio/issues/44)、[#41](https://github.com/panxxpan/Tela-H3-Studio/issues/41)、[#43](https://github.com/panxxpan/Tela-H3-Studio/issues/43)，感谢 [@MarsSovereign](https://github.com/MarsSovereign)、[@wanshengvip-svg](https://github.com/wanshengvip-svg)、[@pokedo0](https://github.com/pokedo0)）**：
+  - 故事板支持上传全局及单镜原始参考图（`--ref` / `sh.ref`），支持在 `v0.5.13+` 上与首尾帧及承接上一镜混用；解除 `v0.5.20+` 故事板与 `--latent-upscaler` 限制，增加 `split` 与滑窗 L3 互斥提示及 `refine` 二段实时步数估算。
+  - 点击专业模式内置流派卡默认保留用户已选画幅/像素/时长，自定义保存配方仍完整恢复画布。
+- **设置弹窗关闭自动保存、工作区参数持久化与提示词放大弹窗**：
+  - 修改「全局设置」后点 `×` / 遮罩 / `Esc` 自动保存并生效（提供显式「放弃更改」按钮）；自动记忆画幅/时长/二采/超分/流派等常用参数并在下次打开恢复（支持一键「恢复默认参数」，绝不误存临时素材路径）。
+  - 所有正向/负向与故事板逐镜提示词框新增 `⤢ 放大` 独立编辑弹窗，支持实时字数/`||` 段数统计、`Ctrl+Enter` 确认与 `@` 引用联想。
+
+### v0.4.14 更新要点
 
 - **彻底修复「参考视频 5 秒，生成变 4 秒」截短问题**：
   - 将换人新手/专业模式及后端/MCP 默认「试片起始秒」由 `4.0` 改为 **`0`**（上传 ≤ 5.5s 参考视频自动归零，更长视频自动前移防剩余不足 5s）；`preview_5s` 改用精确 `-frames:v 124 -t 5.18`（5.17s），避免 `-t 5.1`（122–123 帧）被 `17k + 5` 网格向下取整到 `107 帧 (4.46s)`。
@@ -132,7 +148,7 @@ Tela Studio 的**新手模式**和**专业模式**均支持简体中文、繁體
 
 ## 安装
 
-1. 前往 [Releases](https://github.com/panxxpan/Tela-H3-Studio/releases) 下载 `Tela-H3-Studio-v0.4.14.zip`（或点 Code → Download ZIP）并解压。
+1. 前往 [Releases](https://github.com/panxxpan/Tela-H3-Studio/releases) 下载 `Tela-H3-Studio-v0.4.15.zip`（或点 Code → Download ZIP）并解压。
 2. 把 `studio/` 文件夹、`run_tela.py` 和 `启动Tela创作中台.bat` 放进 `tela` 解压目录，与 `bin` 同级：
 
    ```text

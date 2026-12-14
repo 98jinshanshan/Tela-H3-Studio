@@ -49,6 +49,7 @@ def _make_valid_release_zip(dst: Path, version_tag: str = "0.3.7", extra_files: 
         "studio/mcp_server.py": b"# mcp server\n",
         "studio/bootstrap.ps1": f"# Tela Studio v{version_tag}\n".encode("utf-8"),
         "studio/static/index.html": f"<title>Tela Studio v{version_tag}</title>\n".encode("utf-8"),
+        "studio/static/favicon.svg": (ROOT / "studio/static/favicon.svg").read_bytes(),
         "studio/static/i18n.js": b"// i18n\n",
         "studio/static/i18n.css": b"/* css */\n",
         "studio/static/locales/zh-CN.json": b"{}\n",

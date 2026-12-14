@@ -77,6 +77,7 @@ REQUIRED_CORE_FILES: frozenset[str] = frozenset({
     "studio/mcp_server.py",
     "studio/bootstrap.ps1",
     "studio/static/index.html",
+    "studio/static/favicon.svg",
     "studio/static/i18n.js",
     "studio/static/i18n.css",
     "studio/static/locales/zh-CN.json",
