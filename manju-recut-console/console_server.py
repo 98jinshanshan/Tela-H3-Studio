@@ -227,6 +227,9 @@ POST_ROUTES: Dict[str, Callable[[Dict[str, list], Dict[str, Any]], Dict[str, Any
 
 class ConsoleHandler(SimpleHTTPRequestHandler):
     server_version = "ManjuRecutConsole/0.1"
+    # HTTP/1.1 + Content-Length 才能让隧道反代（pinggy/serveo）正确复用连接；
+    # HTTP/1.0 的隐式断连在 H2 边缘侧会被当成空响应。
+    protocol_version = "HTTP/1.1"
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, directory=str(WEB_DIR), **kwargs)

@@ -26,10 +26,18 @@
 
   const $ = (id) => document.getElementById(id);
 
-  async function api(path) {
-    const res = await fetch(path, { headers: { Accept: "application/json" } });
-    if (!res.ok) throw new Error(`${path} → HTTP ${res.status}`);
-    return res.json();
+  async function api(path, retries = 2) {
+    // 公网隧道（ssh 反代）偶发丢连接：失败后短暂退避重试，避免整页空白
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        const res = await fetch(path, { headers: { Accept: "application/json" }, cache: "no-store" });
+        if (!res.ok) throw new Error(`${path} → HTTP ${res.status}`);
+        return await res.json();
+      } catch (err) {
+        if (attempt >= retries) throw err;
+        await new Promise((r) => setTimeout(r, 300 * (attempt + 1)));
+      }
+    }
   }
 
   function el(tag, cls, text) {
