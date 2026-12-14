@@ -23,8 +23,7 @@
 ```
 POST /api/tela/launch {"name": "studio"}     # 不传 name = 选第一个存在的候选
   → subprocess.Popen(cmd, cwd=<仓库根>, stdout/stderr → logs/tela.launch.log,
-                     start_new_session=True)
-  → PID 写 logs/tela.pid
+                     start_new_session=True)  → PID 写 logs/tela.pid
   → 轮询 tela.launch_timeout_s 秒：进程是否退出、队列接口是否可达
   → 返回 {ok, pid, exit_code, alive, reachable, log_tail}
 
@@ -48,6 +47,12 @@ Tela 起来之后，控制台原有的三个调用会自然变成 live：
 
 `config.json` 的 `tela.base_url` 决定打哪个地址（默认 `http://127.0.0.1:17860`），
 Tela 不在时返回 `DEGRADE_PASS`，页面其余部分不受影响。
+
+注意 Tela Studio 自己是「**17860 起第一个空闲端口**」：端口被占（例如刚停掉的进程还在
+TIME_WAIT）时会落到 17861。所以探活失败时 `tela_process.status()` 会调
+`tela_bridge.discover_quiet()` 扫 17860 起 30 个端口，命中就把运行期基址记下来，
+`/api/tela/queue` 随之变为 live。想关掉这个行为：`RECUT_TELA_DISCOVER=0`（测试里就这么做，
+否则本机真跑着 Tela 时会把降级用例变成 live）。
 
 ### 4. 依赖探针
 
@@ -91,16 +96,19 @@ data/<id>/features/bgm_features.json   由 tools/gen_bgm_features.py 生成
 
 | 能力 | 状态 | 证据 |
 |---|---|---|
-| 控制台 HTTP 服务 / 页面 / 9 条只读接口 | ✅ 真实验证 | `start.sh` 起服务后逐接口 200，浏览器渲染四块面板 |
-| 外部进程调用链（spawn / PID / 日志 / 停止） | ✅ 真实验证 | `POST /api/tela/launch` 真的拉起了 `run_tela.py`，日志捕获到真实启动失败 |
+| 控制台 HTTP 服务 / 页面 / 9 条只读接口 | ✅ 真实验证 | `start.sh` 起服务后逐接口 200，桌面 Chrome 渲染出四块面板 |
+| 外部进程调用链（spawn / PID / 日志 / 停止） | ✅ 真实验证 | `POST /api/tela/launch` 真的拉起了 `run_tela.py`；`POST /api/tela/stop` 后 17860 端口关闭；再 launch 换到 17861 |
+| Tela 队列 live（active/pending/pause/cancel） | ✅ 真实验证 | 装齐 `requirements.txt` 后 `run_tela.py` 真的监听 17860/17861：`pause true→false` 在 Tela 侧同步生效，`cancel` 返回 Tela 自己的 `{"ok": true}` |
+| 页面自身发起的真实请求 | ✅ 真实验证 | `logs/console.log` 记录浏览器依次请求 health / timeline / bgm.candidates / sfx.place / schema.a02 / tela.process / tools.probe |
 | ffmpeg 真实调用 | ✅ 真实验证 | `GET /api/tools/probe` 返回 `ffmpeg version 7.1.5` 与 exit 0 |
 | A02/A04/BGM/时间轴算法 | ✅ 真实验证 | 80 条测试 + 接口数值 |
-| Tela 队列 live（active/pending/pause/cancel） | ⚠️ 未验证 | 本机缺 `fastapi`，`run_tela.py` 起不来，队列走 `DEGRADE_PASS` |
 | tela 引擎 CLI（`bin/tela`）与 CUDA 出片 | ⚠️ 未验证 | 仓库不含 `bin/`、模型权重、GPU，属分发后才具备 |
 | 真实 154 镜项目数据 | ⚠️ 未验证 | 原始数据在用户本机 `G:\WEB CRAWLER`，需按上节接入 |
 
-即：**调用链已经是真的**（真的 spawn、真的 SIGTERM、真的读日志），
-缺的是被调用方（Tela 依赖与 GPU 模型）和真实数据这两块外部条件。
+即：**调用链和队列都是真的**（真的 spawn、真的 SIGTERM、真的读到 Tela 的 paused 字段），
+缺的是 tela 引擎本体（`bin/tela` + 模型权重 + GPU）和真实片源数据这两块外部条件。
+本沙箱的 Tela 是用临时 venv 装齐 `requirements.txt` 跑起来的界面层，能验证队列与 HTTP
+契约，但点「生成」不会有出片结果。
 
 ## 四、组装成软件
 

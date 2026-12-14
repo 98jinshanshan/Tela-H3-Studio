@@ -2,7 +2,7 @@
 """真实外部进程调用：把 tela 引擎/工作台当子进程拉起、停掉、看日志。
 
 这不是降级桩：``launch()`` 真的 ``subprocess.Popen`` 一个外部程序，stdout/stderr 落到
-``logs/tela.log``，PID 落 ``logs/tela.pid``；``status()`` 用 PID 存活 + 一次真实 HTTP
+``logs/tela.launch.log``，PID 落 ``logs/tela.pid``；``status()`` 用 PID 存活 + 一次真实 HTTP
 探活判断它到底起没起来；``stop()`` 先 SIGTERM 进程组、超时再 SIGKILL。
 
 候选入口（按顺序探测，不存在就跳过，不假装成功）::
@@ -39,7 +39,8 @@ _SPAWNED: Dict[int, subprocess.Popen] = {}
 
 def _dirs() -> Dict[str, Path]:
     base = config.log_dir()
-    return {"log": base / "tela.log", "pid": base / "tela.pid", "out": base / "tela.launch.log"}
+    out = base / "tela.launch.log"  # Popen 的 stdout/stderr 都落这里，status() 也读它
+    return {"log": out, "pid": base / "tela.pid", "out": out}
 
 
 def _read_pid() -> Optional[int]:
