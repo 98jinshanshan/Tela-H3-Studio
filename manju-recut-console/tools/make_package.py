@@ -22,8 +22,8 @@ from recut import __version__  # noqa: E402
 
 INCLUDE_DIRS = ("recut", "web", "third_party", "tools", "docs", "data")
 INCLUDE_FILES = ("console_server.py", "launcher.py", "start.sh", "start.bat", "stop.sh", "config.json", "README.md")
-EXCLUDE_SUFFIX = (".pyc", ".pyo", ".tmp", ".zip")
-EXCLUDE_PARTS = ("__pycache__", "logs", "dist")
+EXCLUDE_SUFFIX = (".pyc", ".pyo", ".tmp", ".zip", ".png")
+EXCLUDE_PARTS = ("__pycache__", "logs", "dist", "screenshots")
 
 
 def collect() -> list[tuple[Path, str]]:

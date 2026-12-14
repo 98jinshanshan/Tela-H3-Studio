@@ -1,0 +1,79 @@
+/* 设计 token：颜色/字号/间距/圆角/阴影的唯一来源。
+ * 约定：除本文件 :root 外，其余样式不得出现颜色字面量，一律引用 var(--*)。
+ */
+:root {
+  /* 表面与描边 */
+  --color-bg: #0b0d12;
+  --color-surface: #12151c;
+  --color-surface-2: #171b24;
+  --color-surface-3: #1d222d;
+  --color-line: #262d39;
+  --color-line-strong: #354052;
+  --color-overlay: rgba(11, 13, 18, 0.72);
+
+  /* 文字 */
+  --color-text: #e9edf5;
+  --color-text-dim: #a6afc1;
+  --color-text-mute: #6d7789;
+  --color-text-inverse: #0b0d12;
+
+  /* 语义色 */
+  --color-accent: #4d8dff;
+  --color-accent-soft: rgba(77, 141, 255, 0.14);
+  --color-ok: #2fbf85;
+  --color-ok-soft: rgba(47, 191, 133, 0.14);
+  --color-warn: #e8a33d;
+  --color-warn-soft: rgba(232, 163, 61, 0.14);
+  --color-err: #f0616d;
+  --color-err-soft: rgba(240, 97, 109, 0.14);
+
+  /* 镜槽四态（与接口 state_colors 解耦：接口值用于图例圆点，CSS 用于版面） */
+  --state-pending: #64748b;
+  --state-in_progress: #e8a33d;
+  --state-gated: #8b7bff;
+  --state-selected: #2fbf85;
+
+  /* 轨道色：同族低饱和，避免“彩虹条”抢注意力 */
+  --track-v01: #3a465e;
+  --track-kfn: #4d8dff;
+  --track-fx: #a06bff;
+  --track-trn: #2bb3c9;
+  --track-flt: #5b6678;
+  --track-narration: #c79a3e;
+  --track-bgm: #2f9e7e;
+  --track-beat: #e06a6a;
+
+  /* 间距（4 的倍数） */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 32px;
+  --space-8: 44px;
+
+  /* 字号 */
+  --font-sans: "Inter", "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-md: 13px;
+  --text-lg: 15px;
+  --text-xl: 19px;
+  --text-2xl: 24px;
+
+  /* 圆角与阴影 */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-pill: 999px;
+  --shadow-panel: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 8px 24px rgba(0, 0, 0, 0.28);
+  --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.45);
+
+  /* 结构尺寸 */
+  --rail-width: 344px;
+  --label-width: 112px;
+  --header-height: 60px;
+}

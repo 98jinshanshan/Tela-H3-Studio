@@ -4,77 +4,140 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>漫剧重剪控制台 · 屏 6 时间轴</title>
-<link rel="stylesheet" href="/static/style.css" />
+<link rel="stylesheet" href="/static/css/tokens.css" />
+<link rel="stylesheet" href="/static/css/base.css" />
+<link rel="stylesheet" href="/static/css/layout.css" />
+<link rel="stylesheet" href="/static/css/components.css" />
 </head>
 <body>
-<header class="topbar">
-  <div class="brand">
-    <span class="logo">漫剧重剪</span>
-    <span class="sub">只读控制台 · v0.1</span>
-  </div>
-  <div class="meta">
-    <label>项目
-      <select id="project-select"></select>
-    </label>
-    <span class="badge" id="badge-mode">检查中…</span>
-    <span class="badge" id="badge-duration">—</span>
-    <span class="badge" id="badge-readonly">只读</span>
-  </div>
-</header>
-
-<section class="summary">
-  <div class="stat-row" id="slot-stats"></div>
-  <div class="warn" id="warnings" hidden></div>
-</section>
-
-<main>
-  <section class="panel timeline-panel">
-    <div class="panel-head">
-      <h2>屏 6 · 时间轴</h2>
-      <div class="legend" id="legend"></div>
-    </div>
-    <div class="timeline-scroll" id="timeline-scroll">
-      <div class="timeline" id="timeline">
-        <div class="ruler" id="ruler"></div>
-        <div class="rows" id="rows"></div>
+<div class="app">
+  <header class="app-header">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">MR</div>
+      <div class="brand-text">
+        <h1>漫剧重剪控制台</h1>
+        <p>屏 6 · 时间轴只读视图 / v0.2</p>
       </div>
+    </div>
+    <div class="header-controls">
+      <label class="field">
+        <span>项目</span>
+        <select id="project-select" aria-label="选择项目"></select>
+      </label>
+      <div class="health" id="health" data-state="loading" role="status" aria-live="polite">
+        <span class="health-dot" aria-hidden="true"></span>
+        <span id="health-text">检查中…</span>
+      </div>
+      <span class="readonly-flag" title="本控制台不提供写接口">只读</span>
+    </div>
+  </header>
+
+  <section class="kpi" id="kpi" aria-label="项目概览">
+    <div class="stat-card" data-active="false">
+      <span class="stat-dot" aria-hidden="true"></span>
+      <span class="stat-body"><span class="stat-value">—</span><span class="stat-label">加载中</span></span>
     </div>
   </section>
 
-  <aside class="panel side">
-    <div class="panel-head"><h2>详情</h2></div>
-    <div id="detail" class="detail">
-      <p class="muted">点时间轴上任一格 / 镜槽，这里显示原始 JSON 与判据。</p>
-    </div>
-  </aside>
-</main>
+  <section class="notice" id="notice" hidden aria-live="polite">
+    <div class="notice-head"><span id="notice-title">数据边界</span></div>
+    <ul class="notice-list" id="notice-list"></ul>
+  </section>
 
-<section class="panel">
-  <div class="panel-head">
-    <h2>BGM 入点建议（幕级 top-3 + 无音乐基线）</h2>
-    <span class="hint" id="bgm-note"></span>
-  </div>
-  <div id="bgm-panel" class="cards"></div>
-</section>
+  <main class="workspace">
+    <section class="panel panel-timeline" id="panel-timeline" data-panel="timeline" data-state="loading">
+      <header class="panel-head">
+        <div>
+          <h2>时间轴</h2>
+          <p class="panel-sub" id="timeline-sub">9 条轨 · 横向滚动 · 点任意块查看原始 JSON</p>
+        </div>
+        <div class="legend" id="legend"></div>
+      </header>
+      <div class="panel-body" id="timeline-body">
+        <div class="state-block" data-kind="loading">
+          <div class="skeleton">
+            <div class="skeleton-line"></div>
+            <div class="skeleton-line"></div>
+            <div class="skeleton-line"></div>
+          </div>
+        </div>
+      </div>
+    </section>
 
-<section class="panel">
-  <div class="panel-head">
-    <h2>卡点音效 A04（事件驱动 + 感知峰值补偿 + 拍位吸附）</h2>
-    <span class="hint" id="sfx-note"></span>
-  </div>
-  <div id="sfx-panel" class="cards"></div>
-</section>
+    <aside class="panel" id="panel-inspector" data-panel="inspector" data-state="empty">
+      <header class="panel-head">
+        <div>
+          <h2>检查器</h2>
+          <p class="panel-sub">选中块的字段与原文</p>
+        </div>
+        <button class="icon-btn" id="inspector-close" type="button" hidden aria-label="清除选择">×</button>
+      </header>
+      <div class="panel-body" id="inspector-body">
+        <p class="inspector-empty">点时间轴上任一块，这里显示它的字段与原始 JSON。按 Esc 清除选择。</p>
+      </div>
+    </aside>
+  </main>
 
-<section class="panel">
-  <div class="panel-head"><h2>A02 v2 schema 校验</h2></div>
-  <div id="schema-panel" class="cards"></div>
-</section>
+  <section class="stack">
+    <section class="panel" id="panel-bgm" data-panel="bgm" data-state="loading">
+      <header class="panel-head">
+        <div>
+          <h2>BGM 入点建议</h2>
+          <p class="panel-sub" id="bgm-sub">幕级 top-3 + 无音乐基线（建议值，写回需人闸）</p>
+        </div>
+      </header>
+      <div class="panel-body" id="bgm-body">
+        <div class="state-block" data-kind="loading">
+          <div class="skeleton">
+            <div class="skeleton-line"></div>
+            <div class="skeleton-line"></div>
+          </div>
+        </div>
+      </div>
+    </section>
 
-<footer class="foot">
-  数据真源 <code>data/&lt;project&gt;/timeline/*.json</code> · 本页零写入 ·
-  对齐 <code>api_timeline</code> 只读口径
-</footer>
+    <section class="panel" id="panel-sfx" data-panel="sfx" data-state="loading">
+      <header class="panel-head">
+        <div>
+          <h2>A04 卡点音效</h2>
+          <p class="panel-sub" id="sfx-sub">事件驱动 · 峰值补偿 · 拍位吸附 · 稀疏化</p>
+        </div>
+      </header>
+      <div class="panel-body" id="sfx-body">
+        <div class="state-block" data-kind="loading">
+          <div class="skeleton">
+            <div class="skeleton-line"></div>
+            <div class="skeleton-line"></div>
+          </div>
+        </div>
+      </div>
+    </section>
 
-<script src="/static/app.js"></script>
+    <section class="panel" id="panel-schema" data-panel="schema" data-state="loading">
+      <header class="panel-head">
+        <div>
+          <h2>A02 v2 校验</h2>
+          <p class="panel-sub" id="schema-sub">写入门：in_s / out_s 必填</p>
+        </div>
+      </header>
+      <div class="panel-body" id="schema-body">
+        <div class="state-block" data-kind="loading">
+          <div class="skeleton">
+            <div class="skeleton-line"></div>
+            <div class="skeleton-line"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </section>
+
+  <footer class="app-foot">
+    <span>数据真源 <code>data/&lt;project&gt;/timeline/*.json</code></span>
+    <span>本页零写入</span>
+    <span>接口契约见 <code>docs/API_CONTRACT.md</code></span>
+    <span>设计规范见 <code>docs/UI_SPEC.md</code></span>
+  </footer>
+</div>
+<script type="module" src="/static/js/main.js"></script>
 </body>
 </html>

@@ -1,0 +1,38 @@
+name: manju-recut-console
+
+on:
+  push:
+    paths:
+      - "manju-recut-console/**"
+  pull_request:
+    paths:
+      - "manju-recut-console/**"
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: manju-recut-console
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Python 回归（含 S6 门禁自检）
+        run: python3 -m unittest discover -s tests -p "test_*.py"
+
+      - name: 前端单测
+        run: node --test tests/web/*.test.mjs
+
+      - name: S6 静态判据（无浏览器：E2E 项记 uncertain，退出码 2 可接受）
+        run: python3 tools/s6_audit.py --no-e2e || [ $? -eq 2 ]
+
+      - name: 便携包可构建
+        run: python3 tools/make_package.py

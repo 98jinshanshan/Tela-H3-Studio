@@ -32,6 +32,8 @@ __pycache__/
 *.png
 !docs/screenshots/
 !docs/screenshots/*.png
+!manju-recut-console/docs/screenshots/
+!manju-recut-console/docs/screenshots/*.png
 *.jpg
 *.jpeg
 *.webp
