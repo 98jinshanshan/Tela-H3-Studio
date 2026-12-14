@@ -34,6 +34,11 @@ __pycache__/
 !docs/screenshots/*.png
 !manju-recut-console/docs/screenshots/
 !manju-recut-console/docs/screenshots/*.png
+# v3 设计与架构证据截图（S2 交付物）
+!manju-recut-console/docs/architecture/v3/screenshots/
+!manju-recut-console/docs/architecture/v3/screenshots/*.png
+!manju-recut-console/design/v3/screenshots/
+!manju-recut-console/design/v3/screenshots/*.png
 *.jpg
 *.jpeg
 *.webp

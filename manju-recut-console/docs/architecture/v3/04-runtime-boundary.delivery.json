@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "9443e198-4c64-42f1-be67-6423613b3430",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "/workspace/Tela-H3-Studio-2efhc3jc/manju-recut-console/.archify/architecture-runtime-boundary-20261215-002218/candidate.json",
+  "output": "/workspace/Tela-H3-Studio-2efhc3jc/manju-recut-console/docs/architecture/v3/04-runtime-boundary.html",
+  "specification": {
+    "sha256": "6b8d67b79548a3eab5c01f47dd21adc3477e342327d112e42ff38d59dd7cec32",
+    "bytes": 4462
+  },
+  "artifact": {
+    "sha256": "803ddac96ac5b3a20ece9636a42d30c4f33fc8edee8b1a90865f13054beb3e2a",
+    "bytes": 817499
+  }
+}

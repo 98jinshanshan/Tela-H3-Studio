@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>漫剧重剪控制台 v3 · 高保真原型</title>
+<link rel="stylesheet" href="./tokens.css" />
+<link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+<div class="app" id="app">
+  <aside class="nav" aria-label="主导航">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">MR</div>
+      <div class="brand-text">
+        <strong>漫剧重剪控制台</strong>
+        <span>v3 · 8 屏原型</span>
+      </div>
+    </div>
+
+    <div class="project-box">
+      <label class="field">
+        <span>当前项目</span>
+        <select id="project-select"></select>
+      </label>
+      <button class="btn btn-ghost btn-block" id="btn-open-project" type="button" data-action="open-project">
+        <span aria-hidden="true">⌘</span> 打开已有项目
+      </button>
+    </div>
+
+    <nav class="nav-list" id="nav-list"></nav>
+
+    <div class="nav-foot">
+      <div class="foot-row"><span>真源</span><code>data/&lt;proj&gt;/</code></div>
+      <div class="foot-row"><span>控制台</span><code>只读聚合</code></div>
+      <div class="foot-row"><span>数据</span><strong class="demo-tag">演示数据</strong></div>
+      <div class="foot-row"><span>规格</span><code>specs/001</code></div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="crumbs" id="crumbs"></div>
+      <div class="topbar-right">
+        <div class="health" id="health" aria-label="环境健康"></div>
+        <button class="icon-btn" id="btn-theme" type="button" title="切换主题">◐</button>
+        <span class="readonly-flag" title="除 Tela 透传外不提供写接口">只读</span>
+      </div>
+    </header>
+    <main class="view" id="view" tabindex="-1"></main>
+  </div>
+
+  <aside class="inspector" id="inspector" hidden aria-label="节点详情"></aside>
+</div>
+
+<div class="scrim" id="scrim" hidden></div>
+
+<aside class="drawer" id="drawer" hidden aria-label="产物预览">
+  <header class="drawer-head">
+    <div>
+      <h2 id="drawer-title">产物预览</h2>
+      <p id="drawer-sub" class="sub"></p>
+    </div>
+    <button class="icon-btn" id="drawer-close" type="button" aria-label="关闭">×</button>
+  </header>
+  <div class="drawer-body" id="drawer-body"></div>
+  <footer class="drawer-foot" id="drawer-foot"></footer>
+</aside>
+
+<div class="modal-root" id="modal-root" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <header class="modal-head">
+      <h2 id="modal-title">标题</h2>
+      <button class="icon-btn" id="modal-close" type="button" aria-label="关闭">×</button>
+    </header>
+    <div class="modal-body" id="modal-body"></div>
+    <footer class="modal-foot" id="modal-foot"></footer>
+  </div>
+</div>
+
+<div class="toast-root" id="toast-root" aria-live="polite"></div>
+
+<script src="./data.demo.js"></script>
+<script src="./app.js"></script>
+</body>
+</html>

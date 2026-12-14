@@ -1,0 +1,198 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "architecture",
+  "quality": "showcase",
+  "specification": {
+    "path": "/workspace/Tela-H3-Studio-2efhc3jc/manju-recut-console/.archify/architecture-module-deps-20261215-002218/candidate.json",
+    "sha256": "2fb888b13d33a885568e3e3b43ef85e1d57262e283680e229836c926fcd85c66",
+    "bytes": 5195
+  },
+  "artifact": {
+    "path": "/workspace/Tela-H3-Studio-2efhc3jc/manju-recut-console/docs/architecture/v3/01-module-dependencies.html",
+    "sha256": "b8fd03b34a103e1a9315f7175d0af84782fe6b863ef3eec0272034910c10ad92",
+    "bytes": 834588
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "/workspace/Tela-H3-Studio-2efhc3jc/manju-recut-console/.archify/architecture-module-deps-20261215-002218/review-2/01-module-dependencies.finalize.json",
+    "summaryReceipt": "/workspace/Tela-H3-Studio-2efhc3jc/manju-recut-console/.archify/architecture-module-deps-20261215-002218/review-2/01-module-dependencies.finalize-summary.json",
+    "browserCheckReceipt": "/workspace/Tela-H3-Studio-2efhc3jc/manju-recut-console/.archify/architecture-module-deps-20261215-002218/review-2/01-module-dependencies.browser-check.json"
+  },
+  "visualReview": "not-requested",
+  "durationMs": 3889,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  },
+  "visualReviewRecommendation": {
+    "action": "inspect-route-readability",
+    "signals": {
+      "resolvedCrossovers": 6
+    },
+    "reason": "Automated gates passed, but crossings or detours still need perceptual review before claiming visual quality.",
+    "affectedRoutes": {
+      "crossings": [
+        {
+          "left": {
+            "id": "m1-m4",
+            "from": "m1",
+            "to": "m4",
+            "label": "节点脚本注册",
+            "collectionIndex": 2,
+            "artifactIndex": 3
+          },
+          "right": {
+            "id": "m1-m5",
+            "from": "m1",
+            "to": "m5",
+            "label": "deliverables 声明",
+            "collectionIndex": 3,
+            "artifactIndex": 4
+          },
+          "point": [
+            120,
+            500
+          ],
+          "sharedNode": "m1"
+        },
+        {
+          "left": {
+            "id": "m1-m4",
+            "from": "m1",
+            "to": "m4",
+            "label": "节点脚本注册",
+            "collectionIndex": 2,
+            "artifactIndex": 3
+          },
+          "right": {
+            "id": "m3-m8",
+            "from": "m3",
+            "to": "m8",
+            "label": "",
+            "collectionIndex": 11,
+            "artifactIndex": 12
+          },
+          "point": [
+            106,
+            384
+          ]
+        },
+        {
+          "left": {
+            "id": "m1-m5",
+            "from": "m1",
+            "to": "m5",
+            "label": "deliverables 声明",
+            "collectionIndex": 3,
+            "artifactIndex": 4
+          },
+          "right": {
+            "id": "m3-m8",
+            "from": "m3",
+            "to": "m8",
+            "label": "",
+            "collectionIndex": 11,
+            "artifactIndex": 12
+          },
+          "point": [
+            120,
+            384
+          ]
+        },
+        {
+          "left": {
+            "id": "m5-m7",
+            "from": "m5",
+            "to": "m7",
+            "label": "ledger/血缘读",
+            "collectionIndex": 7,
+            "artifactIndex": 8
+          },
+          "right": {
+            "id": "m4-m8",
+            "from": "m4",
+            "to": "m8",
+            "label": "",
+            "collectionIndex": 12,
+            "artifactIndex": 13
+          },
+          "point": [
+            540,
+            650
+          ]
+        },
+        {
+          "left": {
+            "id": "m5-m7",
+            "from": "m5",
+            "to": "m7",
+            "label": "ledger/血缘读",
+            "collectionIndex": 7,
+            "artifactIndex": 8
+          },
+          "right": {
+            "id": "m7-m8",
+            "from": "m7",
+            "to": "m8",
+            "label": "",
+            "collectionIndex": 14,
+            "artifactIndex": 15
+          },
+          "point": [
+            568,
+            650
+          ],
+          "sharedNode": "m7"
+        },
+        {
+          "left": {
+            "id": "m4-m8",
+            "from": "m4",
+            "to": "m8",
+            "label": "",
+            "collectionIndex": 12,
+            "artifactIndex": 13
+          },
+          "right": {
+            "id": "m5-m8",
+            "from": "m5",
+            "to": "m8",
+            "label": "",
+            "collectionIndex": 13,
+            "artifactIndex": 14
+          },
+          "point": [
+            540,
+            664
+          ],
+          "sharedNode": "m8"
+        }
+      ],
+      "detours": [],
+      "truncated": false
+    },
+    "hints": [
+      "m1 → m4 and m1 → m5 cross next to m1: move node m4 or m5 so the two reach m1 from different sides (for example one level with it, one directly above or below it).",
+      "m1 → m4 crosses m3 → m8: move the node of whichever is a branch, return, or second entrance to the other side of the main path, so that relationship runs through an empty corridor.",
+      "m1 → m5 crosses m3 → m8: move the node of whichever is a branch, return, or second entrance to the other side of the main path, so that relationship runs through an empty corridor.",
+      "m5 → m7 crosses m4 → m8: move the node of whichever is a branch, return, or second entrance to the other side of the main path, so that relationship runs through an empty corridor.",
+      "m5 → m7 and m7 → m8 cross next to m7: move node m5 or m8 so the two reach m7 from different sides (for example one level with it, one directly above or below it).",
+      "m4 → m8 and m5 → m8 cross next to m8: move node m4 or m5 so the two reach m8 from different sides (for example one level with it, one directly above or below it)."
+    ],
+    "repair": "Trace these relationships at the desktop viewport. For Architecture, use references/architecture-layout-repair.md: reflow a blocked main path or tangled connected scene, and repair an isolated defect locally only when the surrounding composition is accepted. Preserve all semantic content and user-fixed geometry. Rerun finalize once after the edit."
+  }
+}

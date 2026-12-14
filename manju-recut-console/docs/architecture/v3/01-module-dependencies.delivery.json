@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "135335eb-8bbb-41b4-8c14-4510bd17ef1b",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "/workspace/Tela-H3-Studio-2efhc3jc/manju-recut-console/.archify/architecture-module-deps-20261215-002218/candidate.json",
+  "output": "/workspace/Tela-H3-Studio-2efhc3jc/manju-recut-console/docs/architecture/v3/01-module-dependencies.html",
+  "specification": {
+    "sha256": "2fb888b13d33a885568e3e3b43ef85e1d57262e283680e229836c926fcd85c66",
+    "bytes": 5195
+  },
+  "artifact": {
+    "sha256": "b8fd03b34a103e1a9315f7175d0af84782fe6b863ef3eec0272034910c10ad92",
+    "bytes": 834588
+  }
+}

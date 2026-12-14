@@ -2,3 +2,6 @@
 logs/
 dist/
 *.pid
+
+# 图表生成的工作目录（候选与中间回执）；交付物在 docs/architecture/v3/
+.archify/

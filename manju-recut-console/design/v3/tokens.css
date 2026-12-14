@@ -1,0 +1,112 @@
+/* design/v3/tokens.css
+ * 与 web/css/tokens.css 同源（D-11）：颜色/间距/圆角沿用，新增九态与镜槽四态两套命名空间。
+ * 除本文件 :root 外，其余样式不得出现颜色字面量。
+ */
+:root {
+  /* 表面与描边 */
+  --color-bg: #0b0d12;
+  --color-surface: #12151c;
+  --color-surface-2: #171b24;
+  --color-surface-3: #1d222d;
+  --color-line: #262d39;
+  --color-line-strong: #354052;
+  --color-overlay: rgba(11, 13, 18, 0.72);
+
+  /* 文字 */
+  --color-text: #e9edf5;
+  --color-text-dim: #a6afc1;
+  --color-text-mute: #6d7789;
+  --color-text-inverse: #0b0d12;
+
+  /* 语义色 */
+  --color-accent: #4d8dff;
+  --color-accent-soft: rgba(77, 141, 255, 0.14);
+  --color-ok: #2fbf85;
+  --color-ok-soft: rgba(47, 191, 133, 0.14);
+  --color-warn: #e8a33d;
+  --color-warn-soft: rgba(232, 163, 61, 0.14);
+  --color-err: #f0616d;
+  --color-err-soft: rgba(240, 97, 109, 0.14);
+
+  /* ── 九态（runner 节点，E4）：与镜槽四态严格隔离 ── */
+  --state-idle: #64748b;
+  --state-queued: #7c8ba5;
+  --state-running: #e8a33d;
+  --state-gated: #8b7bff;
+  --state-done: #2fbf85;
+  --state-fail: #f0616d;
+  --state-waived: #4aa3a3;
+  --state-stale: #c084fc;
+  --state-blocked: #ef4444;
+
+  /* ── 镜槽四态（生成候选，E16）：与九态交集为空 ── */
+  --slot-pending: #4b5563;
+  --slot-producing: #d97706;
+  --slot-passed: #2563eb;
+  --slot-selected: #059669;
+
+  /* 轨道色 */
+  --track-v01: #3a465e;
+  --track-kfn: #4d8dff;
+  --track-fx: #a06bff;
+  --track-trn: #2bb3c9;
+  --track-flt: #5b6678;
+  --track-narration: #c79a3e;
+  --track-bgm: #2f9e7e;
+  --track-beat: #e06a6a;
+
+  /* 间距 */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 32px;
+  --space-8: 44px;
+
+  /* 字号 */
+  --font-sans: "Inter", "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-md: 13px;
+  --text-lg: 15px;
+  --text-xl: 19px;
+  --text-2xl: 24px;
+
+  /* 圆角与阴影 */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-pill: 999px;
+  --shadow-panel: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 8px 24px rgba(0, 0, 0, 0.28);
+  --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.45);
+
+  /* 结构尺寸 */
+  --rail-width: 344px;
+  --nav-width: 208px;
+  --header-height: 56px;
+}
+
+/* 亮色主题：同一 token 集，只换表面/文字/描边；语义色与状态色保持不变（图例可迁移） */
+[data-theme="light"] {
+  --color-bg: #f3f5f9;
+  --color-surface: #ffffff;
+  --color-surface-2: #f7f9fc;
+  --color-surface-3: #eef1f7;
+  --color-line: #dde3ec;
+  --color-line-strong: #c3ccda;
+  --color-overlay: rgba(23, 27, 36, 0.42);
+
+  --color-text: #161b24;
+  --color-text-dim: #4a5464;
+  --color-text-mute: #7b8698;
+  --color-text-inverse: #ffffff;
+
+  --color-accent: #2f6fe4;
+  --color-accent-soft: rgba(47, 111, 228, 0.1);
+  --shadow-panel: 0 1px 2px rgba(16, 24, 40, 0.06), 0 4px 12px rgba(16, 24, 40, 0.04);
+  --shadow-pop: 0 12px 32px rgba(16, 24, 40, 0.16);
+}

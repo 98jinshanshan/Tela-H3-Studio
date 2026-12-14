@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "f67953a4-c2b6-4b1b-8f20-7c56809b92e8",
+  "status": "current",
+  "command": "deliver",
+  "type": "workflow",
+  "input": "/workspace/Tela-H3-Studio-2efhc3jc/manju-recut-console/.archify/workflow-pipeline-41-20261215-002218/candidate.json",
+  "output": "/workspace/Tela-H3-Studio-2efhc3jc/manju-recut-console/docs/architecture/v3/02-pipeline-41-dag.html",
+  "specification": {
+    "sha256": "f959a5a8f253e134e06107624b831d5a564771de2c975048d6214181bd834994",
+    "bytes": 11258
+  },
+  "artifact": {
+    "sha256": "29f25dc58e805f0976647fa6620455408777cc265b64f7c817da19c9ebaf6936",
+    "bytes": 876793
+  }
+}

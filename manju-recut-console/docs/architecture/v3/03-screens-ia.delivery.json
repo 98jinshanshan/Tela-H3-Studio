@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "894d32a3-0c77-4c41-9128-8f850e3fc0b0",
+  "status": "current",
+  "command": "deliver",
+  "type": "tree",
+  "input": "/workspace/Tela-H3-Studio-2efhc3jc/manju-recut-console/.archify/tree-screens-ia-20261215-002218/candidate.json",
+  "output": "/workspace/Tela-H3-Studio-2efhc3jc/manju-recut-console/docs/architecture/v3/03-screens-ia.html",
+  "specification": {
+    "sha256": "e77cac9e9db338cbe4e0a53459da3841e3abf76c71665350174dbf648e49f99a",
+    "bytes": 5180
+  },
+  "artifact": {
+    "sha256": "6035044f486e875613ee8486853858956f169bc434f4c9279e077595cf878be7",
+    "bytes": 872389
+  }
+}

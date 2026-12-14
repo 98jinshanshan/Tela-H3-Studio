@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "tree",
+  "quality": "showcase",
+  "specification": {
+    "path": "/workspace/Tela-H3-Studio-2efhc3jc/manju-recut-console/.archify/tree-screens-ia-20261215-002218/candidate.json",
+    "sha256": "e77cac9e9db338cbe4e0a53459da3841e3abf76c71665350174dbf648e49f99a",
+    "bytes": 5180
+  },
+  "artifact": {
+    "path": "/workspace/Tela-H3-Studio-2efhc3jc/manju-recut-console/docs/architecture/v3/03-screens-ia.html",
+    "sha256": "6035044f486e875613ee8486853858956f169bc434f4c9279e077595cf878be7",
+    "bytes": 872389
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "/workspace/Tela-H3-Studio-2efhc3jc/manju-recut-console/docs/architecture/v3/03-screens-ia.finalize.json",
+    "summaryReceipt": "/workspace/Tela-H3-Studio-2efhc3jc/manju-recut-console/docs/architecture/v3/03-screens-ia.finalize-summary.json",
+    "browserCheckReceipt": "/workspace/Tela-H3-Studio-2efhc3jc/manju-recut-console/docs/architecture/v3/03-screens-ia.browser-check.json"
+  },
+  "visualReview": "not-requested",
+  "durationMs": 3176,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}

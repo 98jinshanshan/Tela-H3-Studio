@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "architecture",
+  "quality": "showcase",
+  "specification": {
+    "path": "/workspace/Tela-H3-Studio-2efhc3jc/manju-recut-console/.archify/architecture-runtime-boundary-20261215-002218/candidate.json",
+    "sha256": "aff988a5175b767a2afc2722acfa6d44f778e3fa0eac1f9eaf00a96ecf43491e",
+    "bytes": 4404
+  },
+  "artifact": {
+    "path": "/workspace/Tela-H3-Studio-2efhc3jc/manju-recut-console/docs/architecture/v3/04-runtime-boundary.html",
+    "sha256": "560d1a0fe857df093e1f19cda79055a24e412f4cd8f99ba4050eb92452ccdb2a",
+    "bytes": 817420
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "/workspace/Tela-H3-Studio-2efhc3jc/manju-recut-console/docs/architecture/v3/04-runtime-boundary.finalize.json",
+    "summaryReceipt": "/workspace/Tela-H3-Studio-2efhc3jc/manju-recut-console/docs/architecture/v3/04-runtime-boundary.finalize-summary.json",
+    "browserCheckReceipt": "/workspace/Tela-H3-Studio-2efhc3jc/manju-recut-console/docs/architecture/v3/04-runtime-boundary.browser-check.json"
+  },
+  "visualReview": "not-requested",
+  "durationMs": 3405,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}
