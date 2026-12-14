@@ -74,6 +74,15 @@ python3 tools/make_package.py     # → dist/manju-recut-console-0.1.0.zip（含
 python3 -m unittest discover -s tests -p "test_*.py"
 ```
 
+S8 交付门禁（四项判据阈值 100%，退出码非 0 即拦）：
+
+```bash
+python3 tools/s8_audit.py                        # S8-01 追溯 / S8-02 文档 / S8-03 监控 / S8-04 回流
+python3 tools/watchdog.py --url http://127.0.0.1:17920   # 健康探针，退出码 0/1/3 即告警级别
+```
+
+判据口径见 `docs/TRACEABILITY.md`、`docs/API_CONTRACT.md`、`docs/MONITORING.md`、`docs/DEFECT_BACKFLOW.md`。
+
 ## 目录
 
 ```
@@ -81,7 +90,7 @@ manju-recut-console/
 ├── launcher.py         依赖检查 / 日志 / PID / 前台长驻
 ├── start.sh start.bat stop.sh   一键启动与停止（Windows / Linux / macOS）
 ├── config.json         host / port / 日志目录 / tela 入口与地址
-├── console_server.py   标准库 HTTP：11 个 GET + 4 个 POST（队列透传 + 进程控制）
+├── console_server.py   标准库 HTTP：10 个 GET + 4 个 POST（队列透传 + 进程控制）
 ├── recut/
 │   ├── store.py        路径解析 / 原子写 / mtime 快照（路径穿越防线）
 │   ├── timeline.py     屏 6 聚合 + 镜槽四态 + at/target→V01 落点解析
@@ -93,11 +102,12 @@ manju-recut-console/
 │   ├── tela_process.py 外部 tela 真实进程控制（spawn / 存活 / 停止 / 日志）
 │   └── config.py       config.json + 环境变量配置
 ├── web/                屏 6 单页前端
-├── tools/              make_demo_project / gen_bgm_features / make_package
-├── tests/              80 条 unittest（含只读 mtime 与真实子进程生命周期）
+├── tools/              make_demo_project / gen_bgm_features / make_package / s8_audit / watchdog
+├── tests/              93 条 unittest（含只读 mtime、真实子进程生命周期、S8 门禁与告警探针）
 ├── data/demo/          演示项目（14 剪段 / 12 镜 / 7 幕 / 3 条 BGM 段）
 ├── third_party/tela_studio/  借用片段（含来源行号）
-└── docs/               ARCHITECTURE / BORROWED / AUDIO_TRACKS / S1_DECISIONS / REAL_ENGINE
+└── docs/               ARCHITECTURE / API_CONTRACT / TRACEABILITY / MONITORING /
+                        DEFECT_BACKFLOW / BORROWED / AUDIO_TRACKS / S1_DECISIONS / REAL_ENGINE
 ```
 
 ## 已实现 / 未实现
