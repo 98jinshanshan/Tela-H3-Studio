@@ -1003,3 +1003,61 @@ test('Phase 2 UI layout framework, hwbar, log auto-collapse, watch-prompt, cut-d
   vm.runInContext("applyUploadedFile('swapVid',{path:'/v10.mp4',url:'/u/v10.mp4',orig_name:'v10.mp4',meta:{duration:10.0}});",f.context);
   assert.equal(vm.runInContext("state.swap.startSec",f.context),4.5);
 });
+
+test('model download source route selector persists via /api/settings and syncs download modals',async()=>{
+  const f=await fixture();
+  const html=read('studio/static/index.html');
+  for(const tok of [
+    'id="mgrDownloadSource"',
+    'id="cfgDownloadSource"',
+    'value="auto"',
+    'value="hf_mirror"',
+    'value="huggingface"',
+    'value="modelscope"',
+  ]){
+    assert.ok(html.includes(tok),`missing download route control: ${tok}`);
+  }
+  const forms=new Map();
+  const getEl=id=>{
+    if(!forms.has(id)) forms.set(id,{
+      value:'auto',checked:false,textContent:'',innerHTML:'',dataset:{},
+      classList:{toggle(){},add(){},remove(){},contains:()=>false},
+      querySelector:()=>({before(){}}),querySelectorAll:()=>[],
+    });
+    return forms.get(id);
+  };
+  const calls=[];
+  f.context.document.getElementById=getEl;
+  f.context.document.querySelectorAll=()=>[];
+  f.context.document.querySelector=()=>({after(){}});
+  f.context.window.addEventListener=()=>{};
+  f.context.setTimeout=()=>{}; f.context.clearTimeout=()=>{};
+  f.context.fetch=async(url,opts)=>{
+    const body=opts?.body?JSON.parse(opts.body):null;
+    calls.push({url,body});
+    if(url==='/api/settings') return{ok:true,json:async()=>({ok:true,config:{model_download_source:body.model_download_source}})};
+    if(url==='/api/download-models') return{ok:true,json:async()=>({ok:true,download_source:body.download_source})};
+    if(url==='/api/download-bundle') return{ok:true,json:async()=>({ok:true,queued_models:1,download_source:body.download_source})};
+    return{ok:true,json:async()=>({ok:true})};
+  };
+  const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  f.context.I18n=f.i18n;
+  vm.runInContext(script,f.context);
+  vm.runInContext("appStatus={config:{models_dir:'D:/Models',model_download_source:'auto'},env:{}};startTaskWatch=()=>{};",f.context);
+
+  await vm.runInContext("onModelDownloadSourceChange('huggingface')",f.context);
+  assert.equal(getEl('mgrDownloadSource').value,'huggingface');
+  assert.equal(getEl('cfgDownloadSource').value,'huggingface');
+  assert.equal(vm.runInContext("appStatus.config.model_download_source",f.context),'huggingface');
+  assert.deepEqual(calls[0],{url:'/api/settings',body:{model_download_source:'huggingface'}});
+
+  await vm.runInContext("downloadSingleModel('dit_singularity_int8')",f.context);
+  assert.deepEqual(calls[1],{url:'/api/download-models',body:{model_ids:['dit_singularity_int8'],download_source:'huggingface'}});
+
+  getEl('mgrDirInput').value='D:/Models';
+  getEl('mgrDownloadSource').value='hf_mirror';
+  await vm.runInContext("downloadSelectedBundle()",f.context);
+  assert.equal(calls[2].url,'/api/download-bundle');
+  assert.equal(calls[2].body.download_source,'hf_mirror');
+  assert.equal(getEl('cfgDownloadSource').value,'hf_mirror');
+});

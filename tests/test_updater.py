@@ -33,6 +33,7 @@ def _make_valid_release_zip(dst: Path, version_tag: str = "0.3.7", extra_files: 
         "启动Tela创作中台.bat": b"@echo off\r\ntitle Tela Studio\r\n",
         "studio/__init__.py": b"",
         "studio/app.py": f'STUDIO_VERSION = "{version_tag}"\n'.encode("utf-8"),
+        "studio/fast_hf_downloader.py": (ROOT / "studio/fast_hf_downloader.py").read_bytes(),
         "studio/h3_prompt_skill.py": (ROOT / "studio/h3_prompt_skill.py").read_bytes(),
         "studio/skills/h3-prompt-writing/SKILL.md": (ROOT / "studio/skills/h3-prompt-writing/SKILL.md").read_bytes(),
         "studio/skills/h3-prompt-writing/references/base-en.txt": (

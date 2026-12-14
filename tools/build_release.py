@@ -47,6 +47,7 @@ REQUIRED_IN_ZIP = (
     "启动Tela创作中台.bat",
     "studio/__init__.py",
     "studio/app.py",
+    "studio/fast_hf_downloader.py",
     "studio/h3_prompt_skill.py",
     "studio/skills/h3-prompt-writing/SKILL.md",
     "studio/skills/h3-prompt-writing/references/base-en.txt",

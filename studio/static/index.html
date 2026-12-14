@@ -3783,6 +3783,20 @@
         <div id="mgrExtraDirsList" style="display:flex;flex-direction:column;gap:6px;"></div>
       </div>
 
+      <!-- Model Download Source Route (Persisted in studio_config.json) -->
+      <div style="border:1px solid var(--line);border-radius:11px;padding:12px 14px;background:var(--soft);display:flex;flex-direction:column;gap:8px;">
+        <div class="lbl" style="margin:0;">
+          <span>模型下载源路由</span>
+          <span class="sub">单源仅尝试所选源，失败请手动切源或改回自动</span>
+        </div>
+        <select id="mgrDownloadSource" onchange="onModelDownloadSourceChange(this.value)" style="background:var(--surface);">
+          <option value="auto">自动智能（魔搭 → HF-Mirror → HuggingFace 官方）</option>
+          <option value="hf_mirror">HF-Mirror 国内镜像（仅单源，失败需手动切源）</option>
+          <option value="huggingface">HuggingFace 官方直连（仅单源，失败需手动切源）</option>
+          <option value="modelscope">ModelScope 魔搭直连（仅单源，失败需手动切源）</option>
+        </select>
+      </div>
+
       <!-- 4 Playstyle Cards (2x2) -->
       <div>
         <div class="lbl" style="margin-bottom:8px;">
@@ -3930,6 +3944,18 @@
             <button type="button" class="btn btn-sm btn-blue" onclick="addExtraModelDir('cfgExtraDirInput')">添加目录</button>
           </div>
           <div id="cfgExtraDirsList" style="display:flex;flex-direction:column;gap:6px;"></div>
+        </div>
+        <div>
+          <div class="lbl">
+            <span>模型下载源路由</span>
+            <span class="sub">单源仅尝试所选源，失败请手动切源或改回自动</span>
+          </div>
+          <select id="cfgDownloadSource">
+            <option value="auto">自动智能（魔搭 → HF-Mirror → HuggingFace 官方）</option>
+            <option value="hf_mirror">HF-Mirror 国内镜像（仅单源，失败需手动切源）</option>
+            <option value="huggingface">HuggingFace 官方直连（仅单源，失败需手动切源）</option>
+            <option value="modelscope">ModelScope 魔搭直连（仅单源，失败需手动切源）</option>
+          </select>
         </div>
         <div class="g2" style="align-items:start;">
           <div>
@@ -12242,6 +12268,7 @@ function renderModelManager() {
     `<button class="pill" onclick="document.getElementById('mgrDirInput').value='${esc(d.default_dir.replace(/\\/g,'\\\\'))}'">${esc(d.drive)} 剩余 ${d.free_gb}G</button>`
   ).join('');
   renderExtraModelDirs();
+  syncModelDownloadSourceSelects(appStatus?.config?.model_download_source || 'auto');
 
   // Resolve exact catalog IDs for current precision & playstyles (v0.5.11+ unlocks NVFP4-AWQ on Ampere/Ada sm_86+)
   const download = modelDownloadTask || appStatus?.task;
@@ -12528,14 +12555,56 @@ async function runStorageDedup(scope = 'uploads') {
   }
 }
 
+const MODEL_DOWNLOAD_SOURCE_NAMES = {
+  auto: '自动智能',
+  hf_mirror: 'HF-Mirror 国内镜像',
+  huggingface: 'HuggingFace 官方直连',
+  modelscope: 'ModelScope 魔搭直连'
+};
+
+function normalizeModelDownloadSource(rawVal) {
+  const v = String(rawVal || 'auto').trim().toLowerCase();
+  return Object.hasOwn(MODEL_DOWNLOAD_SOURCE_NAMES, v) ? v : 'auto';
+}
+
+function syncModelDownloadSourceSelects(rawVal) {
+  const clean = normalizeModelDownloadSource(rawVal);
+  ['mgrDownloadSource', 'cfgDownloadSource'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = clean;
+  });
+}
+
+async function onModelDownloadSourceChange(rawVal) {
+  const clean = normalizeModelDownloadSource(rawVal);
+  const prev = normalizeModelDownloadSource(appStatus?.config?.model_download_source || 'auto');
+  syncModelDownloadSourceSelects(clean);
+  try {
+    const res = await apiJson('/api/settings', {
+      method: 'POST',
+      body: JSON.stringify({ model_download_source: clean })
+    });
+    if (appStatus?.config) appStatus.config.model_download_source = res?.config?.model_download_source || clean;
+    toast(`已保存模型下载源路由：${MODEL_DOWNLOAD_SOURCE_NAMES[clean]}`);
+  } catch (err) {
+    syncModelDownloadSourceSelects(prev);
+    toast(err.message);
+  }
+}
+
 async function downloadSelectedBundle() {
   const path = document.getElementById('mgrDirInput').value.trim() || appStatus?.config?.models_dir || '';
   if (!path) return toast('请先填写或选择模型存放目录');
+  const dlSource = normalizeModelDownloadSource(
+    document.getElementById('mgrDownloadSource')?.value || appStatus?.config?.model_download_source || 'auto'
+  );
   try {
     const res = await apiJson('/api/download-bundle', {
       method: 'POST',
-      body: JSON.stringify({ path, precision: mgrPrec, playstyles: [...mgrPkgs] })
+      body: JSON.stringify({ path, precision: mgrPrec, playstyles: [...mgrPkgs], download_source: dlSource })
     });
+    if (appStatus?.config) appStatus.config.model_download_source = res.download_source || dlSource;
+    syncModelDownloadSourceSelects(res.download_source || dlSource);
     closeModal('modelsModal');
     startTaskWatch();
     toast(`已加入下载队列 (${res.queued_models} 项模型)`);
@@ -12543,8 +12612,16 @@ async function downloadSelectedBundle() {
 }
 
 async function downloadSingleModel(id) {
+  const dlSource = normalizeModelDownloadSource(
+    document.getElementById('mgrDownloadSource')?.value || appStatus?.config?.model_download_source || 'auto'
+  );
   try {
-    await apiJson('/api/download-models', { method: 'POST', body: JSON.stringify({ model_ids: [id] }) });
+    const res = await apiJson('/api/download-models', {
+      method: 'POST',
+      body: JSON.stringify({ model_ids: [id], download_source: dlSource })
+    });
+    if (appStatus?.config) appStatus.config.model_download_source = res.download_source || dlSource;
+    syncModelDownloadSourceSelects(res.download_source || dlSource);
     const modal = document.getElementById('modelsModal');
     if (modal.classList.contains('open')) {
       modal.querySelector('.modal-f').before(document.getElementById('taskBanner'));
@@ -12743,6 +12820,7 @@ function fillSettingsModal() {
   if (glEl) glEl.value = String(c.gpu_limit || 0);
   const cfEl = document.getElementById('cfgComfyFallback');
   if (cfEl) cfEl.checked = c.comfyui_fallback !== false;
+  syncModelDownloadSourceSelects(c.model_download_source || 'auto');
   renderExtraModelDirs();
   const ffSt = document.getElementById('cfgFfmpegStatus');
   if (ffSt) {
@@ -12954,7 +13032,8 @@ async function saveSettings() {
       llm_model: document.getElementById('cfgLlmModel').value.trim(),
       llm_auto_analyze: document.getElementById('cfgLlmAuto').checked,
       auto_check_update: document.getElementById('cfgAutoCheckUpdate')?.checked !== false,
-      update_mirror: (document.getElementById('cfgUpdateMirror')?.value || '').trim()
+      update_mirror: (document.getElementById('cfgUpdateMirror')?.value || '').trim(),
+      model_download_source: normalizeModelDownloadSource(document.getElementById('cfgDownloadSource')?.value || 'auto')
     };
     if (Number.isInteger(mcpPortRaw) && mcpPortRaw >= 1024 && mcpPortRaw <= 65535) {
       payload.mcp_lan_port = mcpPortRaw;

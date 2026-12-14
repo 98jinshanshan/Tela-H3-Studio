@@ -242,8 +242,8 @@ MODEL_CATALOG: list[dict[str, Any]] = [
         "desc": "魔搭阿里云直连！远景人脸与动态还原极强；小显存亦可通过 Tela 分块流式运行（需足额内存）。",
         "ms_repo": "zhouwenbin1994/Minimax-h3_Singularity_ref2va_Pruned_v1.3_int8",
         "ms_path": "Minimax-h3_Singularity_ref2va_Pruned_v1.3_int8.safetensors",
-        "hf_repo": None,
-        "hf_path": None,
+        "hf_repo": "WarmBloodAban/Minimax-h3_Singularity",
+        "hf_path": "Minimax-h3_Singularity_ref2va_Pruned_v1.3_int8.safetensors",
     },
     {
         "id": "dit_ref2va_int8",
