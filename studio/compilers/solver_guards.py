@@ -290,6 +290,7 @@ def evaluate_vram_and_window(
     vram_budget_mode: str = "recommended",
     vram_budget_custom_gb: float = 0.0,
     tela_version: str = "",
+    refiner_host: bool = False,
 ) -> dict[str, Any]:
     """L4 + L5 real-VRAM planner: single-pass by default across 6GB~96GB GPUs using adaptive 50-block streaming
     (--vram-budget + --qkv-chunk auto + --preload-codecs off on <=13.5GB); supports manual Low/Recommended/High/Custom
@@ -297,6 +298,8 @@ def evaluate_vram_and_window(
     mp_val = (max(256, width) * max(256, height)) / 1_000_000.0
     dur = max(0.5, frames / 24.0) if not is_image else 1.0
     resident_wt_gb = estimate_resident_weight_gb(ckpt_precision, dit_quant)
+    if refiner_host:
+        resident_wt_gb = max(1.0, round(resident_wt_gb - 1.2, 1))
     n_beats = max(1, int(prompt_beats or 1))
 
     safe_vram_gb = compute_safe_vram_gb(vram_total_gb, vram_free_gb)
@@ -462,7 +465,15 @@ def _enrich_vram_plan_policy(vplan: dict[str, Any], cmd: list[str]) -> None:
         return
     flags: list[str] = []
     i = 0
-    tracked = {"--vram-budget", "--qkv-chunk", "--preload-codecs", "--gpu-limit", "--ram-budget", "--spill-dir"}
+    tracked = {
+        "--vram-budget",
+        "--qkv-chunk",
+        "--preload-codecs",
+        "--gpu-limit",
+        "--ram-budget",
+        "--spill-dir",
+        "--refiner-residency",
+    }
     while i < len(cmd):
         tok = str(cmd[i])
         if tok in tracked and i + 1 < len(cmd):
@@ -551,6 +562,13 @@ _GUARDED_CLI_FLAGS = {
     "--latent-upscaler",
     "--dial",
     "--spark-reblock-reuse",
+    "--dub",
+    "--extend",
+    "--guidance",
+    "--slg",
+    "--refiner-residency",
+    "--metadata",
+    "--from",
 }
 
 
@@ -734,6 +752,8 @@ _READINESS_CONFLICTS = {
     "latent_upscaler_ckpt_missing", "controlnet_ckpt_missing",
     "relayvsr_x4_requires_0520", "latent_upscaler_requires_0520",
     "controlnet_requires_0520", "dial_requires_0520",
+    "dub_requires_tela_0521", "extend_requires_tela_0521",
+    "guidance_requires_tela_0521", "slg_requires_tela_0521",
     "attn_fp8_requires_ada",
 }
 

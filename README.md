@@ -2,7 +2,7 @@
 
 [![Language: English | 简体中文 | 繁體中文](https://img.shields.io/badge/Language-EN%20%7C%20%E7%AE%80%E4%BD%93%20%7C%20%E7%B9%81%E9%AB%94-blue)](#language-support--多语言支持)
 [![Release: v0.5.0](https://img.shields.io/badge/Release-v0.5.0-2563EB)](https://github.com/panxxpan/Tela-H3-Studio/releases)
-[![Engine: tela v0.5.20 / main](https://img.shields.io/badge/Best%20Engine-tela%20v0.5.20%20%2F%20main-10B981)](https://github.com/sfumato-ai/tela/releases)
+[![Engine: tela v0.5.21 / main](https://img.shields.io/badge/Best%20Engine-tela%20v0.5.21%20%2F%20main-10B981)](https://github.com/sfumato-ai/tela/releases)
 
 **English** | [简体中文](./README.zh-CN.md) | [Changelog](./CHANGELOG.md)
 
@@ -25,6 +25,10 @@ Tela Studio is an unofficial local web workbench for [sfumato-ai/tela](https://g
 
 ## What's New in v0.5.0
 
+- **Full `sfumato-ai/tela v0.5.21` Kernel Adaptation (`BEST_TELA_VERSION = "0.5.21"`)**:
+  - Lossless `-c:v copy` Video-to-Audio dubbing (`--dub`) & seamless multi-frame video+audio continuation (`--extend [:frames][:at=idx][:no-audio][:soft]`) submodes in Video workspace;
+  - Composable base-H3 guidance (`--guidance` & `--slg`), host text-refiner residency (`--refiner-residency host`, saving ~1.5 GiB VRAM on LoRA renders), and reproducible render metadata (`--metadata embed|sidecar|none`);
+  - Direct loading of unpruned Comfy-Org H3 checkpoints (`minimax_h3_{fl2va,ref2va}_{bf16,int8_convrot}`) via load-time rank-8 AdaLN projection, `tela doctor --json` CUDA kernel-image diagnostics (`kernel_image_ok`), and Windows non-ASCII safe-path staging for `--dub`/`--extend`/`--from`.
 - **Full-Stack Clean Architecture Refactoring**:
   - **Backend Layered Decomposition**: Decomposed the 16,668-line `studio/app.py` monolith into a strictly unidirectional layered architecture (`studio/core`, `studio/catalog`, `studio/schemas`, `studio/runtime`, `studio/compilers`, `studio/services`, `studio/routes`) behind a 199-line backward-compatible `studio/app.py` facade, featuring composable Pydantic mixins, a `DEPRECATED_FIELD_ALIASES` schema migrator, and `TASK_REGISTRY`.
   - **Frontend Native ES Modules**: Decomposed the 14,065-line HTML monolith into a 3,450-line HTML shell (`studio/static/index.html`) + 3 modular CSS stylesheets + 11 zero-build Native ES Modules (`core`, `components`, `workspaces`, `modals`) with `StudioStore` transaction batching, a 3-guard `BindingEngine`, keyed `AbortController` preview cancellation, `<script type="importmap">`, and `/static/` `Cache-Control: no-cache`.
@@ -155,7 +159,7 @@ Tela Studio is an unofficial local web workbench for [sfumato-ai/tela](https://g
 - **Disk Space**: 40 GB+ free space for models (4-bit Qwen3-VL & Viggle INT4 cut footprint roughly in half; existing ComfyUI models can be reused read-only via zero-space discovery in **Settings** / **Models**).
 - **System Memory**: On machines with 32 GB RAM or less, set a 45–65 GB Windows page file on SSD. Tela Studio reads real available commit memory and VRAM for live OOM protection.
 - **Python**: Python 3.9+ (portable Python 3.12 is downloaded automatically on first launch if missing).
-- **Tela Engine**: Download `tela-windows-x86_64-cu134.zip` (CUDA 13+ drivers) or `tela-windows-x86_64-cu128.zip` from [tela Releases](https://github.com/sfumato-ai/tela/releases) (or build upstream `main` for native **RelayVSR** / **SeedVR2** upscaling) and extract it. Best compatible with **tela v0.5.20 / main** (backward compatible with `v0.5.1+` via automatic L0 version gating).
+- **Tela Engine**: Download `tela-windows-x86_64-cu134.zip` (CUDA 13+ drivers) or `tela-windows-x86_64-cu128.zip` from [tela Releases](https://github.com/sfumato-ai/tela/releases) (or build upstream `main` for native **RelayVSR** / **SeedVR2** upscaling) and extract it. Best compatible with **tela v0.5.21 / main** (backward compatible with `v0.5.1+` via automatic L0 version gating).
 
 ## Installation
 

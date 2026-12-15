@@ -566,7 +566,7 @@ class AntiRepetitionAndReleaseV041Tests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         self.assertEqual(studio_app.STUDIO_VERSION, "0.5.0")
         self.assertEqual(studio_app.RECOMMENDED_TELA_VERSION, "0.5.1")
-        self.assertEqual(studio_app.BEST_TELA_VERSION, "0.5.20")
+        self.assertEqual(studio_app.BEST_TELA_VERSION, "0.5.21")
         bat_txt = (root / "启动Tela创作中台.bat").read_text(encoding="utf-8")
         self.assertIn("Tela Studio v0.5.0", bat_txt)
         for loc in ("en.json", "zh-CN.json", "zh-TW.json"):
@@ -656,9 +656,11 @@ class ReleaseV043AndTela058Tests(unittest.TestCase):
         caps_0519 = studio_app.compute_tela_capabilities("0.5.19")
         self.assertTrue(caps_0519["recommend_upgrade_best"])
         caps_0520 = studio_app.compute_tela_capabilities("0.5.20")
-        self.assertFalse(caps_0520["recommend_upgrade_best"])
+        self.assertTrue(caps_0520["recommend_upgrade_best"])
         self.assertTrue(caps_0520["turing_sm75"])
         self.assertTrue(caps_0520["latent_upscaler"])
+        caps_0521 = studio_app.compute_tela_capabilities("0.5.21")
+        self.assertFalse(caps_0521["recommend_upgrade_best"])
 
         caps_051 = studio_app.compute_tela_capabilities("0.5.1")
         self.assertFalse(caps_051["needs_upgrade"])

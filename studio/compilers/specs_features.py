@@ -34,7 +34,7 @@ from studio.core.hardware_doctor import (
     compute_vram_budget_flags,
     tela_version_at_least,
 )
-from studio.model_registry import resolve_model_cli_spec, scan_models_directory
+from studio.model_registry import inspect_safetensors_header, resolve_model_cli_spec, scan_models_directory
 
 
 def resolve_auto_checkpoint_and_lora(
@@ -2140,18 +2140,215 @@ def _resolve_guide_mp(
     return "" if abs(num - 0.23) < 1e-6 else f"{num:g}"
 
 
+def _build_extend_cli_spec(
+    extend_clip: str,
+    *,
+    extend_frames: int = 0,
+    extend_at: int | None = None,
+    extend_no_audio: bool = False,
+    extend_soft: bool = False,
+) -> str:
+    """Formats `--extend <path>[:<frames>][:at=<idx>][:no-audio][:soft]` for tela v0.5.21+."""
+    clip = (extend_clip or "").strip()
+    if not clip:
+        return ""
+    spec = clip
+    ef = int(extend_frames or 0)
+    if ef > 0:
+        spec += f":{ef}"
+    if extend_at is not None:
+        spec += f":at={int(extend_at)}"
+    if extend_no_audio:
+        spec += ":no-audio"
+    if extend_soft:
+        spec += ":soft"
+    return spec
+
+
+def _is_resolved_ckpt_unpruned(
+    effective_ckpt: str,
+    scan: dict[str, Any],
+    *,
+    gpu_cc: int = 0,
+) -> bool:
+    """Checks whether the resolved DiT checkpoint is an unpruned Comfy-Org checkpoint (rank-8 projection)."""
+    ck = (effective_ckpt or "").strip()
+    if not ck:
+        return False
+    ck_norm = ck.replace("\\", "/").casefold()
+    ck_base = Path(ck).name.casefold()
+    for d in scan.get("available_dit") or []:
+        fn = str(d.get("filename") or "").replace("\\", "/").casefold()
+        ap = str(d.get("abs_path") or "").replace("\\", "/").casefold()
+        if ck_norm in (fn, ap) or (ck_base and ck_base == Path(fn).name.casefold()):
+            return bool(d.get("is_unpruned", False))
+    p = Path(ck)
+    if p.is_file():
+        return bool(
+            app_attr("inspect_safetensors_header", inspect_safetensors_header)(
+                p, gpu_cc=gpu_cc, allow_unpruned_adaln=True
+            ).get("is_unpruned_adaln", False)
+        )
+    return False
+
+
+def _build_v0521_inference_flags(
+    req: Any,
+    *,
+    cfg: dict[str, Any],
+    doc: dict[str, Any],
+    conflicts: list[dict[str, Any]],
+    tela_caps: dict[str, Any],
+    eff_cfg: float,
+    use_window: bool = False,
+    controlnet_active: bool = False,
+) -> tuple[list[str], dict[str, str]]:
+    """Builds `--guidance`, `--slg`, `--refiner-residency`, and `--metadata` flags + L1/L2/L3 guards."""
+    flags: list[str] = []
+    tela_ver = str(doc.get("tela_version") or "")
+
+    raw_guidance = (getattr(req, "guidance", "") or "").strip()
+    guidance_active = bool(raw_guidance) and raw_guidance.lower() not in ("off", "none", "linear")
+    raw_slg = (getattr(req, "slg", "") or "").strip()
+    slg_active = bool(raw_slg) and raw_slg.lower() not in ("off", "none")
+
+    if guidance_active:
+        if not tela_caps.get("guidance", False):
+            _add_conflict(
+                conflicts,
+                cid="guidance_requires_tela_0521",
+                layer="L1",
+                severity="error",
+                hard=True,
+                message=f"组合引导 (`--guidance`) 需 tela v0.5.21+（当前为 tela {tela_ver or '未知'}）。",
+                fix_label="关闭组合引导",
+                fix_patch={"guidance": "off"},
+            )
+        if float(eff_cfg) <= 1.0:
+            _add_conflict(
+                conflicts,
+                cid="guidance_requires_cfg_gt1",
+                layer="L3",
+                severity="error",
+                hard=True,
+                message="--guidance 组合引导仅在 CFG > 1.0 时生效（当前 CFG ≤ 1.0，引擎会直接拒绝）。",
+                fix_label="关闭组合引导",
+                fix_patch={"guidance": "off"},
+            )
+        flags += ["--guidance", raw_guidance]
+
+    if slg_active:
+        if not tela_caps.get("slg", False):
+            _add_conflict(
+                conflicts,
+                cid="slg_requires_tela_0521",
+                layer="L1",
+                severity="error",
+                hard=True,
+                message=f"跳层引导 (`--slg`) 需 tela v0.5.21+（当前为 tela {tela_ver or '未知'}）。",
+                fix_label="关闭 SLG",
+                fix_patch={"slg": ""},
+            )
+        if controlnet_active:
+            _add_conflict(
+                conflicts,
+                cid="slg_controlnet_mutex",
+                layer="L3",
+                severity="error",
+                hard=True,
+                message="--slg 跳层引导与 --controlnet 互斥（跳过层无残差可注入）。",
+                fix_label="关闭 SLG",
+                fix_patch={"slg": ""},
+            )
+        flags += ["--slg", raw_slg]
+
+    if (guidance_active or slg_active) and use_window:
+        _add_conflict(
+            conflicts,
+            cid="guidance_window_mutex",
+            layer="L3",
+            severity="error",
+            hard=True,
+            message="--guidance / --slg 仅支持单次整段直出，不支持分窗滑窗渲染。",
+            fix_label="关闭引导",
+            fix_patch={"guidance": "off", "slg": ""},
+        )
+
+    res_mode = (getattr(req, "refiner_residency", "auto") or "auto").strip().lower()
+    eff_residency = "auto"
+    if res_mode == "host":
+        if tela_caps.get("refiner_residency", False):
+            ram_mode = str(cfg.get("ram_budget_mode") or "auto").strip().lower()
+            try:
+                ram_gb = float(cfg.get("ram_budget_custom_gb") or 0.0)
+            except (TypeError, ValueError):
+                ram_gb = 0.0
+            if ram_mode == "custom" and 0.0 < ram_gb <= 2.0:
+                _add_conflict(
+                    conflicts,
+                    cid="refiner_host_low_ram_budget",
+                    layer="L3",
+                    severity="error",
+                    hard=True,
+                    message=f"细化器主机驻留 (`--refiner-residency host`) 约需 1.5 GiB 系统内存，当前自定义 RAM 预算仅 {ram_gb:g} GiB（≤2 GiB）过紧。",
+                    fix_label="切回自动驻留 (auto)",
+                    fix_patch={"refiner_residency": "auto"},
+                )
+            flags += ["--refiner-residency", "host"]
+            eff_residency = "host"
+        else:
+            _add_conflict(
+                conflicts,
+                cid="refiner_residency_requires_0521",
+                layer="L2",
+                severity="warn",
+                hard=False,
+                message=f"`--refiner-residency host` 需 tela v0.5.21+（当前为 tela {tela_ver or '未知'}），本次将忽略该参数。",
+                fix_label="切回自动驻留",
+                fix_patch={"refiner_residency": "auto"},
+            )
+
+    meta_mode = (getattr(req, "metadata_mode", "embed") or "embed").strip().lower()
+    eff_metadata = "embed"
+    if meta_mode in ("sidecar", "none"):
+        if tela_caps.get("metadata", False):
+            flags += ["--metadata", meta_mode]
+            eff_metadata = meta_mode
+        else:
+            _add_conflict(
+                conflicts,
+                cid="metadata_mode_requires_0521",
+                layer="L2",
+                severity="warn",
+                hard=False,
+                message=f"`--metadata {meta_mode}` 需 tela v0.5.21+（当前为 tela {tela_ver or '未知'}），本次将忽略该参数。",
+                fix_label="切回默认内嵌",
+                fix_patch={"metadata_mode": "embed"},
+            )
+
+    return flags, {
+        "guidance": raw_guidance if guidance_active else "",
+        "slg": raw_slg if slg_active else "",
+        "refiner_residency": eff_residency,
+        "metadata_mode": eff_metadata,
+    }
+
+
 __all__ = [
     "GUIDE_MP_CARTOON",
     "_TEXT_QUANT_COMPAT_PRECISIONS",
     "_auto_split_latent_steps",
     "_build_controlnet_cli_args",
+    "_build_extend_cli_spec",
     "_build_latent_upscaler_cli_spec",
     "_build_mask_cli_spec",
     "_build_upscaler_cli_spec",
+    "_build_v0521_inference_flags",
     "_compute_pipeline_stage_sizes",
     "_format_lora_spec",
     "_has_audio_slice_suffix",
     "_infer_default_total_steps",
+    "_is_resolved_ckpt_unpruned",
     "_normalize_extra_loras",
     "_normalize_shots_payload",
     "_parse_dial_entries",

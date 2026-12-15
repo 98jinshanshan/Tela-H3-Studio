@@ -29,9 +29,9 @@ import {
   renderUpscaleDrops, syncImgField, syncInpaintField, syncUpscaleField,
 } from './image-upscale.js';
 import {
-  _shotBaseName, aiVideoPrompt, applyFieldHighlights, drawSig, enforceManualFoolproofing,
-  onVidDurPreset, setSwapEngine, setVidSubmode, syncBeginnerRecipeSelect, syncSwapField,
-  syncVidField, toggleExpertOverride, updateBeginnerSyncBanner,
+  _shotBaseName, aiVideoPrompt, applyFieldHighlights, clearVidDub, clearVidExtend, drawSig,
+  enforceManualFoolproofing, onVidDurPreset, setSwapEngine, setVidSubmode, syncBeginnerRecipeSelect,
+  syncExtendField, syncSwapField, syncVidField, toggleExpertOverride, updateBeginnerSyncBanner,
 } from './video-swap.js';
 import {
   applyMetaParamsToWorkspace, extractLastFrameToVideo, syncGalleryForCompletedTask,
@@ -273,6 +273,12 @@ export function applyRecipe(id, opts = {}) {
   const wm = p.window_mode || 'auto';
   _pqSetVal('pvWinMode', wm);
   document.getElementById('pvWinManualRow').classList.toggle('hidden', wm !== 'manual');
+  const gNorm = String(p.guidance ?? '').trim();
+  _pqSetVal('pvGuidance', (gNorm && !['off', 'none'].includes(gNorm.toLowerCase())) ? gNorm : '');
+  const sNorm = String(p.slg ?? '').trim();
+  _pqSetVal('pvSlg', (sNorm && !['off', 'none'].includes(sNorm.toLowerCase())) ? sNorm : '');
+  if (isCustom || p.refiner_residency != null) _pqSetVal('pvRefinerRes', p.refiner_residency || 'auto');
+  if (isCustom || p.metadata_mode != null) _pqSetVal('pvMetaMode', p.metadata_mode || 'embed');
 
   if (p.text_encoder) {
     const teSel = document.getElementById('pvTextEnc');
@@ -280,6 +286,13 @@ export function applyRecipe(id, opts = {}) {
   }
   const preserveCanvas = opts.preserveCanvas !== undefined ? !!opts.preserveCanvas : !!r.builtin;
   if (!preserveCanvas) {
+    if (p.video_submode && ['standard', 'multiref', 'fl2va', 'inpaint', 'shots', 'extend', 'dub'].includes(p.video_submode)) {
+      setVidSubmode(p.video_submode);
+    }
+    if (p.extend_frames != null || p.extendFrames != null) syncExtendField('frames', p.extend_frames ?? p.extendFrames);
+    if (p.extend_at !== undefined || p.extendAt !== undefined) syncExtendField('at', p.extend_at ?? p.extendAt ?? '');
+    if (p.extend_no_audio != null || p.extendNoAudio != null) syncExtendField('noAudio', !!(p.extend_no_audio ?? p.extendNoAudio));
+    if (p.extend_soft != null || p.extendSoft != null) syncExtendField('soft', !!(p.extend_soft ?? p.extendSoft));
     if (p.size) {
       const pair = _parseSizePairJs(p.size, 2560);
       if (pair) { state.video.customW = pair[0]; state.video.customH = pair[1]; }
@@ -327,6 +340,10 @@ export async function saveCurrentAsRecipe() {
     spark_min_rows: document.getElementById('pvMinRows').value ? Number(document.getElementById('pvMinRows').value) : null,
     step_cache: document.getElementById('pvStepCache').value,
     window_mode: document.getElementById('pvWinMode').value,
+    guidance: document.getElementById('pvGuidance')?.value?.trim() || '',
+    slg: document.getElementById('pvSlg')?.value?.trim() || '',
+    refiner_residency: document.getElementById('pvRefinerRes')?.value || 'auto',
+    metadata_mode: document.getElementById('pvMetaMode')?.value || 'embed',
     text_encoder: document.getElementById('pvTextEnc').value,
     expert_override: !!expertOverride,
     aspect: state.video.aspect, mp: state.video.mp, seconds: state.video.seconds,
@@ -437,6 +454,15 @@ function _pqSharedLatentUpscaleFields(st) {
   };
 }
 
+function _pqSharedV0521Fields(pfx, isPro) {
+  return {
+    guidance: isPro ? (document.getElementById(pfx + 'Guidance')?.value?.trim() || '') : '',
+    slg: isPro ? (document.getElementById(pfx + 'Slg')?.value?.trim() || '') : '',
+    refiner_residency: isPro ? (document.getElementById(pfx + 'RefinerRes')?.value || 'auto') : 'auto',
+    metadata_mode: isPro ? (document.getElementById(pfx + 'MetaMode')?.value || 'embed') : 'embed',
+  };
+}
+
 function _pqBuildSwapPayload(forSubmit = false) {
   const isPro = mode === 'pro';
   const clipDur = state.swap.durMode === 'preview_5s' ? 5.0 : (state.swap.vidMeta?.duration || 15.0);
@@ -499,6 +525,7 @@ function _pqBuildSwapPayload(forSubmit = false) {
     controlnet_start: numOr(state.swap.controlStart, 0.0),
     controlnet_end: numOr(state.swap.controlEnd, 1.0),
     dials: isPro ? _serializeDials('swap') : [],
+    ..._pqSharedV0521Fields('ps', isPro),
     extra_args: isPro ? document.getElementById('psExtra').value : '',
     expert_override: isPro && expertOverride
   };
@@ -531,7 +558,7 @@ function _pqBuildUpscalePayload() {
   };
 }
 
-function _pqBuildVideoPayload() {
+function _pqBuildVideoPayload(forSubmit = false) {
   const isPro = mode === 'pro';
   const vsub = state.video.submode || 'standard';
   const isShotsRefmod = vsub === 'shots' && state.video.shotsMode === 'refmod';
@@ -539,6 +566,8 @@ function _pqBuildVideoPayload() {
   const carrySampling = isPro || !!activeRecipeId || state.video.proCustomized;
   const dwdVal = carrySampling ? (document.getElementById('pvDwd')?.value || '') : '';
   const ckptVal = isPro ? (document.getElementById('pvCkpt')?.value || 'auto') : (dwdVal ? (document.getElementById('pvCkpt')?.value || 'auto') : 'auto');
+  const rawExtAt = isPro ? String(state.video.extendAt ?? '').trim() : '';
+  const parsedExtAt = rawExtAt !== '' ? Number(rawExtAt) : NaN;
   const cleanShots = vsub === 'shots'
     ? (state.video.shots || []).map(sh => {
         const copy = { prompt: String(sh.prompt || ''), seconds: Number(sh.seconds) || 5, chain: sh.chain !== false };
@@ -594,13 +623,19 @@ function _pqBuildVideoPayload() {
     audio_file: state.video.audioMode === 'custom_file' ? state.video.audioPath : '',
     canvas_path: vsub === 'inpaint' ? state.video.canvasPath : '',
     mask_path: vsub === 'inpaint' ? state.video.maskPath : '',
+    dub_video: vsub === 'dub' ? (state.video.dubPath || (forSubmit ? '' : '<dub_video>')) : '',
+    extend_clip: vsub === 'extend' ? (state.video.extendPath || (forSubmit ? '' : '<extend_clip>')) : '',
+    extend_frames: vsub === 'extend' ? Math.max(0, Math.round(numOr(state.video.extendFrames, 0))) : 0,
+    extend_at: (vsub === 'extend' && Number.isFinite(parsedExtAt)) ? Math.round(parsedExtAt) : null,
+    extend_no_audio: vsub === 'extend' ? !!state.video.extendNoAudio : false,
+    extend_soft: vsub === 'extend' ? !!state.video.extendSoft : false,
     mask_invert: vsub === 'inpaint' ? !!state.video.maskInvert : false,
     mask_grow: vsub === 'inpaint' ? Math.round(numOr(state.video.maskGrow, 0)) : 0,
     mask_feather: vsub === 'inpaint' ? Math.round(numOr(state.video.maskFeather, 0)) : 0,
     denoise: vsub === 'inpaint' ? (Number(state.video.denoise) || 0.85) : 0.85,
     diff_diffusion: vsub === 'inpaint' ? (state.video.diffDiffusion || 'auto') : 'auto',
     facefix: vsub === 'inpaint' ? !!state.video.facefix : false,
-    refmods: (vsub !== 'shots' || isShotsRefmod) ? _normalizeRefmodItems(state.video.refmods) : [],
+    refmods: (vsub !== 'dub' && (vsub !== 'shots' || isShotsRefmod)) ? _normalizeRefmodItems(state.video.refmods) : [],
     shots: cleanShots,
     shots_follow_first: state.video.shotsFollowFirst !== false,
     shots_split_export: !!state.video.shotsSplitExport,
@@ -637,6 +672,7 @@ function _pqBuildVideoPayload() {
     controlnet_start: numOr(state.video.controlStart, 0.0),
     controlnet_end: numOr(state.video.controlEnd, 1.0),
     dials: isPro ? _serializeDials('video') : [],
+    ..._pqSharedV0521Fields('pv', isPro),
     extra_args: isPro ? document.getElementById('pvExtra').value : '',
     expert_override: isPro && expertOverride
   };
@@ -677,6 +713,7 @@ function _pqBuildImagePayload() {
     ..._pqSharedUpscaleFields(state.image),
     color_match: state.image.colorMatch || 'off',
     dials: isPro ? _serializeDials('image') : [],
+    ..._pqSharedV0521Fields('pi', isPro),
     extra_args: isPro ? document.getElementById('piExtra').value : '',
     expert_override: isPro && expertOverride
   };
@@ -702,6 +739,8 @@ function _pqValidateVideo() {
     if (!state.video.canvasPath) return '局部重绘模式请先上传原视频底板 (--canvas)';
     if (state.video.facefix && !state.video.maskPath) return '开启局部精修 (--facefix) 请同时上传黑白遮罩 (--mask)';
   }
+  if (vsub === 'extend' && !state.video.extendPath) return '视频续写模式请先上传前续视频片段 (--extend)';
+  if (vsub === 'dub' && !state.video.dubPath) return '无损配音模式请先上传待配音原视频 (--dub)';
   if (vsub === 'shots') {
     if (!(state.video.shots || []).some(s => (s.prompt || '').trim())) return '请至少填写第 1 镜的分镜提示词';
   } else if (!state.video.prompt.trim()) {
@@ -836,6 +875,21 @@ function _pqPatchLatentUpscaler(kind, px, patch) {
   if (patch.latent_upscaler_scale != null) { _pqSetVal(px + 'LuScaleSel', String(patch.latent_upscaler_scale)); syncLatentUpscale(kind, 'scaleSel', patch.latent_upscaler_scale); }
 }
 
+function _pqPatchV0521Fields(px, patch) {
+  if (patch.guidance != null) {
+    const g = String(patch.guidance).trim();
+    _pqSetVal(px + 'Guidance', (g.toLowerCase() === 'off' || g.toLowerCase() === 'none') ? '' : g);
+    if (px === 'pv') state.video.proCustomized = true;
+  }
+  if (patch.slg != null) {
+    const s = String(patch.slg).trim();
+    _pqSetVal(px + 'Slg', (s.toLowerCase() === 'off' || s.toLowerCase() === 'none') ? '' : s);
+    if (px === 'pv') state.video.proCustomized = true;
+  }
+  if (patch.refiner_residency != null) _pqSetVal(px + 'RefinerRes', String(patch.refiner_residency || 'auto'));
+  if (patch.metadata_mode != null) _pqSetVal(px + 'MetaMode', String(patch.metadata_mode || 'embed'));
+}
+
 export async function applyFixPatch(patch) {
   if (!patch || typeof patch !== 'object') return;
   if (patch.recipe_id) {
@@ -897,6 +951,13 @@ export async function applyFixPatch(patch) {
     }
     if (patch.audio_mode != null) syncVidField('audio', patch.audio_mode);
     if (patch.video_submode != null) setVidSubmode(patch.video_submode);
+    if (patch.extend_soft != null) syncExtendField('soft', !!patch.extend_soft);
+    if (patch.extend_frames != null) syncExtendField('frames', patch.extend_frames);
+    if ('extend_at' in patch) syncExtendField('at', patch.extend_at ?? '');
+    if (patch.extend_no_audio != null) syncExtendField('noAudio', !!patch.extend_no_audio);
+    if (patch.dub_video === '') clearVidDub();
+    if (patch.extend_clip === '') clearVidExtend();
+    _pqPatchV0521Fields('pv', patch);
     _pqPatchChainedUpscaler('video', patch, true);
     _pqPatchLatentUpscaler('video', 'pv', patch);
     if (patch.controlnet != null) syncControlField('video', 'controlnet', patch.controlnet);
@@ -960,6 +1021,7 @@ export async function applyFixPatch(patch) {
     if (patch.control_media != null && !patch.control_media) clearControlMedia('swap');
     if (Array.isArray(patch.dials)) { state.swap.dials = []; renderDialList('swap'); }
     if (patch.spark_reblock_reuse != null) syncSparkReblockReuse('swap', patch.spark_reblock_reuse);
+    _pqPatchV0521Fields('ps', patch);
     if (patch.extra_args != null) _pqSetVal('psExtra', patch.extra_args);
   } else {
     if (patch.aspect != null) syncImgField('aspect', patch.aspect);
@@ -980,6 +1042,7 @@ export async function applyFixPatch(patch) {
     ].forEach(([k, id]) => { if (patch[k] != null) _pqSetVal(id, patch[k]); });
     updateImgEngineBadge();
     _pqPatchChainedUpscaler('image', patch, true);
+    _pqPatchV0521Fields('pi', patch);
     if (patch.extra_args != null) _pqSetVal('piExtra', patch.extra_args);
   }
   if (!(task === 'video' && aiVidPromptFailed)) toast('已一键修复参数冲突');
@@ -1425,6 +1488,7 @@ export function _historyParamsTableHtml(params) {
   const keys = [
     'checkpoint', 'lora', 'lora_strength', 'swap_engine', 'video_submode', 'aspect', 'mp', 'megapixels',
     'seconds', 'duration_mode', 'sampler', 'steps', 'cfg', 'seed', 'out_name',
+    'guidance', 'slg', 'refiner_residency', 'metadata_mode', 'extend_frames', 'extend_soft',
     'upscaler', 'scale', 'quant', 'detail', 'interval', 'color_fix', 'batch_size', 'overlap', 'tile', 'tile_overlap', 'noise',
   ];
   const rows = [];

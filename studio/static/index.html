@@ -337,6 +337,8 @@
           <button class="seg-item" data-val="fl2va" onclick="setVidSubmode('fl2va')">首尾帧</button>
           <button class="seg-item" data-val="inpaint" onclick="setVidSubmode('inpaint')">局部重绘</button>
           <button class="seg-item" data-val="shots" onclick="setVidSubmode('shots')">故事板</button>
+          <button class="seg-item" data-val="extend" onclick="setVidSubmode('extend')">视频续写</button>
+          <button class="seg-item" data-val="dub" onclick="setVidSubmode('dub')">无损配音</button>
         </div>
         <div class="sub" id="bVidSubmodeHint" style="margin-bottom:8px;">适用：纯文生视频，或单张参考图延展生成（I2VA）。</div>
         <div id="bv-std-box">
@@ -400,6 +402,24 @@
             <button type="button" class="btn btn-sm" onclick="triggerStoryboardDetectCuts()">识别视频切镜</button>
             <button type="button" class="btn btn-sm" onclick="importShotsJsonDialog()">导入 JSON</button>
             <button type="button" class="btn btn-sm btn-blue hidden" id="bBtnConcatShots" onclick="concatRenderedShots()">拼接已出分镜</button>
+          </div>
+        </div>
+        <div id="bv-ext-box" class="stack hidden" style="gap:8px;">
+          <div class="drop" id="bVidExtendDrop" onclick="pickFile('vidExtend')">
+            <div style="font-weight:600;">前续视频片段 (--extend)</div>
+            <div class="sub">上传已有 MP4 / MOV 视频，无缝续写后续剧情与声音</div>
+          </div>
+          <div class="inp-ctrl-row">
+            <label>锚定帧数 <input type="number" class="mono" id="bvExtFrames" value="0" min="0" step="1" style="width:64px;" title="0 = 自动对齐 5+17k" oninput="syncExtendField('frames', this.value)" /></label>
+            <label style="display:flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" id="bvExtNoAudio" onchange="syncExtendField('noAudio', this.checked)" /> 跳过原声 (:no-audio)</label>
+            <label style="display:flex;align-items:center;gap:4px;cursor:pointer;color:var(--blue);font-weight:600;"><input type="checkbox" id="bvExtSoft" onchange="syncExtendField('soft', this.checked)" /> 软引导 (:soft)</label>
+          </div>
+          <div class="sub">0 = 自动对齐 5+17k；开启 :soft 支持任意帧数与 --latent-upscaler。</div>
+        </div>
+        <div id="bv-dub-box" class="stack hidden" style="gap:8px;">
+          <div class="drop" id="bVidDubDrop" onclick="pickFile('vidDub')">
+            <div style="font-weight:600;">待配音原视频 (--dub)</div>
+            <div class="sub">无损 -c:v copy 复用原视频画面，跳过 Video VAE 解码并合成 32kHz 立体声</div>
           </div>
         </div>
         <div id="bVidRefmodWrap" style="margin-top:8px;">
@@ -796,6 +816,13 @@
 <!-- WORKSPACE B: PRO MODE (ORDERED PIPELINE + SAVED RECIPES + AI HELPERS)     -->
 <!-- ========================================================================= -->
 <main class="hidden" id="proView">
+  <datalist id="h3GuidancePresets">
+    <option value="zero-star"></option>
+    <option value="zero-star:zero-init"></option>
+    <option value="zero-star,tcfg,norm=1.0"></option>
+    <option value="apg"></option>
+    <option value="tcfg"></option>
+  </datalist>
   <aside class="p-rail" id="proRail"></aside>
   <div class="p-layout">
   <div class="stack">
@@ -938,6 +965,8 @@
             <button class="seg-item" data-val="fl2va" onclick="setVidSubmode('fl2va')">首尾帧</button>
             <button class="seg-item" data-val="inpaint" onclick="setVidSubmode('inpaint')">局部重绘</button>
             <button class="seg-item" data-val="shots" onclick="setVidSubmode('shots')">故事板</button>
+            <button class="seg-item" data-val="extend" onclick="setVidSubmode('extend')">视频续写</button>
+            <button class="seg-item" data-val="dub" onclick="setVidSubmode('dub')">无损配音</button>
           </div>
           <div class="sub" id="pVidSubmodeHint" style="margin:-4px 0 2px;">适用：纯文生视频，或单张参考图延展生成（I2VA）。</div>
           <div id="pv-std-box">
@@ -1000,6 +1029,32 @@
               <button type="button" class="btn btn-sm" onclick="triggerStoryboardDetectCuts()">识别视频切镜</button>
               <button type="button" class="btn btn-sm" onclick="importShotsJsonDialog()">导入 JSON</button>
               <button type="button" class="btn btn-sm btn-blue hidden" id="pBtnConcatShots" onclick="concatRenderedShots()">拼接已出分镜</button>
+            </div>
+          </div>
+          <div id="pv-ext-box" class="stack hidden" style="gap:8px;">
+            <div class="drop" id="pVidExtendDrop" onclick="pickFile('vidExtend')">
+              <div style="font-weight:600;">前续视频片段 (--extend)</div>
+              <div class="sub">上传已有 MP4 / MOV 视频，无缝续写后续剧情与声音</div>
+            </div>
+            <div class="g2">
+              <div>
+                <div class="lbl">锚定帧数 (0 = 自动对齐 5+17k)</div>
+                <input type="number" class="mono" id="pvExtFrames" value="0" min="0" step="1" oninput="syncExtendField('frames', this.value)" />
+              </div>
+              <div>
+                <div class="lbl">注入位置 (:at)</div>
+                <input type="number" class="mono" id="pvExtAt" step="1" placeholder="默认 0 (负数如 -39 桥接结尾)" oninput="syncExtendField('at', this.value)" />
+              </div>
+            </div>
+            <div class="inp-ctrl-row">
+              <label style="display:flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" id="pvExtNoAudio" onchange="syncExtendField('noAudio', this.checked)" /> 跳过原声 (:no-audio)</label>
+              <label style="display:flex;align-items:center;gap:4px;cursor:pointer;color:var(--blue);font-weight:600;"><input type="checkbox" id="pvExtSoft" onchange="syncExtendField('soft', this.checked)" /> 软引导 (:soft · 兼容任意帧数与 --latent-upscaler)</label>
+            </div>
+          </div>
+          <div id="pv-dub-box" class="stack hidden" style="gap:8px;">
+            <div class="drop" id="pVidDubDrop" onclick="pickFile('vidDub')">
+              <div style="font-weight:600;">待配音原视频 (--dub)</div>
+              <div class="sub">无损 -c:v copy 复用原视频画面，跳过 Video VAE 解码并合成 32kHz 立体声</div>
             </div>
           </div>
           <div id="pVidRefmodWrap">
@@ -1319,6 +1374,38 @@
               </select>
             </div>
           </div>
+          <details class="fold" id="pvAdv0521Fold">
+            <summary>高级引导、显存驻留与元数据 (v0.5.21+)</summary>
+            <div class="stack" style="gap:8px;margin-top:9px;">
+              <div class="g2">
+                <div>
+                  <div class="lbl">组合引导 (--guidance · 需 CFG &gt; 1)</div>
+                  <input type="text" class="mono" list="h3GuidancePresets" id="pvGuidance" placeholder="留空关闭，如 zero-star,tcfg,norm=1.0" oninput="markProCustom && markProCustom();schedulePreview()" />
+                </div>
+                <div>
+                  <div class="lbl">跳层引导 SLG (--slg)</div>
+                  <input type="text" class="mono" id="pvSlg" placeholder="留空关闭，如 7,8,9:scale=2.5:range=0.1..0.5" oninput="markProCustom && markProCustom();schedulePreview()" />
+                </div>
+              </div>
+              <div class="g2">
+                <div>
+                  <div class="lbl">精炼器驻留 (--refiner-residency)</div>
+                  <select id="pvRefinerRes" onchange="schedulePreview()">
+                    <option value="auto">auto (自动驻留)</option>
+                    <option value="host">host (移至内存 · 省 ~1.5G 显存)</option>
+                  </select>
+                </div>
+                <div>
+                  <div class="lbl">成片元数据 (--metadata)</div>
+                  <select id="pvMetaMode" onchange="schedulePreview()">
+                    <option value="embed">embed (默认内嵌 · 支持 --from 复现)</option>
+                    <option value="sidecar">sidecar (独立 .json 侧车)</option>
+                    <option value="none">none (不写入 · 纯净导出)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </details>
           <div class="g2">
             <div>
               <div class="lbl">附加 CLI 参数（可选，重复受保护项将提示）</div>
@@ -1786,6 +1873,38 @@
             <label style="display:flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="psKeepBg" checked onchange="updateSwapCustomPreview()" /> 保留原背景与光影</label>
             <label style="display:flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="pSwapTurn" onchange="syncSwapField('turn', this.checked)" /> 角色图是三视图</label>
           </div>
+          <details class="fold" id="psAdv0521Fold">
+            <summary>高级引导、显存驻留与元数据 (v0.5.21+)</summary>
+            <div class="stack" style="gap:8px;margin-top:9px;">
+              <div class="g2">
+                <div>
+                  <div class="lbl">组合引导 (--guidance · 需 CFG &gt; 1)</div>
+                  <input type="text" class="mono" list="h3GuidancePresets" id="psGuidance" placeholder="留空关闭，如 zero-star,tcfg,norm=1.0" oninput="markProCustom && markProCustom();schedulePreview()" />
+                </div>
+                <div>
+                  <div class="lbl">跳层引导 SLG (--slg)</div>
+                  <input type="text" class="mono" id="psSlg" placeholder="留空关闭，如 7,8,9:scale=2.5:range=0.1..0.5" oninput="markProCustom && markProCustom();schedulePreview()" />
+                </div>
+              </div>
+              <div class="g2">
+                <div>
+                  <div class="lbl">精炼器驻留 (--refiner-residency)</div>
+                  <select id="psRefinerRes" onchange="schedulePreview()">
+                    <option value="auto">auto (自动驻留)</option>
+                    <option value="host">host (移至内存 · 省 ~1.5G 显存)</option>
+                  </select>
+                </div>
+                <div>
+                  <div class="lbl">成片元数据 (--metadata)</div>
+                  <select id="psMetaMode" onchange="schedulePreview()">
+                    <option value="embed">embed (默认内嵌 · 支持 --from 复现)</option>
+                    <option value="sidecar">sidecar (独立 .json 侧车)</option>
+                    <option value="none">none (不写入 · 纯净导出)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </details>
           <div class="g2">
             <div>
               <div class="lbl">自定义参考掩码 (--ref-mask，可选)</div>
@@ -2108,6 +2227,38 @@
               <span class="sub mono" id="pImgCustomSizeLbl">1536x2720 · 4.18MP</span>
             </div>
           </div>
+          <details class="fold" id="piAdv0521Fold">
+            <summary>高级引导、显存驻留与元数据 (v0.5.21+)</summary>
+            <div class="stack" style="gap:8px;margin-top:9px;">
+              <div class="g2">
+                <div>
+                  <div class="lbl">组合引导 (--guidance · 需 CFG &gt; 1)</div>
+                  <input type="text" class="mono" list="h3GuidancePresets" id="piGuidance" placeholder="留空关闭，如 zero-star,tcfg,norm=1.0" oninput="markProCustom && markProCustom();schedulePreview()" />
+                </div>
+                <div>
+                  <div class="lbl">跳层引导 SLG (--slg)</div>
+                  <input type="text" class="mono" id="piSlg" placeholder="留空关闭，如 7,8,9:scale=2.5:range=0.1..0.5" oninput="markProCustom && markProCustom();schedulePreview()" />
+                </div>
+              </div>
+              <div class="g2">
+                <div>
+                  <div class="lbl">精炼器驻留 (--refiner-residency)</div>
+                  <select id="piRefinerRes" onchange="schedulePreview()">
+                    <option value="auto">auto (自动驻留)</option>
+                    <option value="host">host (移至内存 · 省 ~1.5G 显存)</option>
+                  </select>
+                </div>
+                <div>
+                  <div class="lbl">成片元数据 (--metadata)</div>
+                  <select id="piMetaMode" onchange="schedulePreview()">
+                    <option value="embed">embed (默认内嵌 · 支持 --from 复现)</option>
+                    <option value="sidecar">sidecar (独立 .json 侧车)</option>
+                    <option value="none">none (不写入 · 纯净导出)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </details>
           <div class="g3">
             <div><div class="lbl">CFG (1.0=关)</div><input type="number" class="mono" id="piCfg" value="1.0" step="0.5" min="1.0" max="7.0" oninput="updateCli()" /></div>
             <div><div class="lbl">随机种子 (-1随机)</div><input type="number" class="mono" id="piSeed" value="-1" oninput="updateCli()" /></div>

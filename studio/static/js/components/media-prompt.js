@@ -182,7 +182,7 @@ export function pickFile(target) {
   const isShotRm = target.startsWith('shotRefmod:');
   inp.multiple = (target === 'vidMulti' || target === 'imgRef' || target === 'swapExtra' || target === 'refmodSrc' || isShotRm);
   if (target === 'comfyJson') inp.accept = '.json,application/json';
-  else if (target === 'swapVid' || target === 'vidCanvas' || target === 'vidDetectCuts') inp.accept = 'video/*';
+  else if (target === 'swapVid' || target === 'vidCanvas' || target === 'vidDetectCuts' || target === 'vidExtend' || target === 'vidDub') inp.accept = '.mp4,.mov,.mkv,.webm,.avi,video/*';
   else if (target === 'vidMask') inp.accept = 'image/*,video/*';
   else if (target === 'vidAudio') inp.accept = '.wav,.mp3,.m4a,.flac,.ogg,audio/*';
   else if (target === 'upscaleInput' || target === 'vidControl' || target === 'swapControl') inp.accept = 'image/*,video/*';
@@ -210,7 +210,7 @@ export function classifyDroppedFile(f) {
 export function acceptDroppedFile(target, f) {
   const kind = classifyDroppedFile(f);
   if (target === 'comfyJson') return kind === 'json' ? '' : '请拖入工作流配置文件';
-  if (target === 'swapVid' || target === 'vidCanvas' || target === 'vidDetectCuts') return kind === 'video' ? '' : '该上传框仅支持视频文件';
+  if (target === 'swapVid' || target === 'vidCanvas' || target === 'vidDetectCuts' || target === 'vidExtend' || target === 'vidDub') return kind === 'video' ? '' : '该上传框仅支持视频文件';
   if (target === 'vidAudio') return kind === 'audio' ? '' : '该上传框仅支持音频文件';
   if (target === 'vidMask' || target === 'upscaleInput' || target === 'vidControl' || target === 'swapControl') return (kind === 'image' || kind === 'video') ? '' : '该上传框仅支持图片或视频文件';
   if (target === 'vidMulti' || target === 'refmodSrc' || target.startsWith('shotRefmod:')) return (kind === 'image' || kind === 'video' || kind === 'audio') ? '' : '请拖入图片或音视频文件';
@@ -441,6 +441,13 @@ export function applyUploadedFile(target, d) {
   } else if (target === 'vidMask') {
     state.video.maskPath = d.path; state.video.maskUrl = d.url; state.video.maskName = d.orig_name;
     invokeAction('renderInpaintDrops', 'video');
+  } else if (target === 'vidExtend') {
+    state.video.extendPath = d.path; state.video.extendUrl = d.url; state.video.extendName = d.orig_name; state.video.extendMeta = d.meta || null;
+    invokeAction('renderVidDrops');
+    applySuggestedMediaAspect('video', d.meta, '');
+  } else if (target === 'vidDub') {
+    state.video.dubPath = d.path; state.video.dubUrl = d.url; state.video.dubName = d.orig_name; state.video.dubMeta = d.meta || null;
+    invokeAction('renderVidDrops');
   } else if (target === 'imgCanvas') {
     state.image.canvasPath = d.path; state.image.canvasUrl = d.url; state.image.canvasName = d.orig_name;
     invokeAction('renderInpaintDrops', 'image');

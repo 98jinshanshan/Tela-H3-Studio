@@ -10,6 +10,7 @@ from typing import Any
 
 from studio.catalog.definitions import MODEL_CATALOG
 from studio.catalog.headers import (
+    _parse_ver_tuple,
     _read_safetensors_header,
     _tela_supports_ampere_nvfp4,
     inspect_controlnet_header,
@@ -121,6 +122,8 @@ def scan_models_directory(
 ) -> dict[str, Any]:
     """Scans primary + read-only fallback roots recursively for valid H3 checkpoints, LoRAs, RefMods, Text Encoders, and VAEs."""
     ampere_nvfp4_ok = _tela_supports_ampere_nvfp4(tela_version)
+    parsed_ver = _parse_ver_tuple(tela_version)
+    unpruned_ok = parsed_ver is not None and parsed_ver >= (0, 5, 21)
     search_roots = _collect_search_roots(models_dir, extra_roots)
     result: dict[str, Any] = {
         "models_dir": str(models_dir) if models_dir else "",
@@ -206,7 +209,7 @@ def scan_models_directory(
                         if not ch["valid"]:
                             continue
                     elif item["category"] == "diffusion_models":
-                        h = inspect_safetensors_header(p, gpu_cc=gpu_cc)
+                        h = inspect_safetensors_header(p, gpu_cc=gpu_cc, allow_unpruned_adaln=unpruned_ok)
                         if not h["is_tela_compatible"]:
                             continue
                     elif item["category"] == "text_encoders":
@@ -264,7 +267,7 @@ def scan_models_directory(
                     if folder_rel.lower() in seen_dit_keys:
                         continue
                     rel_name = folder_rel if key_name in seen_dit else rel_sub
-                h = inspect_safetensors_header(p, gpu_cc=gpu_cc)
+                h = inspect_safetensors_header(p, gpu_cc=gpu_cc, allow_unpruned_adaln=unpruned_ok)
                 if not h.get("is_h3_family", False):
                     continue
                 if "viggle" in key_name or "remake" in key_name:
@@ -288,6 +291,7 @@ def scan_models_directory(
                     "role": role,
                     "precision": h["precision"],
                     "compatible": h["is_tela_compatible"],
+                    "is_unpruned": bool(h.get("is_unpruned_adaln", False)),
                     "reason": h["reason"],
                     "from_fallback": is_fb,
                     "folder": folder_sub,
@@ -304,7 +308,12 @@ def scan_models_directory(
     prec_order = {"nvfp4": 0, "int4": 1, "int8": 2, "bf16": 3} if gpu_cc >= 120 else {"int4": 0, "int8": 1, "bf16": 2, "nvfp4": 9}
     role_order = {"ref2va": 0, "fl2va": 1, "remake_swap": 2, "remake_edit": 3, "general": 4, "image": 5}
     result["available_dit"].sort(
-        key=lambda d: (role_order.get(d["role"], 9), prec_order.get(d["precision"], 9), d["filename"].lower())
+        key=lambda d: (
+            role_order.get(d["role"], 9),
+            prec_order.get(d["precision"], 9),
+            1 if d.get("is_unpruned") else 0,
+            d["filename"].lower(),
+        )
     )
 
     # 3. Scan loras/ recursively across nested subfolders without writing hardlinks into ComfyUI loras/ root

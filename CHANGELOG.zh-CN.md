@@ -8,6 +8,14 @@
 
 ## v0.5.0（2026-12-15）
 
+### 全量适配 `sfumato-ai/tela v0.5.21` 内核（`BEST_TELA_VERSION = "0.5.21"`）
+- **无损视频配音（`--dub`）与多帧音画无缝续写（`--extend`）**：
+  - 视频工作区新增无损 `-c:v copy` 视频配音（`--dub`）与多帧音画无缝续写（`--extend [:frames][:at=idx][:no-audio][:soft]`）子模式，并配套完整的 L1/L3 能力校验与互斥拦截。
+- **组合引导、精炼器主机内存驻留与可复现元数据**：
+  - 支持基础 H3 组合引导（`--guidance` 与 `--slg`）、精炼器主机内存驻留（`--refiner-residency host`，LoRA 推理约省 1.5 GiB 显存）及可复现成片元数据策略（`--metadata embed|sidecar|none`）。
+- **未剪枝 Comfy-Org 原版 H3 权重直连、诊断与安全路径中转**：
+  - 通过加载期 rank-8 AdaLN 投影直接兼容未剪枝 Comfy-Org 原版 H3 权重（`minimax_h3_{fl2va,ref2va}_{bf16,int8_convrot}`），接入 `tela doctor --json` CUDA kernel-image 自检（`kernel_image_ok`），并为 `--dub`/`--extend`/`--from` 补齐 Windows 非 ASCII 安全路径中转。
+
 ### 全栈清晰分层架构重构（后端单向分层架构 & 前端零构建原生 ES Modules）
 - **后端严格单向分层拆解（`studio/core`、`studio/catalog`、`studio/schemas`、`studio/runtime`、`studio/compilers`、`studio/services`、`studio/routes`）**：
   - 将 16,668 行的 `studio/app.py` 单体拆解为严格单向依赖的分层模块，并保留 199 行向后兼容的 `studio/app.py` 门面层。

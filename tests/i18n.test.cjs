@@ -1231,3 +1231,193 @@ test('v0.4.15 features: gallery paging, clear preview, built-in recipe canvas pr
   const clearedWs=f.storage.get('tela.ui.workspace_prefs.v1');
   assert.ok(clearedWs===undefined||clearedWs==='');
 });
+
+test('v0.5.21 extend/dub submodes, guidance/slg/residency/metadata Pro/Beginner isolation, fixPatch, and prefs',async()=>{
+  const f=await fixture();
+  const corpus=readFrontendCorpus();
+  for(const tok of [
+    '#bVidSubSeg, #pVidSubSeg { flex-wrap: wrap;',
+    'data-val="extend"','data-val="dub"',
+    'id="bv-ext-box"','id="pv-ext-box"','id="bv-dub-box"','id="pv-dub-box"',
+    'id="bVidExtendDrop"','id="pVidExtendDrop"','id="bVidDubDrop"','id="pVidDubDrop"',
+    'id="h3GuidancePresets"',
+    'id="pvGuidance"','id="psGuidance"','id="piGuidance"',
+    'id="pvSlg"','id="psSlg"','id="piSlg"',
+    'id="pvRefinerRes"','id="psRefinerRes"','id="piRefinerRes"',
+    'id="pvMetaMode"','id="psMetaMode"','id="piMetaMode"',
+  ]){
+    assert.ok(corpus.includes(tok),`missing v0.5.21 UI token: ${tok}`);
+  }
+
+  const forms=new Map();
+  const makeCls=()=>({set:new Set(),toggle(c,force){const on=force===undefined?!this.set.has(c):!!force;if(on)this.set.add(c);else this.set.delete(c);return on;},add(...cs){cs.forEach(c=>this.set.add(c));},remove(...cs){cs.forEach(c=>this.set.delete(c));},contains(c){return this.set.has(c);}});
+  const defaultVal=id=>{
+    if(id.endsWith('RefinerRes')) return 'auto';
+    if(id.endsWith('MetaMode')) return 'embed';
+    if(id==='pvGuidance'||id==='psGuidance'||id==='piGuidance'||id==='pvSlg'||id==='psSlg'||id==='piSlg'||id==='pvExtAt'||id==='pvExtra'||id==='psExtra'||id==='piExtra'||id==='pvKnots'||id==='pvShift'||id==='pvDwd'||id==='pvLora2'||id==='pvTau'||id==='pvWarm'||id==='pvMinRows') return '';
+    if(id==='pvCfg'||id==='piCfg') return '1.0';
+    if(id==='pvSteps'||id==='psSteps'||id==='piSteps'||id==='bvExtFrames'||id==='pvExtFrames') return '0';
+    return 'auto';
+  };
+  const makeEl=id=>{
+    const isSelect=id.endsWith('RefinerRes')||id.endsWith('MetaMode');
+    const opts=id.endsWith('RefinerRes')?[{value:'auto'},{value:'host'}]:(id.endsWith('MetaMode')?[{value:'embed'},{value:'sidecar'},{value:'none'}]:[]);
+    return {
+      id,tagName:isSelect?'SELECT':'INPUT',type:(id.includes('NoAudio')||id.includes('Soft'))?'checkbox':'text',
+      value:defaultVal(id),checked:false,open:false,innerHTML:'',textContent:'',options:opts,selectedOptions:[],
+      dataset:{},style:{},classList:makeCls(),
+      querySelector:()=>null,querySelectorAll:()=>[],appendChild(){},addEventListener(){},getAttribute:()=>''
+    };
+  };
+  const getEl=id=>{if(!forms.has(id)) forms.set(id,makeEl(id)); return forms.get(id);};
+  f.context.document.getElementById=getEl;
+  f.context.document.querySelectorAll=()=>[];
+  f.context.document.querySelector=()=>({after(){}});
+  f.context.window.addEventListener=()=>{};
+  f.context.setTimeout=()=>{}; f.context.clearTimeout=()=>{};
+  f.context.FormData=class{};
+  f.context.fetch=async()=>({ok:true,json:async()=>({ok:true})});
+  f.context.I18n=f.i18n;
+  vm.runInContext(readFrontendScript(),f.context);
+
+  // 1. Extend submode: syncExtendField + preview placeholder + isolation from other submodes
+  vm.runInContext(`
+    task='video'; mode='pro';
+    state.video.singlePath='/stale/s.png';
+    state.video.firstPath='/stale/f.png';
+    state.video.lastPath='/stale/l.png';
+    state.video.canvasPath='/stale/c.mp4';
+    state.video.maskPath='/stale/m.png';
+    state.video.multiItems=[{path:'/stale/mu.png',media_type:'image'}];
+    state.video.dubPath='/stale/d.mp4';
+    state.video.prompt='Continue smoothly into twilight';
+    setVidSubmode('extend');
+    syncExtendField('frames', 39);
+    syncExtendField('at', -22);
+    syncExtendField('noAudio', true);
+    syncExtendField('soft', true);
+  `,f.context);
+  assert.equal(getEl('bvExtFrames').value,'39');
+  assert.equal(getEl('pvExtFrames').value,'39');
+  assert.equal(getEl('pvExtAt').value,'-22');
+  assert.equal(getEl('bvExtNoAudio').checked,true);
+  assert.equal(getEl('pvExtNoAudio').checked,true);
+  assert.equal(getEl('bvExtSoft').checked,true);
+  assert.equal(getEl('pvExtSoft').checked,true);
+  assert.ok(!getEl('bVidRefmodWrap').classList.contains('hidden'));
+
+  const extPrev=JSON.parse(vm.runInContext("JSON.stringify(buildTaskPayload(false))",f.context));
+  assert.equal(extPrev.video_submode,'extend');
+  assert.equal(extPrev.extend_clip,'<extend_clip>');
+  assert.equal(extPrev.extend_frames,39);
+  assert.equal(extPrev.extend_at,-22);
+  assert.equal(extPrev.extend_no_audio,true);
+  assert.equal(extPrev.extend_soft,true);
+  assert.equal(extPrev.dub_video,'');
+  assert.equal(extPrev.ref_image,'');
+  assert.equal(extPrev.first_frame,'');
+  assert.equal(extPrev.last_frame,'');
+  assert.equal(extPrev.canvas_path,'');
+  assert.equal(extPrev.mask_path,'');
+  assert.deepEqual(extPrev.ref_items,[]);
+
+  // Beginner mode must isolate Pro-only extend_at
+  vm.runInContext("mode='beginner';",f.context);
+  const extBeg=JSON.parse(vm.runInContext("JSON.stringify(buildTaskPayload(false))",f.context));
+  assert.equal(extBeg.extend_at,null);
+  assert.equal(extBeg.extend_frames,39);
+  assert.equal(extBeg.extend_soft,true);
+
+  // Upload + clear for vidExtend
+  vm.runInContext("applyUploadedFile('vidExtend',{path:'/up/ext.mp4',url:'/outputs/uploads/ext.mp4',orig_name:'ext.mp4',media_type:'video',meta:{probed:true,width:1280,height:720,duration:4.0,suggested_aspect:'16:9'}});",f.context);
+  assert.equal(JSON.parse(vm.runInContext("JSON.stringify(buildTaskPayload(true))",f.context)).extend_clip,'/up/ext.mp4');
+  assert.ok(getEl('bVidExtendDrop').innerHTML.includes('ext.mp4'));
+  vm.runInContext("clearVidExtend();",f.context);
+  assert.equal(vm.runInContext("state.video.extendPath",f.context),'');
+
+  // 2. Dub submode: <dub_video> placeholder, RefMod hidden, inferVideoTargetRoleJs, isolation
+  vm.runInContext(`
+    mode='pro';
+    state.video.dubPath='';
+    state.video.refmods=[{name:'hero',strength:1.0,copies:1}];
+    setVidSubmode('dub');
+  `,f.context);
+  assert.equal(vm.runInContext("inferVideoTargetRoleJs()",f.context),'any');
+  assert.ok(getEl('bVidRefmodWrap').classList.contains('hidden'));
+  assert.ok(getEl('pVidRefmodWrap').classList.contains('hidden'));
+  const dubPrev=JSON.parse(vm.runInContext("JSON.stringify(buildTaskPayload(false))",f.context));
+  assert.equal(dubPrev.video_submode,'dub');
+  assert.equal(dubPrev.dub_video,'<dub_video>');
+  assert.equal(dubPrev.extend_clip,'');
+  assert.deepEqual(dubPrev.refmods,[]);
+  assert.deepEqual(dubPrev.ref_items,[]);
+  vm.runInContext("applyUploadedFile('vidDub',{path:'/up/dub.mp4',url:'/outputs/uploads/dub.mp4',orig_name:'dub.mp4',media_type:'video',meta:{width:1280,height:720,duration:5.0}});",f.context);
+  assert.equal(JSON.parse(vm.runInContext("JSON.stringify(buildTaskPayload(true))",f.context)).dub_video,'/up/dub.mp4');
+  vm.runInContext("clearVidDub();",f.context);
+  assert.equal(vm.runInContext("state.video.dubPath",f.context),'');
+
+  // 3. Strict Pro vs Beginner scope isolation for guidance/slg/refiner_residency/metadata_mode across video/swap/image
+  vm.runInContext(`
+    getEl=id=>document.getElementById(id);
+    getEl('pvGuidance').value='zero-star,tcfg,norm=1.0'; getEl('pvSlg').value='7,8,9:scale=2.5'; getEl('pvRefinerRes').value='host'; getEl('pvMetaMode').value='sidecar';
+    getEl('psGuidance').value='apg'; getEl('psSlg').value='8,9'; getEl('psRefinerRes').value='host'; getEl('psMetaMode').value='none';
+    getEl('piGuidance').value='zero-star:zero-init'; getEl('piSlg').value='10,11'; getEl('piRefinerRes').value='host'; getEl('piMetaMode').value='sidecar';
+  `,f.context);
+  for(const [t,g,s,r,m] of [
+    ['video','zero-star,tcfg,norm=1.0','7,8,9:scale=2.5','host','sidecar'],
+    ['swap','apg','8,9','host','none'],
+    ['image','zero-star:zero-init','10,11','host','sidecar'],
+  ]){
+    vm.runInContext(`mode='pro';task='${t}';`,f.context);
+    const proPay=JSON.parse(vm.runInContext("JSON.stringify(buildTaskPayload(false))",f.context));
+    assert.equal(proPay.guidance,g,t+' pro guidance');
+    assert.equal(proPay.slg,s,t+' pro slg');
+    assert.equal(proPay.refiner_residency,r,t+' pro residency');
+    assert.equal(proPay.metadata_mode,m,t+' pro metadata');
+
+    vm.runInContext(`mode='beginner';`,f.context);
+    const begPay=JSON.parse(vm.runInContext("JSON.stringify(buildTaskPayload(false))",f.context));
+    assert.equal(begPay.guidance,'',t+' beginner guidance must not leak');
+    assert.equal(begPay.slg,'',t+' beginner slg must not leak');
+    assert.equal(begPay.refiner_residency,'auto',t+' beginner residency must stay auto');
+    assert.equal(begPay.metadata_mode,'embed',t+' beginner metadata must stay embed');
+  }
+
+  // 4. applyFixPatch + meta replay + workspace prefs never persisting dubPath/extendPath
+  vm.runInContext("mode='pro';task='video';setVidSubmode('extend');syncExtendField('soft',false);",f.context);
+  await vm.runInContext("applyFixPatch({extend_soft:true,guidance:'off',slg:'',refiner_residency:'auto',metadata_mode:'embed'})",f.context);
+  const fixedPay=JSON.parse(vm.runInContext("JSON.stringify(buildTaskPayload(true))",f.context));
+  assert.equal(fixedPay.extend_soft,true);
+  assert.equal(fixedPay.guidance,'');
+  assert.equal(fixedPay.slg,'');
+  assert.equal(fixedPay.refiner_residency,'auto');
+  assert.equal(fixedPay.metadata_mode,'embed');
+
+  vm.runInContext(`
+    applyMetaParamsToWorkspace('video',{
+      video_submode:'extend',extend_clip:'/up/replayed.mp4',extend_frames:22,extend_at:-39,
+      extend_no_audio:true,extend_soft:true,guidance:'zero-star',slg:'7,8',
+      refiner_residency:'host',metadata_mode:'sidecar',prompt:'replay prompt'
+    });
+  `,f.context);
+  assert.equal(vm.runInContext("state.video.submode",f.context),'extend');
+  assert.equal(vm.runInContext("state.video.extendPath",f.context),'/up/replayed.mp4');
+  assert.equal(vm.runInContext("state.video.extendFrames",f.context),22);
+  assert.equal(getEl('pvGuidance').value,'zero-star');
+  assert.equal(getEl('pvRefinerRes').value,'host');
+  assert.equal(getEl('pvMetaMode').value,'sidecar');
+
+  vm.runInContext(`
+    _workspacePrefsReady=true;
+    state.video.dubPath='/secret/dub_local.mp4';
+    state.video.extendPath='/secret/ext_local.mp4';
+    saveWorkspacePrefs(true);
+  `,f.context);
+  const wsRaw=f.storage.get('tela.ui.workspace_prefs.v1');
+  assert.ok(wsRaw && !wsRaw.includes('/secret/dub_local.mp4') && !wsRaw.includes('/secret/ext_local.mp4'));
+  vm.runInContext("state.video.extendFrames=0;state.video.extendSoft=false;getEl('pvGuidance').value='';getEl('pvRefinerRes').value='auto';restoreWorkspacePrefs();",f.context);
+  assert.equal(vm.runInContext("state.video.extendFrames",f.context),22);
+  assert.equal(vm.runInContext("state.video.extendSoft",f.context),true);
+  assert.equal(getEl('pvGuidance').value,'zero-star');
+  assert.equal(getEl('pvRefinerRes').value,'host');
+});

@@ -8,6 +8,14 @@ All notable changes to **Tela Studio** are documented in this file.
 
 ## v0.5.0 (2026-12-15)
 
+### Full `sfumato-ai/tela v0.5.21` Kernel Adaptation (`BEST_TELA_VERSION = "0.5.21"`)
+- **Lossless Video-to-Audio Dubbing (`--dub`) & Seamless Video+Audio Extension (`--extend`)**:
+  - Added lossless `-c:v copy` Video-to-Audio dubbing (`--dub`) and seamless multi-frame video+audio continuation (`--extend [:frames][:at=idx][:no-audio][:soft]`) submodes in the Video workspace with dedicated L1/L3 capability & mutex guards.
+- **Composable Guidance, Host Refiner Residency & Reproducible Metadata**:
+  - Added composable base-H3 guidance (`--guidance` & `--slg`), host text-refiner residency (`--refiner-residency host`, saving ~1.5 GiB VRAM on LoRA renders), and reproducible render metadata (`--metadata embed|sidecar|none`).
+- **Unpruned Comfy-Org H3 Checkpoints, Diagnostics & Safe-Path Staging**:
+  - Enabled direct loading of unpruned Comfy-Org H3 checkpoints (`minimax_h3_{fl2va,ref2va}_{bf16,int8_convrot}`) via load-time rank-8 AdaLN projection, added `tela doctor --json` CUDA kernel-image diagnostics (`kernel_image_ok`), and extended Windows non-ASCII safe-path staging to `--dub`, `--extend`, and `--from`.
+
 ### Full-Stack Clean Architecture Refactoring (Backend Layered Architecture & Frontend Native ES Modules)
 - **Backend Layered Decomposition (`studio/core`, `studio/catalog`, `studio/schemas`, `studio/runtime`, `studio/compilers`, `studio/services`, `studio/routes`)**:
   - Decomposed the 16,668-line `studio/app.py` monolith into a strictly unidirectional layered architecture while keeping a 199-line backward-compatible `studio/app.py` facade.

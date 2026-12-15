@@ -227,8 +227,11 @@ def _stage_tela_cmd_for_windows(cmd: list[str]) -> tuple[list[str], list[Path]]:
             if val and not val.isascii():
                 out[i + 1] = short_fn(val) or val
             i += 2
-        elif flag in ("-i", "--input", "--first-frame", "--last-frame", "--canvas", "--in"):
+        elif flag in ("-i", "--input", "--first-frame", "--last-frame", "--canvas", "--in", "--dub", "--from", "--plato-key"):
             out[i + 1] = stage_in(val, staged_files, prefix="in")
+            i += 2
+        elif flag == "--extend":
+            out[i + 1] = stage_colon(val, staged_files, prefix="ext")
             i += 2
         elif flag == "--ref":
             out[i + 1] = stage_ref(val, staged_files)
@@ -677,6 +680,8 @@ def _worker_gen_video(
     out_path, out_rel, out_url = _resolve_worker_output_target("videos", req.out_name, auto_name, ".mp4")
 
     submode = (req.video_submode or "standard").strip().lower()
+    dub_p = (getattr(req, "dub_video", "") or "").strip()
+    is_dub = (submode == "dub") or bool(dub_p)
     items = [x.strip() for x in req.ref_items if x.strip()]
     canvas_p = (req.canvas_path or "").strip()
 
@@ -741,7 +746,7 @@ def _worker_gen_video(
             tags += [f"<Video {i}>" for i in range(1, len(vid_refs) + 1)]
             tags += [f"<Audio {i}>" for i in range(1, len(aud_refs) + 1)]
             prompt = f"Using multimodal references ({', '.join(tags)}): {prompt}"
-    elif submode == "standard" and req.ref_image.strip():
+    elif not is_dub and submode == "standard" and req.ref_image.strip():
         if not req.keep_raw_prompt and "<Picture 1>" not in prompt and not _is_complete_prompt(prompt):
             prompt = f"Animate <Picture 1>: {prompt}"
 
@@ -753,7 +758,7 @@ def _worker_gen_video(
     is_staged = False
     inpaint_temp_files: list[Path] = []
     inpaint_trim_target = 0
-    ffmpeg_inp = find_fn("ffmpeg") if (submode == "inpaint" and canvas_p and Path(canvas_p).is_file() and _is_video_path(canvas_p)) else ""
+    ffmpeg_inp = find_fn("ffmpeg") if (not is_dub and submode == "inpaint" and canvas_p and Path(canvas_p).is_file() and _is_video_path(canvas_p)) else ""
     rc = -1
     eff: dict[str, Any] = {}
     effective_ckpt = ""
@@ -911,7 +916,7 @@ def _worker_gen_video(
         err = tasks.last_tela_error() if tasks is not None else ""
         raise RuntimeError(f"视频生成失败：{err or '请点击上方日志查看详情'}")
 
-    if inpaint_trim_target > 0 and ffmpeg_inp:
+    if not is_dub and inpaint_trim_target > 0 and ffmpeg_inp:
         raw_out_meta = probe_fn(out_path)
         raw_f = int(raw_out_meta.get("nb_frames") or 0)
         if raw_f <= 0 and float(raw_out_meta.get("duration") or 0.0) > 0:
@@ -929,18 +934,19 @@ def _worker_gen_video(
                         f"已裁去临时补齐的 {raw_f - inpaint_trim_target} 帧尾帧，成片精确对齐底板 {inpaint_trim_target} 帧 ({inpaint_trim_target / 24.0:.2f}s)。"
                     )
 
+    base_out_size = str(eff.get("size") or target_size)
     actual_size = app_attr("_resolve_actual_output_size", _resolve_actual_output_size)(
         out_path,
-        target_size,
+        base_out_size,
         str(eff.get("upscaler") or ""),
         float(getattr(req, "upscaler_scale", 2.0) or 2.0),
         str(eff.get("upscaler_family") or ""),
         latent_upscaler_spec=str(eff.get("latent_upscaler") or ""),
         latent_scale=float(eff.get("latent_upscaler_scale") or 2.0),
     )
-    meta_frames = int(eff.get("frames") or frames) if submode == "inpaint" else frames
+    meta_frames = int(eff.get("frames") or frames) if (submode == "inpaint" or is_dub) else frames
     meta_seconds = float(req.seconds)
-    if submode == "inpaint":
+    if submode == "inpaint" or is_dub:
         final_inp_meta = probe_fn(out_path)
         probed_f = int(final_inp_meta.get("nb_frames") or 0)
         probed_d = float(final_inp_meta.get("duration") or 0.0)
@@ -988,7 +994,7 @@ def _worker_gen_video(
         "checkpoint": effective_ckpt,
         "lora": effective_lora,
         "size": actual_size,
-        "base_size": target_size,
+        "base_size": base_out_size,
         "upscaler": str(eff.get("upscaler") or ""),
         "upscaler_family": str(eff.get("upscaler_family") or ""),
         "latent_upscaler": str(eff.get("latent_upscaler") or ""),
@@ -1010,7 +1016,7 @@ def _worker_gen_video(
         "rel": out_rel,
         "output_rel": out_rel,
         "size": actual_size,
-        "seconds": meta_seconds if submode == "inpaint" else req.seconds,
+        "seconds": meta_seconds if (submode == "inpaint" or is_dub) else req.seconds,
         "seed": actual_seed,
     }
     if meta_extra.get("split_clips"):
@@ -1528,6 +1534,11 @@ def _render_task_base_title(kind: str, req: Any) -> str:
             return f"多镜头故事板连拍 ({len(getattr(req, 'shots', None) or [])}镜)"
         if vsub == "inpaint":
             return f"视频局部重绘 ({req.seconds:g}秒)"
+        if vsub == "dub" or (getattr(req, "dub_video", "") or "").strip():
+            return "无损音频配音 (Dub)"
+        if vsub == "extend" or (getattr(req, "extend_clip", "") or "").strip():
+            frames = seconds_to_h3_frames(req.seconds)
+            return f"视频无缝续写 ({req.seconds:g}秒 · {frames}帧)"
         frames = seconds_to_h3_frames(req.seconds)
         return f"生成 {req.seconds:g} 秒 ({frames}帧) 有声视频"
     eng = (getattr(req, "swap_engine", "ref2va") or "ref2va").strip().lower()

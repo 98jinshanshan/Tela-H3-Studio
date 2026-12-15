@@ -91,6 +91,10 @@ class CommonGenMixin(PostUpscalerMixin):
     batch_count: int = 1
     batch_seed_mode: str = "random"  # random | increment | same
     dials: list[Any] = []
+    guidance: str = ""
+    slg: str = ""
+    refiner_residency: str = "auto"  # auto | host
+    metadata_mode: str = "embed"  # embed | sidecar | none
     extra_args: str = ""
     expert_override: bool = False
 
@@ -323,7 +327,13 @@ class ImageGenReq(CommonGenMixin, PromptInpaintMixin):
 class VideoGenReq(VideoSwapSharedMixin, PromptInpaintMixin):
     lora: str = "auto"
     dwd_adapter: str = ""
-    video_submode: str = "standard"  # standard | multiref | fl2va | inpaint | shots
+    video_submode: str = "standard"  # standard | multiref | fl2va | inpaint | shots | dub | extend
+    dub_video: str = ""
+    extend_clip: str = ""
+    extend_frames: int = 0
+    extend_at: int | None = None
+    extend_no_audio: bool = False
+    extend_soft: bool = False
     ref_items: list[str] = []
     first_frame: str = ""
     last_frame: str = ""

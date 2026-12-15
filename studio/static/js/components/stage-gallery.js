@@ -57,6 +57,7 @@ import {
   setSwapCharType,
   setSwapEngine,
   setVidSubmode,
+  syncExtendField,
   syncShotsFollowFirst,
   syncShotsSplitExport,
   syncSwapField,
@@ -95,6 +96,31 @@ function _sgApplyLatentUpscaleParams(kind, px, p) {
   if (s2El) s2El.value = (p.latent_upscaler_s2 && Number(p.latent_upscaler_s2) > 0) ? p.latent_upscaler_s2 : '';
   syncLatentUpscale(kind, 's2', p.latent_upscaler_s2 || 0);
   syncLatentUpscale(kind, 'denoise', p.latent_upscaler_denoise ?? 0.45);
+}
+
+function _sgApplyV0521Fields(px, p) {
+  const gEl = document.getElementById(px + 'Guidance');
+  if (gEl) {
+    const g = String(p.guidance ?? '').trim();
+    gEl.value = (g.toLowerCase() === 'off' || g.toLowerCase() === 'none') ? '' : g;
+  }
+  const sEl = document.getElementById(px + 'Slg');
+  if (sEl) {
+    const s = String(p.slg ?? '').trim();
+    sEl.value = (s.toLowerCase() === 'off' || s.toLowerCase() === 'none') ? '' : s;
+  }
+  const resVal = String(p.refiner_residency || 'auto');
+  const resEl = document.getElementById(px + 'RefinerRes');
+  if (resEl) {
+    if (resEl.options?.length) _sgSetIfOpt(px + 'RefinerRes', resVal, 'auto');
+    else resEl.value = resVal;
+  }
+  const metaVal = String(p.metadata_mode || 'embed');
+  const metaEl = document.getElementById(px + 'MetaMode');
+  if (metaEl) {
+    if (metaEl.options?.length) _sgSetIfOpt(px + 'MetaMode', metaVal, 'embed');
+    else metaEl.value = metaVal;
+  }
 }
 
 /* ================= GALLERY LOAD & COMPLETION SYNC ================= */
@@ -470,6 +496,16 @@ export function applyMetaParamsToWorkspace(kind, rawParams) {
     state.video.maskPath = p.mask_path || '';
     state.video.maskName = _shotBaseName(p.mask_path);
     state.video.maskUrl = p.mask_path ? ((p.mask_path === prevM && state.video.maskUrl) ? state.video.maskUrl : _restoreUploadUrl(p.mask_path)) : '';
+    const prevDub = state.video.dubPath;
+    state.video.dubPath = p.dub_video || '';
+    state.video.dubName = _shotBaseName(p.dub_video);
+    state.video.dubUrl = p.dub_video ? ((p.dub_video === prevDub && state.video.dubUrl) ? state.video.dubUrl : _restoreUploadUrl(p.dub_video)) : '';
+    if (p.dub_video !== prevDub) state.video.dubMeta = null;
+    const prevExt = state.video.extendPath;
+    state.video.extendPath = p.extend_clip || '';
+    state.video.extendName = _shotBaseName(p.extend_clip);
+    state.video.extendUrl = p.extend_clip ? ((p.extend_clip === prevExt && state.video.extendUrl) ? state.video.extendUrl : _restoreUploadUrl(p.extend_clip)) : '';
+    if (p.extend_clip !== prevExt) state.video.extendMeta = null;
     state.video.audioPath = p.audio_file || '';
     state.video.audioName = _shotBaseName(p.audio_file);
     const pvAudBtn = document.getElementById('pvAudioBtn');
@@ -486,10 +522,15 @@ export function applyMetaParamsToWorkspace(kind, rawParams) {
       state.video.lastName = _shotBaseName(p.last_frame);
       state.video.lastUrl = p.last_frame ? ((p.last_frame === prevL && state.video.lastUrl) ? state.video.lastUrl : _restoreUploadUrl(p.last_frame)) : '';
     }
-    if (p.video_submode != null || p.ref_image != null || p.canvas_path != null) {
-      const sub = ['standard', 'multiref', 'fl2va', 'inpaint', 'shots'].includes(p.video_submode) ? p.video_submode : 'standard';
+    if (p.video_submode != null || p.ref_image != null || p.canvas_path != null || p.dub_video != null || p.extend_clip != null) {
+      const allowedSubs = ['standard', 'multiref', 'fl2va', 'inpaint', 'shots', 'extend', 'dub'];
+      const sub = allowedSubs.includes(p.video_submode) ? p.video_submode : (p.dub_video ? 'dub' : (p.extend_clip ? 'extend' : 'standard'));
       setVidSubmode(sub);
     }
+    syncExtendField('frames', p.extend_frames ?? p.extendFrames ?? 0);
+    syncExtendField('at', p.extend_at ?? p.extendAt ?? '');
+    syncExtendField('noAudio', !!(p.extend_no_audio ?? p.extendNoAudio));
+    syncExtendField('soft', !!(p.extend_soft ?? p.extendSoft));
     if (Array.isArray(p.shots) && p.shots.length) {
       state.video.shots = p.shots.map(s => ({
         ...s,
@@ -577,6 +618,7 @@ export function applyMetaParamsToWorkspace(kind, rawParams) {
     state.video.dials = Array.isArray(p.dials) ? p.dials.map(x => ({ ...x })) : [];
     renderDialList('video');
     syncControlField('video', 'controlnet', p.controlnet || 'off');
+    _sgApplyV0521Fields('pv', p);
     if (p.extra_args != null) document.getElementById('pvExtra').value = p.extra_args;
     activeRecipeId = '';
     state.video.proCustomized = true;
@@ -635,6 +677,7 @@ export function applyMetaParamsToWorkspace(kind, rawParams) {
     if (p.seed != null) document.getElementById('piSeed').value = p.seed;
     _sgApplyChainedUpscaleParams('image', p, false);
     syncImgField('colorMatch', p.color_match || 'off');
+    _sgApplyV0521Fields('pi', p);
     if (p.extra_args != null) document.getElementById('piExtra').value = p.extra_args;
     invokeAction('schedulePreview', true);
     return;
@@ -719,6 +762,7 @@ export function applyMetaParamsToWorkspace(kind, rawParams) {
   state.swap.dials = Array.isArray(p.dials) ? p.dials.map(x => ({ ...x })) : [];
   renderDialList('swap');
   syncControlField('swap', 'controlnet', p.controlnet || 'off');
+  _sgApplyV0521Fields('ps', p);
   if (p.extra_args != null) document.getElementById('psExtra').value = p.extra_args;
   invokeAction('schedulePreview', true);
 }

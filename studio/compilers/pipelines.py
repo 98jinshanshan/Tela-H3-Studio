@@ -16,6 +16,7 @@ from studio.compilers.media_grid import (
     _is_audio_path,
     _is_video_path,
     _split_ref_item_spec,
+    align32,
     ceil_h3_window_frames,
     compute_window_for_beats,
     count_h3_windows,
@@ -48,11 +49,14 @@ from studio.compilers.solver_guards import (
 )
 from studio.compilers.specs_features import (
     _build_controlnet_cli_args,
+    _build_extend_cli_spec,
     _build_latent_upscaler_cli_spec,
     _build_mask_cli_spec,
     _build_upscaler_cli_spec,
+    _build_v0521_inference_flags,
     _compute_pipeline_stage_sizes,
     _infer_default_total_steps,
+    _is_resolved_ckpt_unpruned,
     _normalize_extra_loras,
     _normalize_shots_payload,
     _parse_dial_entries,
@@ -366,14 +370,42 @@ def compile_video_plan(
     text_quant = ctx.text_quant
     text_int4 = ctx.text_int4
     gpu_limit = ctx.gpu_limit
+    tela_caps_vid, ram_flags_vid = _resolve_compiler_doctor_and_caps(cfg, doc, tela_ver)
 
     target_size = resolve_video_size(req.aspect, req.mp, req.size)
     tw, th = [int(x) for x in target_size.split("x")]
     frames = seconds_to_h3_frames(req.seconds)
 
     submode = (req.video_submode or "standard").strip().lower()
-    if submode not in ("standard", "multiref", "fl2va", "inpaint", "shots"):
+    if submode not in ("standard", "multiref", "fl2va", "inpaint", "shots", "dub", "extend"):
         submode = "standard"
+
+    dub_p = (getattr(req, "dub_video", "") or "").strip()
+    is_dub = (submode == "dub") or bool(dub_p)
+    extend_p = (getattr(req, "extend_clip", "") or "").strip()
+    is_extend = (submode == "extend") or bool(extend_p)
+
+    if is_dub and dub_p and Path(dub_p).is_file():
+        dub_meta = app_attr("probe_media_file", probe_media_file)(Path(dub_p))
+        dw = int(dub_meta.get("width") or 0)
+        dh = int(dub_meta.get("height") or 0)
+        if dw > 0 and dh > 0:
+            tw, th = dw, dh
+            target_size = f"{dw}x{dh}"
+        df = int(dub_meta.get("nb_frames") or 0)
+        ddur = float(dub_meta.get("duration") or 0.0)
+        dfps = float(dub_meta.get("fps") or 24.0)
+        if df <= 0 and ddur > 0 and dfps > 0:
+            df = int(round(ddur * dfps))
+        if df > 0:
+            frames = df
+    elif is_extend and extend_p and Path(extend_p).is_file() and (req.aspect or "").strip().lower() == "auto":
+        ext_meta = app_attr("probe_media_file", probe_media_file)(Path(extend_p))
+        ew = int(ext_meta.get("width") or 0)
+        eh = int(ext_meta.get("height") or 0)
+        if ew > 0 and eh > 0:
+            tw, th = align32(ew), align32(eh)
+            target_size = f"{tw}x{th}"
 
     ver_at_least = app_attr("tela_version_at_least", tela_version_at_least)
     mv_win_supported = ver_at_least(tela_ver, (0, 5, 5))
@@ -442,7 +474,7 @@ def compile_video_plan(
             except (TypeError, ValueError):
                 pass
 
-    is_pure_t2v = submode == "standard" and not img_refs and not items and not refmod_entries
+    is_pure_t2v = submode in ("standard", "dub", "extend") and not img_refs and not items and not refmod_entries
     if submode == "inpaint":
         prefer_role = "ref2va"
     elif submode == "shots":
@@ -637,6 +669,116 @@ def compile_video_plan(
     if refmod_entries and not ver_at_least(tela_ver, (0, 5, 0)):
         _add_conflict(conflicts, cid="refmod_requires_050", layer="L0", severity="error", hard=True, message=f"`--refmod` 潜空间模块需 tela v0.5.0+（当前为 tela {tela_ver}）。")
 
+    if is_dub:
+        if not tela_caps_vid.get("dub", False):
+            _add_conflict(
+                conflicts,
+                cid="dub_requires_tela_0521",
+                layer="L1",
+                severity="error",
+                hard=True,
+                message=f"无损音频配音 (`--dub`) 需 tela v0.5.21+（当前为 tela {tela_ver or '未知'}）。",
+                fix_label="关闭配音" if submode != "dub" else "",
+                fix_patch={"dub_video": ""} if submode != "dub" else None,
+            )
+        if not dub_p and not is_preview:
+            _add_conflict(
+                conflicts,
+                cid="dub_missing_video",
+                layer="L1",
+                severity="error",
+                hard=True,
+                message="无损配音模式必须上传『待配音原视频 (--dub)』。",
+            )
+        if (req.audio_mode or "").strip().lower() in ("none", "forced"):
+            _add_conflict(
+                conflicts,
+                cid="dub_invalid_audio_mode",
+                layer="L3",
+                severity="error",
+                hard=True,
+                message="--dub 无损配音需要生成新音轨，不能与静音 (none) 或全段保留原声 (forced) 同时使用。",
+                fix_label="切为 AI 生成音轨",
+                fix_patch={"audio_mode": "generate"},
+            )
+        dub_lu_active = (getattr(req, "latent_upscaler", "off") or "off").strip().lower() not in ("", "off", "none")
+        dub_up_active = (getattr(req, "upscaler", "off") or "off").strip().lower() not in ("", "off", "none")
+        dub_cn_active = (
+            (getattr(req, "controlnet", "off") or "off").strip().lower() not in ("", "off", "none")
+            or bool((getattr(req, "control_media", "") or "").strip())
+        )
+        dub_dwd_active = bool(resolved_dwd)
+        if dub_lu_active or dub_up_active or dub_cn_active or dub_dwd_active or submode in ("inpaint", "shots"):
+            dub_fix: dict[str, Any] = {}
+            if dub_lu_active:
+                dub_fix["latent_upscaler"] = "off"
+            if dub_up_active:
+                dub_fix["upscaler"] = "off"
+            if dub_cn_active:
+                dub_fix["controlnet"] = "off"
+                if (getattr(req, "control_media", "") or "").strip():
+                    dub_fix["control_media"] = ""
+            if dub_dwd_active:
+                dub_fix["dwd_adapter"] = ""
+            if submode in ("inpaint", "shots"):
+                dub_fix["video_submode"] = "dub"
+            _add_conflict(
+                conflicts,
+                cid="dub_video_mod_mutex",
+                layer="L3",
+                severity="error",
+                hard=True,
+                message="--dub 无损配音直接无损复用原视频画面，与重绘、超分、ControlNet 及 DWD 等视频改写模块互斥。",
+                fix_label="关闭视频改写模块",
+                fix_patch=dub_fix,
+            )
+
+    if is_extend:
+        if not tela_caps_vid.get("extend", False):
+            _add_conflict(
+                conflicts,
+                cid="extend_requires_tela_0521",
+                layer="L1",
+                severity="error",
+                hard=True,
+                message=f"视频无缝续写 (`--extend`) 需 tela v0.5.21+（当前为 tela {tela_ver or '未知'}）。",
+                fix_label="关闭续写" if submode != "extend" else "",
+                fix_patch={"extend_clip": ""} if submode != "extend" else None,
+            )
+        if not extend_p and not is_preview:
+            _add_conflict(
+                conflicts,
+                cid="extend_missing_clip",
+                layer="L1",
+                severity="error",
+                hard=True,
+                message="视频无缝续写模式必须上传『前续视频片段 (--extend)』。",
+            )
+        if is_dub:
+            _add_conflict(
+                conflicts,
+                cid="extend_dub_mutex",
+                layer="L3",
+                severity="error",
+                hard=True,
+                message="`--extend` 视频无缝续写与 `--dub` 无损配音互斥，不能同时使用。",
+                fix_label="清空续写片段" if submode == "dub" else "清空配音视频",
+                fix_patch={"extend_clip": ""} if submode == "dub" else {"dub_video": ""},
+            )
+        has_canvas_ext = (submode == "inpaint") or bool(canvas_p)
+        has_lu_ext = (getattr(req, "latent_upscaler", "off") or "off").strip().lower() not in ("", "off", "none")
+        if not bool(getattr(req, "extend_soft", False)) and (has_canvas_ext or has_lu_ext):
+            _add_conflict(
+                conflicts,
+                cid="extend_hard_mask_mutex",
+                layer="L3",
+                severity="error",
+                hard=True,
+                message="默认硬掩码续写 (`--extend` 未开启 `:soft`) 与 `--canvas` 局部重绘及 `--latent-upscaler` 潜空间二采互斥；请开启 `:soft` 软引导，或关闭重绘/潜空间二采。",
+                fix_label="开启软引导 (:soft)",
+                fix_patch={"extend_soft": True},
+            )
+
     if gpu_limit >= 10 and not ver_at_least(tela_ver, (0, 4, 25)):
         _add_conflict(conflicts, cid="gpu_limit_requires_0425", layer="L0", severity="warn", hard=False, message=f"GPU 功耗限流 (`--gpu-limit`) 需 tela v0.4.25+，当前引擎 {tela_ver} 将不识别该参数。")
 
@@ -646,12 +788,15 @@ def compile_video_plan(
     eff_cfg = req_cfg_in
     raw_wf = int(req.window_frames or 141)
     raw_wo = int(req.window_overlap or 39)
-    eff_win_mode = "off" if ((len(all_vid_refs) > 1 and not mv_win_supported) or submode in ("inpaint", "shots")) and req.window_mode == "auto" else req.window_mode
-    prompt_beats = 1 if submode in ("inpaint", "shots") or (len(all_vid_refs) > 1 and not mv_win_supported) else count_prompt_window_beats(req.prompt)
+    eff_win_mode = "off" if ((len(all_vid_refs) > 1 and not mv_win_supported) or submode in ("inpaint", "shots") or is_dub) and req.window_mode == "auto" else req.window_mode
+    prompt_beats = 1 if (submode in ("inpaint", "shots") or is_dub or (len(all_vid_refs) > 1 and not mv_win_supported)) else count_prompt_window_beats(req.prompt)
     resolved_vid_te_name = (
         req.text_encoder
         if req.text_encoder and req.text_encoder.strip() not in ("", "auto")
         else str(((scan_vid.get("available_text_encoders") or [{}])[0]).get("filename") or "")
+    )
+    refiner_host_vid = (getattr(req, "refiner_residency", "auto") or "auto").strip().lower() == "host" and bool(
+        tela_caps_vid.get("refiner_residency", False)
     )
     vplan = app_attr("evaluate_vram_and_window", evaluate_vram_and_window)(
         vram_total_gb=vram_gb,
@@ -681,12 +826,15 @@ def compile_video_plan(
         vram_budget_mode=str(cfg.get("vram_budget_mode") or "recommended"),
         vram_budget_custom_gb=float(cfg.get("vram_budget_custom_gb") or 0.0),
         tela_version=tela_ver,
+        refiner_host=refiner_host_vid,
     )
 
-    use_window = bool(vplan["use_window"])
+    use_window = bool(vplan["use_window"]) and not is_dub
+    if is_dub:
+        vplan["use_window"] = False
     wf = int(vplan["window_frames"])
     wo = int(vplan["window_overlap"])
-    actual_windows = int(vplan.get("actual_windows") or 1)
+    actual_windows = 1 if is_dub else int(vplan.get("actual_windows") or 1)
 
     if use_window and len(all_vid_refs) > 1 and not mv_win_supported:
         _add_conflict(
@@ -880,7 +1028,7 @@ def compile_video_plan(
     vplan["single_pass_lock_wf"] = wsafe["single_pass_lock_wf"]
     vplan["recommended_beats"] = rec_beats
 
-    if not wsafe["is_shots"] and not wsafe["is_inpaint"]:
+    if not wsafe["is_shots"] and not wsafe["is_inpaint"] and not is_dub:
         if dur_s > MAX_SAFE_SINGLE_PASS_SECONDS:
             if wsafe["has_multi_video"] and not mv_win_supported:
                 _add_conflict(
@@ -1035,7 +1183,6 @@ def compile_video_plan(
     )
     cli_vvae = _resolve_effective_video_vae_cli(scan_vid, models_dir)
     cli_avae = _resolve_nested_catalog_vae(scan_vid, "audio_vae_fp32", models_dir)
-    tela_caps_vid, ram_flags_vid = _resolve_compiler_doctor_and_caps(cfg, doc, tela_ver)
 
     srr_vid = (getattr(req, "spark_reblock_reuse", "on") or "on").strip().lower()
     if srr_vid == "off" and not tela_caps_vid.get("spark_reblock_reuse"):
@@ -1071,7 +1218,7 @@ def compile_video_plan(
         lora2_file=req.lora2,
         lora2_strength=req.lora2_strength,
         extra_loras=vid_extra_loras,
-        dwd_adapter=resolved_dwd,
+        dwd_adapter="" if is_dub else resolved_dwd,
         steps=req_steps_in,
         sampler=req_sampler_in,
         cfg=eff_cfg,
@@ -1089,7 +1236,7 @@ def compile_video_plan(
         explicit_vram_budget=vplan["vram_budget"],
         cli_lora_file=cli_lora,
         cli_lora2_file=cli_lora2,
-        cli_dwd_adapter=cli_dwd,
+        cli_dwd_adapter="" if is_dub else cli_dwd,
         cli_text_encoder=cli_te,
         cli_video_vae=cli_vvae,
         cli_audio_vae=cli_avae,
@@ -1105,9 +1252,9 @@ def compile_video_plan(
     # and hard-crashes when an explicit `--frames` exceeds it (e.g. 24fps 5.0s -> 124f
     # vs a 120-frame canvas). Omit `--frames` by default and only keep it when the user
     # explicitly requested a duration strictly shorter than the auto-aligned length.
-    emit_frames_flag = submode != "inpaint"
+    emit_frames_flag = (submode != "inpaint") and not is_dub
     eff_frames = frames
-    if submode == "inpaint":
+    if submode == "inpaint" and not is_dub:
         canvas_frame_count = 0
         if canvas_p and Path(canvas_p).is_file():
             canvas_meta = app_attr("probe_media_file", probe_media_file)(Path(canvas_p))
@@ -1140,6 +1287,9 @@ def compile_video_plan(
             # Canvas missing or unprobeable -> let tela auto-adapt to the real length.
             emit_frames_flag = False
 
+    explicit_custom_size_dub = (req.aspect or "").strip().lower() == "custom" and bool((req.size or "").strip())
+    emit_size_flag = (not is_dub) or explicit_custom_size_dub
+
     tela_exe = app_attr("TELA_EXE", TELA_EXE)
     dev_flags_fn = app_attr("_device_cli_flags", _device_cli_flags)
     cmd = [
@@ -1150,8 +1300,7 @@ def compile_video_plan(
         "--checkpoint",
         cli_ckpt,
         *flags,
-        "--size",
-        target_size,
+        *(["--size", target_size] if emit_size_flag else []),
         *(["--frames", str(eff_frames)] if emit_frames_flag else []),
         "--audio",
         audio_arg,
@@ -1169,17 +1318,29 @@ def compile_video_plan(
     _lu_raw_vid = (getattr(req, "latent_upscaler", "off") or "off").strip().lower()
     _lu_mode_vid = (getattr(req, "latent_upscaler_mode", "split") or "split").strip().lower()
     _lu_is_split_vid = bool(_lu_raw_vid and _lu_raw_vid not in ("off", "none") and _lu_mode_vid == "split")
-    if use_window:
+    if use_window and not is_dub:
         w_rope = req.window_rope if req.window_rope in ("local", "global") else "local"
         cmd += ["--window-frames", str(wf), "--window-overlap", str(wo), "--window-rope", w_rope, "--window-blend", valid_w_blend]
-    elif wsafe.get("single_pass_lock_wf", 0) > 0 and not _lu_is_split_vid:
+    elif not is_dub and wsafe.get("single_pass_lock_wf", 0) > 0 and not _lu_is_split_vid:
         cmd += ["--window-frames", str(wsafe["single_pass_lock_wf"])]
 
     for rm in refmod_entries:
         cmd += ["--refmod", rm["spec"]]
 
+    extend_spec = ""
+    if is_extend and not is_dub:
+        extend_spec = app_attr("_build_extend_cli_spec", _build_extend_cli_spec)(
+            extend_p or "<extend_clip>",
+            extend_frames=int(getattr(req, "extend_frames", 0) or 0),
+            extend_at=getattr(req, "extend_at", None),
+            extend_no_audio=bool(getattr(req, "extend_no_audio", False)),
+            extend_soft=bool(getattr(req, "extend_soft", False)),
+        )
+
     val_refs_fn = app_attr("_validate_and_format_ref_list", _validate_and_format_ref_list)
-    if submode == "fl2va":
+    if is_dub:
+        cmd += ["--dub", dub_p or "<dub_video>"]
+    elif submode == "fl2va":
         if req.first_frame.strip():
             cmd += ["--first-frame", req.first_frame.strip()]
         if req.last_frame.strip():
@@ -1258,86 +1419,118 @@ def compile_video_plan(
 
     extra_tokens = parse_extra_cli_args(req.extra_args)
     conflicts.extend(_audit_extra_cli_args(extra_tokens, gpu_cc, tela_version=tela_ver))
-    upscaler_spec, upscaler_fam = _resolve_req_upscaler(
-        req,
-        scan=scan_vid,
-        models_dir=models_dir,
-        doc=doc,
-        conflicts=conflicts,
-    )
-    if submode == "shots" and len(norm_shots) > 1 and upscaler_spec and not tela_caps_vid.get("shots_upscaler_fixed"):
-        _add_conflict(
-            conflicts,
-            cid="shots_chained_upscaler_compound",
-            layer="L3",
-            severity="error",
-            hard=True,
-            message="多镜故事板模式 (`--shots`) 在引擎中会逐镜迭代输出分辨率，直接串联 `--upscaler` 会导致后续镜头被连续倍增 (2×→4×→8×)；请先以 1× 渲染合并成片，再点舞台下方「→ 2× 超分」。",
-            fix_label="关闭串联超分",
-            fix_patch={"upscaler": "off"},
+    if extend_spec:
+        cmd += ["--extend", extend_spec]
+
+    if is_dub:
+        upscaler_spec, upscaler_fam = "", ""
+        lu_spec, lu_meta = "", {"scale": 1.0, "size": "", "mode": "split", "s1": 0, "s2": 0, "refine_base_steps": 0, "refine_stage2_steps": 0}
+        cn_spec, ctrl_spec = "", ""
+    else:
+        upscaler_spec, upscaler_fam = _resolve_req_upscaler(
+            req,
+            scan=scan_vid,
+            models_dir=models_dir,
+            doc=doc,
+            conflicts=conflicts,
         )
-    vid_default_steps = _infer_default_total_steps(
-        effective_ckpt,
-        effective_lora,
-        req_sampler_in,
-        infer_lora_family(effective_lora),
-    )
-    lu_spec, lu_meta = app_attr("_build_latent_upscaler_cli_spec", _build_latent_upscaler_cli_spec)(
-        latent_upscaler=getattr(req, "latent_upscaler", "off"),
-        mode=str(getattr(req, "latent_upscaler_mode", "split") or "split"),
-        s1=int(getattr(req, "latent_upscaler_s1", 0) or 0),
-        s2=int(getattr(req, "latent_upscaler_s2", 0) or 0),
-        split_sigma=getattr(req, "latent_upscaler_split_sigma", None),
-        denoise=float(getattr(req, "latent_upscaler_denoise", 0.45) if getattr(req, "latent_upscaler_denoise", None) is not None else 0.45),
-        scale=float(getattr(req, "latent_upscaler_scale", 2.0) or 2.0),
-        size=str(getattr(req, "latent_upscaler_size", "") or ""),
-        scan=scan_vid,
-        doc=doc,
-        conflicts=conflicts,
-        submode=submode,
-        eff_steps=req_steps_in,
-        valid_knots=valid_knots,
-        default_total_steps=vid_default_steps,
-        has_dwd=has_dwd,
-        has_pixel_upscaler=bool(upscaler_spec),
-        is_remake=False,
-        denoise_val=denoise_val,
-        audio_arg=audio_arg,
-        use_window=bool(use_window or any(tok == "--window-frames" for tok in extra_tokens)),
-        tela_caps=tela_caps_vid,
-    )
-    chained_two_pass = bool(lu_spec and upscaler_spec)
-    if upscaler_spec and not chained_two_pass:
-        cmd += ["--upscaler", upscaler_spec]
-    if lu_spec:
-        cmd += ["--latent-upscaler", lu_spec]
-    cn_spec, ctrl_spec = _resolve_req_controlnet(
-        req,
-        scan=scan_vid,
-        doc=doc,
-        conflicts=conflicts,
-        is_preview=is_preview,
-        effective_ckpt=effective_ckpt,
-        extra_loras=vid_extra_loras,
-        step_cache=req.step_cache,
-        eff_ref_tokens="full",
-        use_window=use_window,
-        submode=submode,
-        is_remake=False,
-    )
-    if cn_spec:
-        cmd += ["--controlnet", cn_spec]
-    if ctrl_spec:
-        cmd += ["--control", ctrl_spec]
+        if submode == "shots" and len(norm_shots) > 1 and upscaler_spec and not tela_caps_vid.get("shots_upscaler_fixed"):
+            _add_conflict(
+                conflicts,
+                cid="shots_chained_upscaler_compound",
+                layer="L3",
+                severity="error",
+                hard=True,
+                message="多镜故事板模式 (`--shots`) 在引擎中会逐镜迭代输出分辨率，直接串联 `--upscaler` 会导致后续镜头被连续倍增 (2×→4×→8×)；请先以 1× 渲染合并成片，再点舞台下方「→ 2× 超分」。",
+                fix_label="关闭串联超分",
+                fix_patch={"upscaler": "off"},
+            )
+        vid_default_steps = _infer_default_total_steps(
+            effective_ckpt,
+            effective_lora,
+            req_sampler_in,
+            infer_lora_family(effective_lora),
+        )
+        lu_spec, lu_meta = app_attr("_build_latent_upscaler_cli_spec", _build_latent_upscaler_cli_spec)(
+            latent_upscaler=getattr(req, "latent_upscaler", "off"),
+            mode=str(getattr(req, "latent_upscaler_mode", "split") or "split"),
+            s1=int(getattr(req, "latent_upscaler_s1", 0) or 0),
+            s2=int(getattr(req, "latent_upscaler_s2", 0) or 0),
+            split_sigma=getattr(req, "latent_upscaler_split_sigma", None),
+            denoise=float(getattr(req, "latent_upscaler_denoise", 0.45) if getattr(req, "latent_upscaler_denoise", None) is not None else 0.45),
+            scale=float(getattr(req, "latent_upscaler_scale", 2.0) or 2.0),
+            size=str(getattr(req, "latent_upscaler_size", "") or ""),
+            scan=scan_vid,
+            doc=doc,
+            conflicts=conflicts,
+            submode=submode,
+            eff_steps=req_steps_in,
+            valid_knots=valid_knots,
+            default_total_steps=vid_default_steps,
+            has_dwd=has_dwd,
+            has_pixel_upscaler=bool(upscaler_spec),
+            is_remake=False,
+            denoise_val=denoise_val,
+            audio_arg=audio_arg,
+            use_window=bool(use_window or any(tok == "--window-frames" for tok in extra_tokens)),
+            tela_caps=tela_caps_vid,
+        )
+        chained_two_pass = bool(lu_spec and upscaler_spec)
+        if upscaler_spec and not chained_two_pass:
+            cmd += ["--upscaler", upscaler_spec]
+        if lu_spec:
+            cmd += ["--latent-upscaler", lu_spec]
+        cn_spec, ctrl_spec = _resolve_req_controlnet(
+            req,
+            scan=scan_vid,
+            doc=doc,
+            conflicts=conflicts,
+            is_preview=is_preview,
+            effective_ckpt=effective_ckpt,
+            extra_loras=vid_extra_loras,
+            step_cache=req.step_cache,
+            eff_ref_tokens="full",
+            use_window=use_window,
+            submode=submode,
+            is_remake=False,
+        )
+        if cn_spec:
+            cmd += ["--controlnet", cn_spec]
+        if ctrl_spec:
+            cmd += ["--control", ctrl_spec]
+        if (bool(cn_spec) or bool(resolved_dwd)) and app_attr("_is_resolved_ckpt_unpruned", _is_resolved_ckpt_unpruned)(
+            effective_ckpt, scan_vid, gpu_cc=gpu_cc
+        ):
+            _add_conflict(
+                conflicts,
+                cid="unpruned_ckpt_controlnet_dwd_mutex",
+                layer="L3",
+                severity="error",
+                hard=True,
+                message="未剪枝 Comfy-Org 原版底座通过加载期 AdaLN 投影兼容推理，不支持与 `--controlnet` 或 `--dwd-adapter` 联用（请改用带 pruned 底座，或关闭 ControlNet / DWD）。",
+                fix_label="关闭 ControlNet / DWD",
+                fix_patch={"controlnet": "off", "dwd_adapter": ""},
+            )
     dial_specs = app_attr("_parse_dial_entries", _parse_dial_entries)(
         getattr(req, "dials", None), scan=scan_vid, doc=doc, conflicts=conflicts
     )
     for ds in dial_specs:
         cmd += ["--dial", ds]
+    v0521_flags_vid, v0521_eff_vid = app_attr("_build_v0521_inference_flags", _build_v0521_inference_flags)(
+        req,
+        cfg=cfg,
+        doc=doc,
+        conflicts=conflicts,
+        tela_caps=tela_caps_vid,
+        eff_cfg=eff_cfg,
+        use_window=use_window,
+        controlnet_active=bool(cn_spec),
+    )
+    cmd += v0521_flags_vid
     cmd += extra_tokens
     if "--preview" not in cmd:
         cmd += ["--preview", "on"]
-    if submode != "shots":
+    if submode != "shots" or is_dub:
         cmd += ["--prompt", prompt_arg]
 
     stage_sizes, chained_two_pass, post_upscale_cmd, stage2_tmp_path, cmd_display_vid = _finalize_chained_upscale_commands(
@@ -1405,6 +1598,12 @@ def compile_video_plan(
             "controlnet": cn_spec,
             "control": ctrl_spec,
             "dials": dial_specs,
+            "dub_video": dub_p,
+            "extend_spec": extend_spec,
+            "guidance": v0521_eff_vid["guidance"],
+            "slg": v0521_eff_vid["slg"],
+            "refiner_residency": v0521_eff_vid["refiner_residency"],
+            "metadata_mode": v0521_eff_vid["metadata_mode"],
             "gpu_limit": gpu_limit,
             "gpu_device": int(doc.get("gpu_device") or 0),
             "gpu_count": int(doc.get("gpu_count") or 1),
@@ -1447,6 +1646,7 @@ def compile_swap_plan(
     text_quant = ctx.text_quant
     text_int4 = ctx.text_int4
     gpu_limit = ctx.gpu_limit
+    tela_caps_swap, ram_flags_swap = _resolve_compiler_doctor_and_caps(cfg, doc, tela_ver)
 
     swap_engine = (req.swap_engine or "ref2va").strip().lower()
     if swap_engine not in ("ref2va", "viggle_swap", "viggle_edit"):
@@ -1691,6 +1891,9 @@ def compile_swap_plan(
         if req.text_encoder and req.text_encoder.strip() not in ("", "auto")
         else str(((scan_rm.get("available_text_encoders") or [{}])[0]).get("filename") or "")
     )
+    refiner_host_swap = (getattr(req, "refiner_residency", "auto") or "auto").strip().lower() == "host" and bool(
+        tela_caps_swap.get("refiner_residency", False)
+    )
     vplan = app_attr("evaluate_vram_and_window", evaluate_vram_and_window)(
         vram_total_gb=vram_gb,
         vram_free_gb=vram_free_gb,
@@ -1718,6 +1921,7 @@ def compile_swap_plan(
         vram_budget_mode=str(cfg.get("vram_budget_mode") or "recommended"),
         vram_budget_custom_gb=float(cfg.get("vram_budget_custom_gb") or 0.0),
         tela_version=tela_ver,
+        refiner_host=refiner_host_swap,
     )
 
     use_window = bool(vplan["use_window"])
@@ -1947,7 +2151,6 @@ def compile_swap_plan(
     )
     cli_swap_vvae = _resolve_effective_video_vae_cli(scan_rm, models_dir)
     cli_swap_avae = _resolve_nested_catalog_vae(scan_rm, "audio_vae_fp32", models_dir)
-    tela_caps_swap, ram_flags_swap = _resolve_compiler_doctor_and_caps(cfg, doc, tela_ver)
 
     srr_swap = (getattr(req, "spark_reblock_reuse", "on") or "on").strip().lower()
     if srr_swap == "off" and not tela_caps_swap.get("spark_reblock_reuse"):
@@ -2175,11 +2378,35 @@ def compile_swap_plan(
         cmd += ["--controlnet", cn_spec_sw]
     if ctrl_spec_sw:
         cmd += ["--control", ctrl_spec_sw]
+    if bool(cn_spec_sw) and app_attr("_is_resolved_ckpt_unpruned", _is_resolved_ckpt_unpruned)(
+        final_ckpt, scan_rm, gpu_cc=gpu_cc
+    ):
+        _add_conflict(
+            conflicts,
+            cid="unpruned_ckpt_controlnet_dwd_mutex",
+            layer="L3",
+            severity="error",
+            hard=True,
+            message="未剪枝 Comfy-Org 原版底座通过加载期 AdaLN 投影兼容推理，不支持与 `--controlnet` 联用（请改用带 pruned 底座，或关闭 ControlNet）。",
+            fix_label="关闭 ControlNet / DWD",
+            fix_patch={"controlnet": "off", "dwd_adapter": ""},
+        )
     dial_specs_sw = app_attr("_parse_dial_entries", _parse_dial_entries)(
         getattr(req, "dials", None), scan=scan_rm, doc=doc, conflicts=conflicts
     )
     for ds in dial_specs_sw:
         cmd += ["--dial", ds]
+    v0521_flags_sw, v0521_eff_sw = app_attr("_build_v0521_inference_flags", _build_v0521_inference_flags)(
+        req,
+        cfg=cfg,
+        doc=doc,
+        conflicts=conflicts,
+        tela_caps=tela_caps_swap,
+        eff_cfg=eff_cfg,
+        use_window=use_window,
+        controlnet_active=bool(cn_spec_sw),
+    )
+    cmd += v0521_flags_sw
     cmd += extra_tokens
     if "--preview" not in cmd:
         cmd += ["--preview", "on"]
@@ -2248,6 +2475,10 @@ def compile_swap_plan(
             "controlnet": cn_spec_sw,
             "control": ctrl_spec_sw,
             "dials": dial_specs_sw,
+            "guidance": v0521_eff_sw["guidance"],
+            "slg": v0521_eff_sw["slg"],
+            "refiner_residency": v0521_eff_sw["refiner_residency"],
+            "metadata_mode": v0521_eff_sw["metadata_mode"],
             "gpu_limit": gpu_limit,
             "gpu_device": int(doc.get("gpu_device") or 0),
             "gpu_count": int(doc.get("gpu_count") or 1),
@@ -2286,6 +2517,7 @@ def compile_image_plan(
     text_quant = ctx.text_quant
     text_int4 = ctx.text_int4
     gpu_limit = ctx.gpu_limit
+    tela_caps_img, ram_flags_img = _resolve_compiler_doctor_and_caps(cfg, doc, tela_ver)
 
     size = resolve_image_size(req.aspect, req.megapixels, req.size)
     tw, th = [int(x) for x in size.split("x")]
@@ -2398,6 +2630,9 @@ def compile_image_plan(
         if req.text_encoder and req.text_encoder.strip() not in ("", "auto")
         else str(((scan_img.get("available_text_encoders") or [{}])[0]).get("filename") or "")
     )
+    refiner_host_img = (getattr(req, "refiner_residency", "auto") or "auto").strip().lower() == "host" and bool(
+        tela_caps_img.get("refiner_residency", False)
+    )
     vplan = app_attr("evaluate_vram_and_window", evaluate_vram_and_window)(
         vram_total_gb=vram_gb,
         vram_free_gb=vram_free_gb,
@@ -2425,6 +2660,7 @@ def compile_image_plan(
         vram_budget_mode=str(cfg.get("vram_budget_mode") or "recommended"),
         vram_budget_custom_gb=float(cfg.get("vram_budget_custom_gb") or 0.0),
         tela_version=tela_ver,
+        refiner_host=refiner_host_img,
     )
 
     cli_img_ckpt = res_spec_fn(final_ckpt, scan_img.get("available_dit", []))
@@ -2446,7 +2682,6 @@ def compile_image_plan(
     )
     cli_img_vvae = _resolve_effective_video_vae_cli(scan_img, models_dir)
     cli_img_avae = _resolve_nested_catalog_vae(scan_img, "audio_vae_fp32", models_dir)
-    tela_caps_img, ram_flags_img = _resolve_compiler_doctor_and_caps(cfg, doc, tela_ver)
 
     flags = app_attr("select_quant_and_lora_flags", select_quant_and_lora_flags)(
         final_ckpt,
@@ -2550,6 +2785,17 @@ def compile_image_plan(
     )
     for ds in dial_specs_img:
         cmd += ["--dial", ds]
+    v0521_flags_img, v0521_eff_img = app_attr("_build_v0521_inference_flags", _build_v0521_inference_flags)(
+        req,
+        cfg=cfg,
+        doc=doc,
+        conflicts=conflicts,
+        tela_caps=tela_caps_img,
+        eff_cfg=float(req.cfg or 1.0),
+        use_window=False,
+        controlnet_active=False,
+    )
+    cmd += v0521_flags_img
     cmd += extra_tokens
     if "--preview" not in cmd:
         cmd += ["--preview", "on"]
@@ -2581,6 +2827,10 @@ def compile_image_plan(
             "upscaler": upscaler_spec,
             "upscaler_family": upscaler_fam,
             "dials": dial_specs_img,
+            "guidance": v0521_eff_img["guidance"],
+            "slg": v0521_eff_img["slg"],
+            "refiner_residency": v0521_eff_img["refiner_residency"],
+            "metadata_mode": v0521_eff_img["metadata_mode"],
             "refmods": [rm["spec"] for rm in refmod_entries],
             "size": size,
             "frames": 1,

@@ -989,6 +989,12 @@ def _probe_tela_cli_capabilities() -> dict[str, bool]:
         "ref_match_max": False,
         "ref_prompt_only": False,
         "spark_reblock_reuse": False,
+        "dub": False,
+        "extend": False,
+        "guidance": False,
+        "slg": False,
+        "refiner_residency": False,
+        "metadata": False,
     }
     tela_exe = app_attr("TELA_EXE", DEFAULT_CONTEXT.TELA_EXE)
     bin_dir = app_attr("BIN_DIR", DEFAULT_CONTEXT.BIN_DIR)
@@ -1039,6 +1045,12 @@ def _probe_tela_cli_capabilities() -> dict[str, bool]:
         "ref_match_max": ":max" in help_txt,
         "ref_prompt_only": ":prompt" in help_txt,
         "spark_reblock_reuse": "--spark-reblock-reuse" in help_txt,
+        "dub": "--dub" in help_txt,
+        "extend": "--extend" in help_txt,
+        "guidance": "--guidance" in help_txt,
+        "slg": "--slg" in help_txt,
+        "refiner_residency": "--refiner-residency" in help_txt,
+        "metadata": "--metadata" in help_txt,
     }
     with caps_lock:
         caps_cache["sig"] = sig
@@ -1071,10 +1083,17 @@ def compute_tela_capabilities(ver: str, *, probe_cli: bool = False) -> dict[str,
         "ref_match_max": False,
         "ref_prompt_only": False,
         "spark_reblock_reuse": False,
+        "dub": False,
+        "extend": False,
+        "guidance": False,
+        "slg": False,
+        "refiner_residency": False,
+        "metadata": False,
     }
-    # Semver >= 0.5.19 / >= 0.5.20 implies upstream release features (unless explicit binary probe says otherwise)
+    # Semver >= 0.5.19 / >= 0.5.20 / >= 0.5.21 implies upstream release features (unless explicit binary probe says otherwise)
     ver_0519 = parsed is None or parsed >= (0, 5, 19) or ("dev" in (ver or "").lower() and parsed >= (0, 5, 18))
     ver_0520 = parsed is None or parsed >= (0, 5, 20) or ("dev" in (ver or "").lower() and parsed >= (0, 5, 19))
+    ver_0521 = parsed is None or parsed >= (0, 5, 21) or ("dev" in (ver or "").lower() and parsed >= (0, 5, 20))
     return {
         "ref_cache": ver_at_least(ver, (0, 4, 9)),
         "attn_fp4": ver_at_least(ver, (0, 4, 11)),
@@ -1101,22 +1120,29 @@ def compute_tela_capabilities(ver: str, *, probe_cli: bool = False) -> dict[str,
         "text_nvfp4_ampere": ver_at_least(ver, (0, 5, 11)),
         "shot_ref_with_frames": ver_at_least(ver, (0, 5, 13)),
         "vae_audio_auto": ver_at_least(ver, (0, 5, 18)),
-        "upscaler": bool(cli_caps["upscaler"] or ver_0519),
-        "ram_budget": bool(cli_caps["ram_budget"] or ver_0519),
-        "spill_dir": bool(cli_caps["spill_dir"] or ver_0519),
-        "res_2s": bool(cli_caps["res_2s"] or ver_0519),
-        "swiglu_quant": bool(cli_caps["swiglu_quant"] or ver_0519),
-        "audio_window": bool(cli_caps["audio_window"] or ver_0519),
-        "relayvsr_x4": bool(cli_caps["relayvsr_x4"] or ver_0520),
-        "latent_upscaler": bool(cli_caps["latent_upscaler"] or ver_0520),
-        "selflift": bool(cli_caps["selflift"] or ver_0520),
-        "controlnet": bool(cli_caps["controlnet"] or ver_0520),
-        "dial": bool(cli_caps["dial"] or ver_0520),
-        "ref_match_max": bool(cli_caps["ref_match_max"] or ver_0520),
-        "ref_prompt_only": bool(cli_caps["ref_prompt_only"] or ver_0520),
-        "spark_reblock_reuse": bool(cli_caps["spark_reblock_reuse"] or ver_0520),
+        "upscaler": bool(cli_caps.get("upscaler") or ver_0519),
+        "ram_budget": bool(cli_caps.get("ram_budget") or ver_0519),
+        "spill_dir": bool(cli_caps.get("spill_dir") or ver_0519),
+        "res_2s": bool(cli_caps.get("res_2s") or ver_0519),
+        "swiglu_quant": bool(cli_caps.get("swiglu_quant") or ver_0519),
+        "audio_window": bool(cli_caps.get("audio_window") or ver_0519),
+        "relayvsr_x4": bool(cli_caps.get("relayvsr_x4") or ver_0520),
+        "latent_upscaler": bool(cli_caps.get("latent_upscaler") or ver_0520),
+        "selflift": bool(cli_caps.get("selflift") or ver_0520),
+        "controlnet": bool(cli_caps.get("controlnet") or ver_0520),
+        "dial": bool(cli_caps.get("dial") or ver_0520),
+        "ref_match_max": bool(cli_caps.get("ref_match_max") or ver_0520),
+        "ref_prompt_only": bool(cli_caps.get("ref_prompt_only") or ver_0520),
+        "spark_reblock_reuse": bool(cli_caps.get("spark_reblock_reuse") or ver_0520),
         "turing_sm75": bool(ver_0520),
         "shots_upscaler_fixed": bool(ver_0520),
+        "dub": bool(cli_caps.get("dub") or ver_0521),
+        "extend": bool(cli_caps.get("extend") or ver_0521),
+        "guidance": bool(cli_caps.get("guidance") or ver_0521),
+        "slg": bool(cli_caps.get("slg") or ver_0521),
+        "refiner_residency": bool(cli_caps.get("refiner_residency") or ver_0521),
+        "metadata": bool(cli_caps.get("metadata") or ver_0521),
+        "unpruned_adaln": bool(ver_0521),
         "recommended_version": rec_ver,
         "best_version": best_ver,
         "needs_upgrade": parsed is not None and parsed < rec,
@@ -1147,6 +1173,7 @@ def run_tela_doctor(models_dir: str = "", device: int | None = None) -> dict[str
         "tela_caps": app_attr("compute_tela_capabilities", compute_tela_capabilities)(tela_ver, probe_cli=True),
         "abi_version": 0,
         "cuda_toolkit": "",
+        "cuda_architectures": "",
         "l2_hints": False,
         "codec_gazer": None,
         "models_roots": [],
@@ -1160,6 +1187,8 @@ def run_tela_doctor(models_dir: str = "", device: int | None = None) -> dict[str
         "gpu_support": "unknown",
         "gpu_unified": False,
         "cc_supported": True,
+        "kernel_image_ok": True,
+        "kernel_image_error": "",
         "is_blackwell": False,
         "recommended_precision": "int4",
         "vram_total_gb": 0.0,
@@ -1212,6 +1241,8 @@ def run_tela_doctor(models_dir: str = "", device: int | None = None) -> dict[str
         if isinstance(build, dict):
             if build.get("cuda_toolkit"):
                 info["cuda_toolkit"] = str(build["cuda_toolkit"])
+            if build.get("cuda_architectures"):
+                info["cuda_architectures"] = str(build["cuda_architectures"])
             if "l2_hints" in build:
                 info["l2_hints"] = bool(build.get("l2_hints"))
         gpu = data.get("gpu") or {}
@@ -1235,6 +1266,10 @@ def run_tela_doctor(models_dir: str = "", device: int | None = None) -> dict[str
             info["gpu_support"] = str(gpu["support"])
         if "unified" in gpu:
             info["gpu_unified"] = bool(gpu.get("unified"))
+        if "kernel_image_ok" in gpu:
+            info["kernel_image_ok"] = bool(gpu.get("kernel_image_ok"))
+        if gpu.get("kernel_image_error"):
+            info["kernel_image_error"] = str(gpu["kernel_image_error"])
         if gpu.get("vram_total_mb"):
             info["vram_total_gb"] = round(float(gpu["vram_total_mb"]) / 1024.0, 1)
         if gpu.get("vram_free_mb"):
@@ -1278,6 +1313,8 @@ def run_tela_doctor(models_dir: str = "", device: int | None = None) -> dict[str
     info["cc_supported"] = app_attr("_is_gpu_cc_supported", _is_gpu_cc_supported)(
         cc, tela_version=tela_ver, tela_caps=info["tela_caps"]
     )
+    if info["kernel_image_ok"] is False:
+        info["cc_supported"] = False
     info["is_blackwell"] = cc >= 120
     info["recommended_precision"] = "nvfp4" if cc >= 120 else "int4"
 

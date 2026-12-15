@@ -77,6 +77,9 @@ export const state = {
     audioPath: '', audioName: '',
     canvasPath: '', canvasUrl: '', canvasName: '',
     maskPath: '', maskUrl: '', maskName: '',
+    dubPath: '', dubName: '', dubUrl: '', dubMeta: null,
+    extendPath: '', extendName: '', extendUrl: '', extendMeta: null,
+    extendFrames: 0, extendAt: '', extendNoAudio: false, extendSoft: false,
     maskInvert: false, maskGrow: 0, maskFeather: 8, denoise: 0.85, diffDiffusion: 'auto', facefix: false,
     refmods: [],
     shotsMode: 'frames', // frames | refmod
@@ -353,6 +356,10 @@ export const DEPRECATED_UI_ALIASES = {
     mask_grow: 'maskGrow',
     mask_feather: 'maskFeather',
     mask_invert: 'maskInvert',
+    extend_frames: 'extendFrames',
+    extend_at: 'extendAt',
+    extend_no_audio: 'extendNoAudio',
+    extend_soft: 'extendSoft',
     batch_count: 'batchCount',
     batch_seed_mode: 'batchSeedMode',
   },
@@ -420,6 +427,8 @@ const _DISALLOWED_PATH_KEYS = new Set([
   'audioPath', 'audioName',
   'canvasPath', 'canvasUrl', 'canvasName',
   'maskPath', 'maskUrl', 'maskName',
+  'dubPath', 'dubUrl', 'dubName', 'dubMeta',
+  'extendPath', 'extendUrl', 'extendName', 'extendMeta',
   'rolePath', 'roleUrl', 'roleName',
   'vidPath', 'vidUrl', 'vidName', 'vidMeta',
   'inputPath', 'inputUrl', 'inputName', 'inputMediaType', 'inputMeta',
@@ -481,6 +490,14 @@ export const FieldSchema = {
     latentUpscaler: { scope: 'shared', effectiveWhen: st => st.submode !== 'inpaint', inactiveFallback: 'off' },
     upscaler: { scope: 'shared', effectiveWhen: () => true, inactiveFallback: 'off' },
     controlnet: { scope: 'pro_only', effectiveWhen: () => store.mode === 'pro', inactiveFallback: 'off' },
+    extendFrames: { scope: 'shared', effectiveWhen: st => st.submode === 'extend', inactiveFallback: 0 },
+    extendAt: { scope: 'pro_only', effectiveWhen: st => store.mode === 'pro' && st.submode === 'extend', inactiveFallback: '' },
+    extendNoAudio: { scope: 'shared', effectiveWhen: st => st.submode === 'extend', inactiveFallback: false },
+    extendSoft: { scope: 'shared', effectiveWhen: st => st.submode === 'extend', inactiveFallback: false },
+    pvGuidance: { scope: 'pro_only', effectiveWhen: () => store.mode === 'pro', inactiveFallback: '' },
+    pvSlg: { scope: 'pro_only', effectiveWhen: () => store.mode === 'pro', inactiveFallback: '' },
+    pvRefinerRes: { scope: 'pro_only', effectiveWhen: () => store.mode === 'pro', inactiveFallback: 'auto' },
+    pvMetaMode: { scope: 'pro_only', effectiveWhen: () => store.mode === 'pro', inactiveFallback: 'embed' },
   },
   swap: {
     engine: { scope: 'shared', effectiveWhen: () => true, inactiveFallback: 'ref2va' },
@@ -491,6 +508,10 @@ export const FieldSchema = {
     lora: { scope: 'recipe_carry', effectiveWhen: () => true, inactiveFallback: 'auto' },
     latentUpscaler: { scope: 'shared', effectiveWhen: () => true, inactiveFallback: 'off' },
     upscaler: { scope: 'shared', effectiveWhen: () => true, inactiveFallback: 'off' },
+    psGuidance: { scope: 'pro_only', effectiveWhen: () => store.mode === 'pro', inactiveFallback: '' },
+    psSlg: { scope: 'pro_only', effectiveWhen: () => store.mode === 'pro', inactiveFallback: '' },
+    psRefinerRes: { scope: 'pro_only', effectiveWhen: () => store.mode === 'pro', inactiveFallback: 'auto' },
+    psMetaMode: { scope: 'pro_only', effectiveWhen: () => store.mode === 'pro', inactiveFallback: 'embed' },
   },
   image: {
     aspect: { scope: 'shared', effectiveWhen: () => true, inactiveFallback: '9:16' },
@@ -498,6 +519,10 @@ export const FieldSchema = {
     lora: { scope: 'recipe_carry', effectiveWhen: () => true, inactiveFallback: 'none' },
     colorMatch: { scope: 'shared', effectiveWhen: () => true, inactiveFallback: 'off' },
     upscaler: { scope: 'shared', effectiveWhen: () => true, inactiveFallback: 'off' },
+    piGuidance: { scope: 'pro_only', effectiveWhen: () => store.mode === 'pro', inactiveFallback: '' },
+    piSlg: { scope: 'pro_only', effectiveWhen: () => store.mode === 'pro', inactiveFallback: '' },
+    piRefinerRes: { scope: 'pro_only', effectiveWhen: () => store.mode === 'pro', inactiveFallback: 'auto' },
+    piMetaMode: { scope: 'pro_only', effectiveWhen: () => store.mode === 'pro', inactiveFallback: 'embed' },
   },
   upscale: {
     upscaler: { scope: 'shared', effectiveWhen: () => true, inactiveFallback: 'relayvsr' },
@@ -574,6 +599,10 @@ export function captureWorkspacePrefs() {
       maskGrow: state.video.maskGrow ?? 0,
       maskFeather: state.video.maskFeather ?? 8,
       maskInvert: !!state.video.maskInvert,
+      extendFrames: Math.max(0, Math.round(Number(state.video.extendFrames) || 0)),
+      extendAt: state.video.extendAt ?? '',
+      extendNoAudio: !!state.video.extendNoAudio,
+      extendSoft: !!state.video.extendSoft,
       batchCount: state.video.batchCount || 1,
       batchSeedMode: state.video.batchSeedMode || 'random'
     },
@@ -660,12 +689,15 @@ export function captureWorkspacePrefs() {
       'pvVaeEnc', 'pvVaeDec', 'pvCudaGraph', 'pvRefVlmDrop', 'pvRefCache', 'pvCrf', 'pvPixFmt',
       'pvSampler', 'pvSteps', 'pvCfg', 'pvShift', 'pvKnots', 'pvScheduler', 'pvSpark',
       'pvTau', 'pvWarm', 'pvMinRows', 'pvStepCache', 'pvWinMode', 'pvWinF', 'pvWinO', 'pvWinBlend', 'pvDwd',
+      'pvGuidance', 'pvSlg', 'pvRefinerRes', 'pvMetaMode',
       'psCkpt', 'psDitQuant', 'psAttnQuant', 'psTextEnc', 'psRefTokens', 'psRefCache', 'psVaeDec',
       'psLoraMode', 'psLora2', 'psLora2Str', 'psSampler', 'psSteps', 'psCfg', 'psShift', 'psKnots',
       'psSpark', 'psTau', 'psWarm', 'psMinRows', 'psStepCache', 'psWinMode', 'psWinF', 'psWinO',
       'psWinBlend', 'psAudio', 'psCrf', 'psPixFmt', 'psCudaGraph', 'psGuideMp', 'psStyle', 'psKeepBg',
+      'psGuidance', 'psSlg', 'psRefinerRes', 'psMetaMode',
       'piCkpt', 'piDitQuant', 'piAttnQuant', 'piTextEnc', 'piVae', 'piLora2', 'piLora2Str',
-      'piSteps', 'piCfg', 'piKeepRaw', 'pvKeepRaw', 'puCrf', 'puPixFmt'
+      'piSteps', 'piCfg', 'piKeepRaw', 'piGuidance', 'piSlg', 'piRefinerRes', 'piMetaMode',
+      'pvKeepRaw', 'puCrf', 'puPixFmt'
     ])
   };
 }
@@ -734,6 +766,10 @@ export function restoreWorkspacePrefs() {
       if (v.latentUpscalerSize) call('syncLatentUpscale', 'video', 'size', v.latentUpscalerSize);
       if (v.upscaler) call('syncChainedUpscale', 'video', 'upscaler', v.upscaler);
       if (v.controlnet) call('syncControlField', 'video', 'controlnet', v.controlnet);
+      if (v.extendFrames != null) call('syncExtendField', 'frames', v.extendFrames);
+      if (v.extendAt != null) call('syncExtendField', 'at', v.extendAt);
+      if (v.extendNoAudio != null) call('syncExtendField', 'noAudio', !!v.extendNoAudio);
+      if (v.extendSoft != null) call('syncExtendField', 'soft', !!v.extendSoft);
       state.video.batchCount = Number(v.batchCount) || 1;
       state.video.batchSeedMode = v.batchSeedMode || 'random';
     }
@@ -801,6 +837,15 @@ export function resetWorkspacePrefs() {
     if (typeof localStorage.removeItem === 'function') localStorage.removeItem(WORKSPACE_PREFS_KEY);
     else localStorage.setItem(WORKSPACE_PREFS_KEY, '');
   } catch {}
+  state.video.extendFrames = 0;
+  state.video.extendAt = '';
+  state.video.extendNoAudio = false;
+  state.video.extendSoft = false;
+  _applyCtrlVals({
+    pvGuidance: '', pvSlg: '', pvRefinerRes: 'auto', pvMetaMode: 'embed',
+    psGuidance: '', psSlg: '', psRefinerRes: 'auto', psMetaMode: 'embed',
+    piGuidance: '', piSlg: '', piRefinerRes: 'auto', piMetaMode: 'embed',
+  });
   if (typeof globalThis.toast === 'function') globalThis.toast('已恢复默认工作区参数');
   if (typeof window !== 'undefined' && window.location && typeof window.location.reload === 'function') {
     setTimeout(() => { try { window.location.reload(); } catch {} }, 180);

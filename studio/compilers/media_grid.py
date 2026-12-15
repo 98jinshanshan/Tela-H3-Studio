@@ -953,6 +953,7 @@ def _analyze_video_window_safety(
     submode = (getattr(req, "video_submode", "standard") or "standard").strip().lower()
     is_shots = submode == "shots"
     is_inpaint = submode == "inpaint" or bool((getattr(req, "canvas_path", "") or "").strip())
+    is_dub = submode == "dub" or bool((getattr(req, "dub_video", "") or "").strip())
     ref_items = [str(it).strip() for it in (getattr(req, "ref_items", None) or []) if str(it).strip()]
     vid_cnt = sum(1 for it in ref_items if _is_video_path(it))
     aud_cnt = sum(1 for it in ref_items if _is_audio_path(it))
@@ -981,6 +982,7 @@ def _analyze_video_window_safety(
         not use_window
         and not is_shots
         and not is_inpaint
+        and not is_dub
         and not has_multi_video
         and not has_explicit_wf_flag
         and frames > 22
@@ -998,6 +1000,7 @@ def _analyze_video_window_safety(
         "submode": submode,
         "is_shots": is_shots,
         "is_inpaint": is_inpaint,
+        "is_dub": is_dub,
         "vid_cnt": vid_cnt,
         "img_cnt": img_cnt,
         "has_multi_video": has_multi_video,

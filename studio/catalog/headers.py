@@ -136,13 +136,19 @@ def inspect_h3_lora_header(file_path: Path) -> dict[str, Any]:
     return res
 
 
-def inspect_safetensors_header(file_path: Path, gpu_cc: int = 0) -> dict[str, Any]:
+def inspect_safetensors_header(
+    file_path: Path,
+    gpu_cc: int = 0,
+    *,
+    allow_unpruned_adaln: bool = False,
+) -> dict[str, Any]:
     """Reads safetensors JSON header (<2ms) to check completeness, format, and Tela compatibility."""
     info: dict[str, Any] = {
         "valid": False,
         "is_tela_compatible": False,
         "is_h3_family": False,
         "has_adaln_table": False,
+        "is_unpruned_adaln": False,
         "precision": "other",
         "is_pdd_image": False,
         "reason": "",
@@ -195,8 +201,10 @@ def inspect_safetensors_header(file_path: Path, gpu_cc: int = 0) -> dict[str, An
         return info
 
     if has_time_embedder and not has_adaln_table and precision not in ("int4", "nvfp4"):
-        info["reason"] = "未剪枝原版（缺 adaln_t_table），Tela 不支持；请使用带 pruned / int4 / nvfp4 的权重"
-        return info
+        info["is_unpruned_adaln"] = True
+        if not allow_unpruned_adaln:
+            info["reason"] = "未剪枝原版（缺 adaln_t_table），需升级 tela v0.5.21+ 或使用带 pruned / int4 / nvfp4 的权重"
+            return info
 
     if precision == "nvfp4" and gpu_cc > 0 and gpu_cc < 120:
         info["reason"] = f"Blackwell RTX 50 系专属 (sm_120+)，当前显卡 (sm_{gpu_cc}) 无法运行，请用 INT4 或 INT8"

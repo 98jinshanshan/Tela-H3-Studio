@@ -3,20 +3,10 @@
  * ========================================================================== */
 
 import { state, PIKA_6STEP_KNOTS } from '../core/store-schema.js';
-import {
-  esc, numOr, toast, setFieldHint, registerActions, invokeAction,
-  secToFrames, getActiveCanvasSize, _refreshCustomSizeUi,
-} from '../core/binding-actions.js';
+import { esc, numOr, toast, setFieldHint, registerActions, invokeAction, secToFrames, getActiveCanvasSize, _refreshCustomSizeUi } from '../core/binding-actions.js';
 import { callApiJson, callStartTaskWatch } from '../core/api-stream.js';
-import {
-  _refreshChainedUpscaleUi, expandStep, getSwapCtaLabel, inferLoraFamilyJs,
-  inferVideoTargetRoleJs, refreshCompatibilitySelects, refreshOom, renderExtraLoras,
-  setMode, syncSparkReblockReuse, updateStepSummaries,
-} from '../components/shared-panels.js';
-import {
-  _dropDimPill, _normalizeRefmodItems, _refChipOrdHtml, attachRefReorderHandlers,
-  captureDraftPrompt, openRefmodModal, pickFile, thumbAttrs,
-} from '../components/media-prompt.js';
+import { _refreshChainedUpscaleUi, expandStep, getSwapCtaLabel, inferLoraFamilyJs, inferVideoTargetRoleJs, refreshCompatibilitySelects, refreshOom, renderExtraLoras, setMode, syncSparkReblockReuse, updateStepSummaries } from '../components/shared-panels.js';
+import { _dropDimPill, _normalizeRefmodItems, _refChipOrdHtml, attachRefReorderHandlers, captureDraftPrompt, openRefmodModal, pickFile, thumbAttrs } from '../components/media-prompt.js';
 
 function _vsGetI18n() {
   return typeof I18n !== 'undefined' ? I18n : globalThis.I18n;
@@ -473,20 +463,33 @@ export function fillSwapTemplate() {
 /* ================= VIDEO GEN SUBMODES, SAMPLING ALIGNMENT & FOOLPROOFING ================= */
 
 export function updateVidRefmodVisibility() {
-  const hideRm = state.video.submode === 'shots' && state.video.shotsMode !== 'refmod';
+  const sub = state.video.submode;
+  const hideRm = sub === 'dub' || (sub === 'shots' && state.video.shotsMode !== 'refmod');
   _vsToggleIds(['bVidRefmodWrap', 'pVidRefmodWrap'], hideRm);
 }
 
-export function syncShotsFollowFirst(checked) {
-  state.video.shotsFollowFirst = !!checked;
-  _vsSetValPair('bShotsFollowFirst', 'pShotsFollowFirst', !!checked, true);
+export function syncExtendField(field, val) {
+  if (field === 'frames') {
+    const n = Math.max(0, Math.round(numOr(val, 0)));
+    state.video.extendFrames = n;
+    ['bvExtFrames', 'pvExtFrames'].forEach(id => { const el = document.getElementById(id); if (el && document.activeElement !== el) el.value = String(n); });
+  } else if (field === 'at') {
+    const raw = String(val ?? '').trim();
+    const parsed = raw !== '' && raw !== '-' ? Number(raw) : NaN;
+    state.video.extendAt = Number.isFinite(parsed) ? String(Math.round(parsed)) : '';
+    const el = document.getElementById('pvExtAt');
+    if (el && document.activeElement !== el) el.value = state.video.extendAt;
+  } else if (field === 'noAudio') {
+    state.video.extendNoAudio = !!val;
+    _vsSetValPair('bvExtNoAudio', 'pvExtNoAudio', !!val, true);
+  } else if (field === 'soft') {
+    state.video.extendSoft = !!val;
+    _vsSetValPair('bvExtSoft', 'pvExtSoft', !!val, true);
+  }
   invokeAction('schedulePreview');
 }
-
-export function syncShotsSplitExport(checked) {
-  state.video.shotsSplitExport = !!checked;
-  _vsSetValPair('bShotsSplitExport', 'pShotsSplitExport', !!checked, true);
-}
+export function syncShotsFollowFirst(checked) { state.video.shotsFollowFirst = !!checked; _vsSetValPair('bShotsFollowFirst', 'pShotsFollowFirst', !!checked, true); invokeAction('schedulePreview'); }
+export function syncShotsSplitExport(checked) { state.video.shotsSplitExport = !!checked; _vsSetValPair('bShotsSplitExport', 'pShotsSplitExport', !!checked, true); }
 
 export function _findSameFamilyLoraForRole(curLora, targetRole) {
   if (!curLora || curLora === 'auto' || curLora === 'none') return null;
@@ -537,9 +540,11 @@ export function setVidSubmode(sub) {
     fl2va: '适用：已有起始首帧图或结束尾帧图，精准控制起止画面过渡（I2VA / FL2VA / L2VA）。',
     inpaint: '适用：基于原视频底板（--canvas）与遮罩做局部替换或面部精修（保留原音轨）。',
     shots: '适用：按镜头卡片拆分脚本；支持逐镜单独抽卡（单抽本镜）、接上镜尾帧或整条自动拆镜导出。',
+    extend: '适用：上传前续视频片段无缝续写（--extend）；支持锚定尾帧数、接缝位置或开启 :soft 软引导。',
+    dub: '适用：上传已有视频进行无损画质 AI 配音（--dub，直通 -c:v copy 仅合成 32kHz 同步立体声）。',
   };
   ['bVidSubmodeHint', 'pVidSubmodeHint'].forEach(hid => { const hEl = document.getElementById(hid); if (hEl) hEl.textContent = subHints[sub] || ''; });
-  const map = { std: 'standard', multi: 'multiref', fl: 'fl2va', inp: 'inpaint', shots: 'shots' };
+  const map = { std: 'standard', multi: 'multiref', fl: 'fl2va', inp: 'inpaint', shots: 'shots', ext: 'extend', dub: 'dub' };
   Object.keys(map).forEach(k => _vsToggleIds(['bv-' + k + '-box', 'pv-' + k + '-box'], map[k] !== sub));
   _vsToggleIds(['bVidPromptCard', 'pVidPromptWrap'], sub === 'shots');
   updateVidRefmodVisibility();
@@ -925,9 +930,11 @@ const _VS_HIGHLIGHT_IDS = [
   'pvCkpt', 'pvDitQuant', 'pvAttnQuant', 'pvLora', 'pvLoraMode', 'pvDwd', 'pvVaeDec', 'pvRefCache',
   'pvSampler', 'pvSteps', 'pvKnots', 'pvShift', 'pvCfg', 'pvStepCache', 'pvSpark', 'pvSparkReblockReuse', 'pvWarm', 'pvWinMode', 'pvExtra', 'pVidPrompt', 'pVidMp',
   'pvControlnet', 'pvCtrlMediaBtn', 'pvLuSeg', 'pvLatentUpscaler', 'pvLuMode', 'pvLuS1', 'pvLuS2', 'pvLuSize', 'pvLuDenoise', 'pvDialFold', 'bVidLatentUpscaler',
+  'pvGuidance', 'pvSlg', 'pvRefinerRes', 'pvMetaMode', 'bvExtSoft', 'pvExtSoft', 'bVidAudio', 'pVidAudio',
   'psCkpt', 'psDitQuant', 'psAttnQuant', 'psLora', 'psRefTokens', 'psRefCache', 'psVaeDec', 'psPins', 'bSwapPins', 'psKeyframeUntil', 'psWinMode', 'psSparkReblockReuse', 'psExtra', 'pSwapMp',
   'psControlnet', 'psCtrlMediaBtn', 'psLuSeg', 'psLatentUpscaler', 'psLuMode', 'psLuS1', 'psLuS2', 'psLuSize', 'psLuDenoise', 'psDialFold', 'bSwapLatentUpscaler',
-  'piCkpt', 'piLora', 'piExtra', 'piDialFold'
+  'psGuidance', 'psSlg', 'psRefinerRes', 'psMetaMode',
+  'piCkpt', 'piLora', 'piExtra', 'piDialFold', 'piGuidance', 'piSlg', 'piRefinerRes', 'piMetaMode'
 ];
 
 const _VS_EXACT_CONFLICT_FIELDS = {
@@ -965,6 +972,12 @@ const _VS_CONFLICT_PATTERNS = [
   [['controlnet'], ['pvControlnet', 'pvCtrlMediaBtn', 'psControlnet', 'psCtrlMediaBtn']],
   [['dial_'], ['pvDialFold', 'psDialFold', 'piDialFold']],
   [['forced_single_pass'], ['pvWinMode', 'psWinMode']],
+  [['guidance_'], ['pvGuidance', 'psGuidance', 'piGuidance', 'pvCfg']],
+  [['slg_'], ['pvSlg', 'psSlg', 'piSlg']],
+  [['refiner_'], ['pvRefinerRes', 'psRefinerRes', 'piRefinerRes']],
+  [['metadata_mode'], ['pvMetaMode', 'psMetaMode', 'piMetaMode']],
+  [['extend_hard_mask'], ['bvExtSoft', 'pvExtSoft', 'pvLatentUpscaler', 'bVidLatentUpscaler']],
+  [['dub_invalid_audio_mode'], ['bVidAudio', 'pVidAudio']],
   [['extra_'], ['pvExtra', 'psExtra', 'piExtra']],
 ];
 
@@ -1163,6 +1176,7 @@ export function resetVideoToAuto() {
     ['pvSampler', 'auto'], ['pvSteps', 0], ['pvShift', ''], ['pvCfg', 1.0], ['pvKnots', ''],
     ['pvScheduler', ''], ['pvSpark', 'auto'], ['pvTau', ''], ['pvWarm', ''], ['pvMinRows', ''],
     ['pvStepCache', 'off'], ['pvWinMode', 'auto'], ['pvExtra', ''],
+    ['pvGuidance', ''], ['pvSlg', ''], ['pvRefinerRes', 'auto'], ['pvMetaMode', 'embed'],
   ].forEach(([id, v]) => _vsSetElVal(id, v));
   state.video.extraLoras = [];
   renderExtraLoras('video');
@@ -1227,6 +1241,16 @@ export function renderVidDrops() {
   renderFrameSlot(['bVidLastDrop', 'pVidLastDrop'], state.video.lastUrl, state.video.lastName, state.video.lastMeta, 'last', '尾帧', '结束尾帧图', '画面终点');
   renderFrameSlot(['bShotFirstDrop', 'pShotFirstDrop'], state.video.firstUrl, state.video.firstName, state.video.firstMeta, 'first', '首帧', '开场起步首帧', '可选 · 默认接力起点');
   renderFrameSlot(['bShotLastDrop', 'pShotLastDrop'], state.video.lastUrl, state.video.lastName, state.video.lastMeta, 'last', '尾帧', '最终收尾尾帧', '可选 · 末镜收尾图');
+  const renderClipSlot = (ids, url, path, name, meta, target, clearFn, emptyTitle, emptySub) => {
+    const has = !!(url || path), disp = name || _shotBaseName(path);
+    const metaPill = meta?.duration ? `<span class="drop-meta-pill">${esc(`${meta.width || '?'}×${meta.height || '?'} · ${meta.duration}s`)}</span>` : _dropDimPill(meta);
+    const html = has
+      ? `${url ? `<video class="drop-thumb" src="${esc(url)}" muted></video>` : `<div class="swatch" style="background:#0EA5E9;">视频</div>`}<span class="drop-replace" onclick="event.stopPropagation();pickFile('${target}')">更换</span>${metaPill}<div style="display:flex;align-items:center;gap:6px;width:100%;justify-content:space-between;"><span style="font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" data-i18n-skip>${esc(disp)}</span><button type="button" class="btn btn-sm" onclick="event.stopPropagation();${clearFn}()">清除</button></div>`
+      : `<div style="font-weight:600;">${emptyTitle}</div><div class="sub">${emptySub}</div>`;
+    ids.forEach(id => { const el = document.getElementById(id); if (el) { el.innerHTML = html; el.classList.toggle('filled', has); } });
+  };
+  renderClipSlot(['bVidExtendDrop', 'pVidExtendDrop'], state.video.extendUrl, state.video.extendPath, state.video.extendName, state.video.extendMeta, 'vidExtend', 'clearVidExtend', '前续视频片段 (--extend)', '上传已有 MP4 / MOV 视频，无缝续写后续剧情与声音');
+  renderClipSlot(['bVidDubDrop', 'pVidDubDrop'], state.video.dubUrl, state.video.dubPath, state.video.dubName, state.video.dubMeta, 'vidDub', 'clearVidDub', '待配音原视频 (--dub)', '无损 -c:v copy 复用原视频画面，跳过 Video VAE 解码并合成 32kHz 立体声');
   renderShotsGlobalRefs();
   refreshCompatibilitySelects();
   updateStepSummaries();
@@ -1266,6 +1290,14 @@ export function removeShotRef(shotIdx, refIdx) {
   refreshCompatibilitySelects();
   invokeAction('schedulePreview');
 }
+
+function _clearVidClip(key) {
+  Object.assign(state.video, { [key + 'Path']: '', [key + 'Url']: '', [key + 'Name']: '', [key + 'Meta']: null });
+  renderVidDrops();
+  invokeAction('updateCli');
+}
+export function clearVidExtend() { _clearVidClip('extend'); }
+export function clearVidDub() { _clearVidClip('dub'); }
 
 export function clearVidFrame(kindKey) {
   if (kindKey === 'first') {
@@ -1646,7 +1678,7 @@ export async function aiVideoPrompt(btn, opts = {}) {
       if (state.video.firstPath) imgs.push(state.video.firstPath);
       if (state.video.lastPath) imgs.push(state.video.lastPath);
       if (imgs.length === 1) frameRole = state.video.firstPath ? 'first' : 'last';
-    } else if (state.video.singlePath) {
+    } else if (state.video.submode === 'standard' && state.video.singlePath) {
       imgs = [state.video.singlePath];
     }
     const rawPrompt = state.video.prompt || '';
@@ -1661,7 +1693,7 @@ export async function aiVideoPrompt(btn, opts = {}) {
         const wf = Number(document.getElementById('pvWinF')?.value || 141);
         const wo = Number(document.getElementById('pvWinO')?.value || 39);
         if (totalF > wf) windowBeats = 1 + Math.ceil((totalF - wf) / Math.max(17, wf - wo));
-      } else if (targetSec > 22 && !['inpaint', 'shots'].includes(state.video.submode) && vidRefsCount < 2) {
+      } else if (targetSec > 22 && !['inpaint', 'shots', 'dub'].includes(state.video.submode) && vidRefsCount < 2) {
         const totalF = secToFrames(targetSec);
         windowBeats = Math.max(2, 1 + Math.ceil(Math.max(0, totalF - 209) / 170));
       }
@@ -1689,29 +1721,20 @@ export async function aiVideoPrompt(btn, opts = {}) {
       invokeAction('schedulePreview', true);
     }
     aiVidPromptFailed = false;
-    if (res.h3_validation && res.h3_validation.ok === false) {
-      toast('AI 提示词已写入，但 H3 格式校验未完全通过，请检查分段或首行对齐');
-    } else {
-      toast(outBeats >= 2 ? `AI 已按 ${outBeats} 段 || 分窗写入提示词` : `AI 提示词已写入（${targetSec}s 单次直出节奏）`);
-    }
+    toast(res.h3_validation && res.h3_validation.ok === false
+      ? 'AI 提示词已写入，但 H3 格式校验未完全通过，请检查分段或首行对齐'
+      : (outBeats >= 2 ? `AI 已按 ${outBeats} 段 || 分窗写入提示词` : `AI 提示词已写入（${targetSec}s 单次直出节奏）`));
   } catch (err) {
-    aiVidPromptFailed = true;
-    toast(err.message);
+    aiVidPromptFailed = true; toast(err.message);
   } finally {
     if (btnEl) { btnEl.disabled = false; btnEl.textContent = orig; }
   }
 }
-
-export function insertCutSymbol() {
-  syncVidField('prompt', (state.video.prompt ? state.video.prompt.trimEnd() + '\n|| ' : '第一段画面描述...\n|| 第二段画面描述...'));
-}
-
+export function insertCutSymbol() { syncVidField('prompt', (state.video.prompt ? state.video.prompt.trimEnd() + '\n|| ' : '第一段画面描述...\n|| 第二段画面描述...')); }
 export function fillVidTemplate() {
   const sub = state.video.submode || 'standard';
-  if (sub === 'inpaint') {
-    syncVidField('prompt', 'Restore clean, seamless details inside the masked region while matching the surrounding motion, lighting, camera grain, and background of the source video.');
-    return;
-  }
+  if (sub === 'dub') return syncVidField('prompt', 'Ambient soundscape and crisp synchronized foley matching the on-screen motion.');
+  if (sub === 'inpaint') return syncVidField('prompt', 'Restore clean, seamless details inside the masked region while matching the surrounding motion, lighting, camera grain, and background of the source video.');
   if (sub === 'multiref') {
     const items = Array.isArray(state.video.multiItems) ? state.video.multiItems : [];
     const picN = Math.max(1, items.filter(x => x.media_type === 'image').length);
@@ -1741,30 +1764,19 @@ export function fillVidTemplate() {
     let align = `How the reference pictures align with the target video — Picture 1 (from Shot 1) aligns with the 0.00-second mark of the target video; Picture 2 (from Shot 1) aligns with the ${eff}-second mark of the target video.`;
     if (hasFirst && !hasLast) align = 'For the target video, at 0.00 seconds into the target video, <Picture 1> (from [Shot 1]) is fully referenced.';
     else if (!hasFirst && hasLast) align = `How the reference pictures align with the target video — <Picture 1> (from [Shot 1]) aligns with the ${eff}-second mark of the target video.`;
-    syncVidField('prompt', `${align}\n\n${baseBody}`);
-    return;
+    return syncVidField('prompt', `${align}\n\n${baseBody}`);
   }
-  if (sub === 'standard' && state.video.singlePath) {
-    syncVidField('prompt', `For the target video, at 0.00 seconds into the target video, <Picture 1> (from [Shot 1]) is fully referenced.\n\n${baseBody}`);
-    return;
-  }
+  if (sub === 'standard' && state.video.singlePath) return syncVidField('prompt', `For the target video, at 0.00 seconds into the target video, <Picture 1> (from [Shot 1]) is fully referenced.\n\n${baseBody}`);
   syncVidField('prompt', baseBody);
 }
 
 registerActions({
-  setSwapEngine, updateSwapPinsHint, syncSwapField, setSwapCharType, updateSwapCustomPreview,
-  resetSwapCustomPrompt, clearSwapMask, clearSwapRole, renderSwapDrops, renderSwapExtraList,
-  aiAnalyzeSwap, aiPolishSwap, aiWatchSwapPrompt, detectSwapGuideCuts, fillSwapTemplate,
-  updateVidRefmodVisibility, syncShotsFollowFirst, syncShotsSplitExport, _findSameFamilyLoraForRole,
-  setShotsMode, setVidSubmode, alignSamplingForLora, onVideoCkptChange, onSwapCkptChange,
-  onVideoDwdChange, markProCustom, computeSchedulerKnots, onSchedulerPresetChange, onShiftInput,
-  onStepsInput, onKnotsInput, onCfgInput, onSamplerChange, onStepCacheChange,
-  enforceManualFoolproofing, applyFieldHighlights, snapWindowInputs, toggleExpertOverride,
-  onVidDurPreset, syncVidField, syncBeginnerRecipeSelect, updateBeginnerSyncBanner,
-  onBeginnerRecipeChange, resetVideoToAuto, resetBeginnerAuto, drawSig, renderVidDrops,
-  renderShotsGlobalRefs, removeShotsGlobalRef, removeShotRef, clearVidFrame, renderVidMultiList,
-  _shotBaseName, _parseShotRefmodItem, clearShotFrame, addShotRefmod, setShotRefmodStrength,
-  syncShotField, removeShotRefmod, renderShotCards, chainPrevShotLastFrame, renderSingleShot,
-  concatRenderedShots, addShotCard, importShotsJsonDialog, triggerStoryboardDetectCuts,
-  applyDetectedCutsFromVideo, aiVideoPrompt, insertCutSymbol, fillVidTemplate,
+  setSwapEngine, updateSwapPinsHint, syncSwapField, setSwapCharType, updateSwapCustomPreview, resetSwapCustomPrompt, clearSwapMask, clearSwapRole, renderSwapDrops, renderSwapExtraList,
+  aiAnalyzeSwap, aiPolishSwap, aiWatchSwapPrompt, detectSwapGuideCuts, fillSwapTemplate, updateVidRefmodVisibility, syncExtendField, clearVidExtend, clearVidDub, syncShotsFollowFirst,
+  syncShotsSplitExport, _findSameFamilyLoraForRole, setShotsMode, setVidSubmode, alignSamplingForLora, onVideoCkptChange, onSwapCkptChange, onVideoDwdChange, markProCustom,
+  computeSchedulerKnots, onSchedulerPresetChange, onShiftInput, onStepsInput, onKnotsInput, onCfgInput, onSamplerChange, onStepCacheChange, enforceManualFoolproofing,
+  applyFieldHighlights, snapWindowInputs, toggleExpertOverride, onVidDurPreset, syncVidField, syncBeginnerRecipeSelect, updateBeginnerSyncBanner, onBeginnerRecipeChange,
+  resetVideoToAuto, resetBeginnerAuto, drawSig, renderVidDrops, renderShotsGlobalRefs, removeShotsGlobalRef, removeShotRef, clearVidFrame, renderVidMultiList, _shotBaseName,
+  _parseShotRefmodItem, clearShotFrame, addShotRefmod, setShotRefmodStrength, syncShotField, removeShotRefmod, renderShotCards, chainPrevShotLastFrame, renderSingleShot,
+  concatRenderedShots, addShotCard, importShotsJsonDialog, triggerStoryboardDetectCuts, applyDetectedCutsFromVideo, aiVideoPrompt, insertCutSymbol, fillVidTemplate,
 });

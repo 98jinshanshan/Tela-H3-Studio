@@ -125,6 +125,8 @@ export function inferVideoTargetRoleJs() {
     if (state.video.shotsMode === 'refmod' || hasShotRawRefs) return 'ref2va';
     return 'fl2va';
   }
+  if (sub === 'extend') return (state.video.refmods || []).length > 0 ? 'ref2va' : 'fl2va';
+  if (sub === 'dub') return 'any';
   const hasStdRef = !!(state.video.singlePath || state.video.refmods.length);
   return (sub === 'fl2va' || !hasStdRef) ? 'fl2va' : 'ref2va';
 }
@@ -139,7 +141,7 @@ export function buildGroupedLoraHtml(loras, wantRole, allowAuto, isNativeImage =
     if (isNativeImage) {
       if (fam === 'style') good.push(l);
       else bad.push(l);
-    } else if (!wantRole || l.role === wantRole || l.role === 'any' || fam === 'style') {
+    } else if (!wantRole || wantRole === 'any' || l.role === wantRole || l.role === 'any' || fam === 'style') {
       good.push(l);
     } else {
       bad.push(l);
@@ -587,6 +589,12 @@ export function updateStepSummaries() {
     const imgCnt = (state.video.firstPath ? 1 : 0) + (state.video.lastPath ? 1 : 0)
       + (state.video.shots || []).filter(s => s.first_frame || s.last_frame).length;
     vidParts.push(`故事板 ${shCnt}镜` + (imgCnt ? ` · ${imgCnt}图` : ''));
+  } else if (state.video.submode === 'inpaint') {
+    vidParts.push(state.video.canvasPath ? '底板 ✓' : '待选底板');
+  } else if (state.video.submode === 'extend') {
+    vidParts.push(state.video.extendPath ? '续写片段 ✓' : '待选片段');
+  } else if (state.video.submode === 'dub') {
+    vidParts.push(state.video.dubPath ? '配音原片 ✓' : '待选视频');
   } else {
     vidParts.push(state.video.singlePath ? '单图 ✓' : '纯文生');
   }
