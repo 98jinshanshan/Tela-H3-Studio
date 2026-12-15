@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 from studio import app as studio_app
 from studio import model_registry
+from tests._source_helpers import read_frontend_corpus
 
 
 def _write_dummy_safetensors(path: Path, meta: dict | None = None, tensors: dict | None = None) -> None:
@@ -1455,7 +1456,7 @@ class ReleaseV047UpscalerAndAuditFixesTests(unittest.TestCase):
             self.assertEqual(img_plan["cmd"][img_plan["cmd"].index("--size") + 1], "3040x1312")
 
         import re
-        html = (Path(studio_app.STUDIO_DIR) / "static" / "index.html").read_text(encoding="utf-8")
+        html = read_frontend_corpus(Path(studio_app.STUDIO_DIR).parent)
         for sel_id in ("bSwapAspect", "pSwapAspect", "bVidAspect", "pVidAspect", "bImgAspect", "pImgAspect"):
             m = re.search(rf'<select[^>]*id="{sel_id}"[^>]*>(.*?)</select>', html, re.S)
             self.assertIsNotNone(m, sel_id)

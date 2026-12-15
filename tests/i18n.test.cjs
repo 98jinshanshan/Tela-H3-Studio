@@ -5,6 +5,59 @@ const path = require('node:path');
 const vm = require('node:vm');
 const root = path.resolve(__dirname, '..');
 const read = name => fs.readFileSync(path.join(root, name), 'utf8');
+const listFilesSorted = (relDir, ext) => {
+  const absDir = path.join(root, relDir);
+  if (!fs.existsSync(absDir)) return [];
+  const out = [];
+  const walk = dir => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.isFile() && entry.name.endsWith(ext)) {
+        out.push(path.relative(root, full).replace(/\\/g, '/'));
+      }
+    }
+  };
+  walk(absDir);
+  return out.sort();
+};
+const readFrontendCorpus = () => {
+  const parts = [read('studio/static/index.html')];
+  for (const rel of listFilesSorted('studio/static/css', '.css')) parts.push(read(rel));
+  for (const rel of listFilesSorted('studio/static/js', '.js')) parts.push(read(rel));
+  return parts.join('\n');
+};
+const stripEsmForVm = src => src
+  .replace(/^[ \t]*import[ \t]+['"][^'"]+['"][ \t]*;?(?:[ \t]*\/\/[^\n]*)?[ \t]*$/gm, '')
+  .replace(/^[ \t]*import[ \t]+(?:[^;'"()=\n]+|,\s*\{[^}]*\}|\{[^}]*\})*?\bfrom[ \t]+['"][^'"]+['"][ \t]*;?(?:[ \t]*\/\/[^\n]*)?[ \t]*$/gm, '')
+  .replace(/^[ \t]*export[ \t]+\*[^;\n]*;?(?:[ \t]*\/\/[^\n]*)?[ \t]*$/gm, '')
+  .replace(/^[ \t]*export[ \t]*\{[^}]*\}(?:[ \t]*from[ \t]+['"][^'"]+['"])?[ \t]*;?(?:[ \t]*\/\/[^\n]*)?[ \t]*$/gm, '')
+  .replace(/^[ \t]*export[ \t]+async[ \t]+function\b/gm, 'async function')
+  .replace(/^[ \t]*export[ \t]+function\b/gm, 'function')
+  .replace(/^[ \t]*export[ \t]+const\b/gm, 'const')
+  .replace(/^[ \t]*export[ \t]+let\b/gm, 'let')
+  .replace(/^[ \t]*export[ \t]+var\b/gm, 'var')
+  .replace(/^[ \t]*export[ \t]+class\b/gm, 'class')
+  .replace(/^[ \t]*export[ \t]+default[ \t]+/gm, '');
+const readFrontendScript = () => {
+  const orderAbs = path.join(root, 'studio/static/js/module_order.json');
+  const html = read('studio/static/index.html');
+  if (!fs.existsSync(orderAbs)) {
+    return html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  }
+  const order = JSON.parse(fs.readFileSync(orderAbs, 'utf8'));
+  const chunks = order.map(rel => {
+    const norm = rel.startsWith('studio/static/') ? rel : `studio/static/${rel.replace(/^\/+/, '')}`;
+    return stripEsmForVm(read(norm));
+  });
+  for (const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
+    const attrs = m[1] || '';
+    if (/\bsrc\s*=/i.test(attrs) || /\bdata-theme-init\b/i.test(attrs)) continue;
+    if (/\btype\s*=\s*['"]?(?:importmap|module)\b/i.test(attrs)) continue;
+    if (m[2] && m[2].trim()) chunks.push(m[2]);
+  }
+  return chunks.join('\n');
+};
 
 // A small DOM fixture exercises the actual localization runtime without browser dependencies.
 class TextNode {
@@ -117,7 +170,7 @@ test('English covers Chinese keys and complete source phrases',()=>{
     assert.match(key, /[\u3400-\u9fff]/, key);
   }
   for(const [key,value] of Object.entries(en)) {assert.ok(value.trim(),key);assert.ok(!/[\u3400-\u9fff]/.test(value),key);}
-  const html=read('studio/static/index.html').replace(/<div class="language-switch"[\s\S]*?<\/div>/,'');
+  const html=readFrontendCorpus().replace(/<div class="language-switch"[\s\S]*?<\/div>/,'');
   for(const phrase of html.match(/[\u3400-\u9fff]+/g)||[]) assert.ok(Object.hasOwn(en,phrase),phrase);
 });
 test('generation payloads stay identical across languages for all tasks and modes',async()=>{
@@ -126,7 +179,7 @@ test('generation payloads stay identical across languages for all tasks and mode
     if(!forms.has(id)) forms.set(id,{value:'auto',checked:true});return forms.get(id);
   };
   f.context.window.addEventListener=()=>{};
-  const script=read('studio/static/index.html').match(/<script>([\s\S]*?)<\/script>/)[1];
+  const script=readFrontendScript();
   f.context.I18n=f.i18n; vm.runInContext(script,f.context);
   vm.runInContext("state.video.prompt='视频生成：猫';state.image.prompt='生图：猫';state.swap.customPrompt='换人：猫';state.swap.roleDesc='角色：猫'",f.context);
   for(const mode of ['beginner','pro']) for(const task of ['image','video','swap','upscale']) {
@@ -166,7 +219,7 @@ test('Beginner swap blur_mode syncs and drag-drop prevents navigation while uplo
     if(url==='/api/upload'){uploaded.push(opts);return{ok:true,json:async()=>({path:'/up/r.png',url:'/outputs/uploads/r.png',orig_name:'r.png',media_type:'image',meta:{}})};}
     return{ok:true,json:async()=>({})};
   };
-  const script=read('studio/static/index.html').match(/<script>([\s\S]*?)<\/script>/)[1];
+  const script=readFrontendScript();
   f.context.I18n=f.i18n; vm.runInContext(script,f.context);
 
   // 1. Beginner blur_mode sync & payload parity
@@ -197,7 +250,7 @@ test('Beginner swap blur_mode syncs and drag-drop prevents navigation while uplo
 });
 
 test('Storyboard Dual-Mode cleanly separates Frame+Text cuts and RefMod Pack mode plus v0.4.5 UI controls',async()=>{
-  const html=read('studio/static/index.html');
+  const html=readFrontendCorpus();
   assert.ok(html.includes('<title>Tela Studio v0.4.15</title>'));
   assert.ok(html.includes('id="bShotFirstDrop"')&&html.includes('id="bShotLastDrop"'));
   assert.ok(html.includes('id="pShotFirstDrop"')&&html.includes('id="pShotLastDrop"'));
@@ -219,7 +272,7 @@ test('Storyboard Dual-Mode cleanly separates Frame+Text cuts and RefMod Pack mod
   f.context.FormData=class{};
   f.context.fetch=async()=>({ok:true,json:async()=>({})});
   f.context.I18n=f.i18n;
-  vm.runInContext(html.match(/<script>([\s\S]*?)<\/script>/)[1],f.context);
+  vm.runInContext(readFrontendScript(),f.context);
 
   // Mode 1: Start/End Frames + Text Cuts (hides per-shot & global RefMod clutter)
   vm.runInContext("appStatus={models:{available_refmods:[{name:'alice',concept:'character'}]}};setVidSubmode('shots');setShotsMode('frames');",f.context);
@@ -259,7 +312,6 @@ test('Storyboard Dual-Mode cleanly separates Frame+Text cuts and RefMod Pack mod
 });
 
 test('v0.4.5 multi-ref drag-reorder, Pika follow-shot-1 preservation, RefMod management, and Model Manager sorting',async()=>{
-  const html=read('studio/static/index.html');
   const f=await fixture(); const forms=new Map();
   const makeCls=()=>({set:new Set(),toggle(c,force){const on=force===undefined?!this.set.has(c):!!force;if(on)this.set.add(c);else this.set.delete(c);return on;},add(...cs){cs.forEach(c=>this.set.add(c));},remove(...cs){cs.forEach(c=>this.set.delete(c));},contains(c){return this.set.has(c);}});
   const getEl=id=>{
@@ -275,7 +327,7 @@ test('v0.4.5 multi-ref drag-reorder, Pika follow-shot-1 preservation, RefMod man
   const calls=[];
   f.context.fetch=async(url,opts)=>{calls.push({url,method:opts?.method||'GET'});return {ok:true,json:async()=>({ok:true,models:{available_refmods:[]},env:{doctor:{}}})};};
   f.context.I18n=f.i18n;
-  vm.runInContext(html.match(/<script>([\s\S]*?)<\/script>/)[1],f.context);
+  vm.runInContext(readFrontendScript(),f.context);
 
   // 1. Multi-ref mouse drag-to-reorder + <Picture N> renumbering across all 4 lists
   vm.runInContext(`
@@ -341,7 +393,6 @@ test('v0.4.5 multi-ref drag-reorder, Pika follow-shot-1 preservation, RefMod man
 });
 
 test('multi-item queue refreshes gallery on every intermediate completion and handles trailing failure cleanly',async()=>{
-  const html=read('studio/static/index.html');
   const f=await fixture(); const forms=new Map();
   const makeCls=()=>({set:new Set(),toggle(c,force){const on=force===undefined?!this.set.has(c):!!force;if(on)this.set.add(c);else this.set.delete(c);return on;},add(...cs){cs.forEach(c=>this.set.add(c));},remove(...cs){cs.forEach(c=>this.set.delete(c));},contains(c){return this.set.has(c);}});
   const getEl=id=>{
@@ -368,7 +419,7 @@ test('multi-item queue refreshes gallery on every intermediate completion and ha
     return {ok:true,json:async()=>({ok:true})};
   };
   f.context.I18n=f.i18n;
-  vm.runInContext(html.match(/<script>([\s\S]*?)<\/script>/)[1],f.context);
+  vm.runInContext(readFrontendScript(),f.context);
 
   // Boot at completion_seq=0 on video tab, then Item 1 finishes while Item 2 is ALREADY active
   vm.runInContext("task='video'; lastSeenCompletionSeq=0;",f.context);
@@ -404,7 +455,7 @@ test('multi-item queue refreshes gallery on every intermediate completion and ha
 });
 
 test('v0.4.7 upscale workspace, res_2s, RAM budget UI, object-fit:contain refs, and submode payload isolation',async()=>{
-  const html=read('studio/static/index.html');
+  const html=readFrontendCorpus();
   for(const tok of [
     'id="tab-upscale"','id="b-upscale"','id="p-upscale"','id="st-upscale"',
     'id="cfgRamBudgetMode"','id="cfgRamCustomGb"','id="cfgSpillDir"',
@@ -429,7 +480,7 @@ test('v0.4.7 upscale workspace, res_2s, RAM budget UI, object-fit:contain refs, 
   f.context.FormData=class{};
   f.context.fetch=async()=>({ok:true,json:async()=>({})});
   f.context.I18n=f.i18n;
-  vm.runInContext(html.match(/<script>([\s\S]*?)<\/script>/)[1],f.context);
+  vm.runInContext(readFrontendScript(),f.context);
 
   // Submode isolation: leaving inpaint to standard must strip mask_path
   vm.runInContext("task='video';mode='pro';setVidSubmode('inpaint');state.video.maskPath='/tmp/m.png';setVidSubmode('standard');",f.context);
@@ -573,7 +624,7 @@ test('v0.4.11 log auto-scroll, scheduler presets, multi-LoRA, storyboard split, 
   f.context.setTimeout=()=>1;
   f.context.clearTimeout=()=>{};
 
-  const script=read('studio/static/index.html').match(/<script>([\s\S]*?)<\/script>/)[1];
+  const script=readFrontendScript();
   f.context.I18n=f.i18n;
   vm.runInContext(script,f.context);
 
@@ -722,7 +773,7 @@ test('PR #31-#33 audit, extra model dirs, storage dedup, and custom resolution U
     return{ok:true,json:async()=>({ok:true})};
   };
   f.context.I18n=f.i18n;
-  vm.runInContext(html.match(/<script>([\s\S]*?)<\/script>/)[1],f.context);
+  vm.runInContext(readFrontendScript(),f.context);
   f.context.loadGallery=()=>{galleryLoaded++;};
 
   // 1. PR #31: separate FFmpeg calibrate vs force update, and read-only scan
@@ -801,6 +852,7 @@ test('PR #31-#33 audit, extra model dirs, storage dedup, and custom resolution U
 test('Phase 2 UI layout framework, hwbar, log auto-collapse, watch-prompt, cut-detect, prompt guide modal, and color match',async()=>{
   const i18nCss=read('studio/static/i18n.css');
   const html=read('studio/static/index.html');
+  const corpus=readFrontendCorpus();
 
   // CSS & HTML structure contracts (Plan 1A, A1, A2, B1, B2 + Right-Docked HW Monitor, Centered Tabs, Scroll-Free Rail, Active Header)
   assert.doesNotMatch(i18nCss,/@media \(max-width: 1200px\)\s*\{\s*html\[lang="en"\] \.topbar/);
@@ -817,10 +869,10 @@ test('Phase 2 UI layout framework, hwbar, log auto-collapse, watch-prompt, cut-d
     'data-pg-topic="image"','id="psFillTplBtn"','overflow: hidden; flex-shrink: 0;',
     'id="bImgColorMatch"','id="piColorMatch"'
   ]){
-    assert.ok(html.includes(tok),`missing HTML/CSS contract: ${tok}`);
+    assert.ok(corpus.includes(tok),`missing HTML/CSS contract: ${tok}`);
   }
-  assert.equal(html.split('async function aiWatchSwapPrompt(').length,2,'duplicate aiWatchSwapPrompt definitions must be removed');
-  assert.ok(!html.includes('overflow-x: auto') || !html.slice(html.indexOf('.p-rail {'),html.indexOf('.rail-cap')).includes('overflow-x: auto'),'.p-rail must not show a horizontal scrollbar');
+  assert.equal(corpus.split('async function aiWatchSwapPrompt(').length,2,'duplicate aiWatchSwapPrompt definitions must be removed');
+  assert.ok(!corpus.includes('overflow-x: auto') || !corpus.slice(corpus.indexOf('.p-rail {'),corpus.indexOf('.rail-cap')).includes('overflow-x: auto'),'.p-rail must not show a horizontal scrollbar');
   // B1 must NOT have preset-fill buttons inside promptGuideModal
   const guideSlice=html.slice(html.indexOf('id="promptGuideModal"'),html.indexOf('<!-- Fullscreen Restart Overlay -->'));
   assert.ok(!guideSlice.includes('fillPrompt')&&!guideSlice.includes('saveCurrentPrompt'),'promptGuideModal must remain reference-only without preset injection');
@@ -859,7 +911,7 @@ test('Phase 2 UI layout framework, hwbar, log auto-collapse, watch-prompt, cut-d
     return{ok:true,json:async()=>({ok:true})};
   };
   f.context.I18n=f.i18n;
-  vm.runInContext(html.match(/<script>([\s\S]*?)<\/script>/)[1],f.context);
+  vm.runInContext(readFrontendScript(),f.context);
 
   // Plan 1A: syncLayoutStickyOffsets reads topbar & proRail heights with hwbar-h fixed 0px
   vm.runInContext("mode='pro';syncLayoutStickyOffsets();",f.context);
@@ -1040,7 +1092,7 @@ test('model download source route selector persists via /api/settings and syncs 
     if(url==='/api/download-bundle') return{ok:true,json:async()=>({ok:true,queued_models:1,download_source:body.download_source})};
     return{ok:true,json:async()=>({ok:true})};
   };
-  const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  const script=readFrontendScript();
   f.context.I18n=f.i18n;
   vm.runInContext(script,f.context);
   vm.runInContext("appStatus={config:{models_dir:'D:/Models',model_download_source:'auto'},env:{}};startTaskWatch=()=>{};",f.context);
@@ -1104,7 +1156,7 @@ test('v0.4.15 features: gallery paging, clear preview, built-in recipe canvas pr
     if(url==='/api/settings'){savedSettingsBodies.push(JSON.parse(opts.body));return{ok:true,json:async()=>({ok:true,config:{}})};}
     return{ok:true,json:async()=>({ok:true,items:[]})};
   };
-  const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  const script=readFrontendScript();
   f.context.I18n=f.i18n;
   vm.runInContext(script,f.context);
   vm.runInContext("appStatus={version:'0.4.15',config:{models_dir:'D:/M',vram_policy:'auto',comfyui_fallback:true,llm_auto_analyze:true,auto_check_update:true,model_download_source:'auto'},env:{vram_presets:{min_custom_gb:3,max_custom_gb:96},ram_total_gb:64},models:{available_dit:[{filename:'minimax_h3_fl2va_pruned_int8_convrot.safetensors',role:'fl2va',precision:'int8'}],available_loras:[],available_refmods:[]}};",f.context);

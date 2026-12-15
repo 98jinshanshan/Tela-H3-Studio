@@ -2574,6 +2574,14 @@ app.mount("/outputs", StaticFiles(directory=str(OUTPUT_DIR)), name="outputs")
 app.mount("/static", StaticFiles(directory=str(STUDIO_DIR / "static")), name="static")
 
 
+@app.middleware("http")
+async def _static_no_cache_middleware(request: Request, call_next):
+    response = await call_next(request)
+    if request.url.path.startswith("/static/") and "Cache-Control" not in response.headers:
+        response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
 # ==============================================================================
 # Media Probing, Frame/Size Grid & CLI Flag Resolution
 # ==============================================================================

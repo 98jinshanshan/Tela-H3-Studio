@@ -116,6 +116,12 @@ class Issue38And40FaviconAndGalleryTests(unittest.TestCase):
         self.assertIn("image/svg+xml", resp.headers.get("content-type", ""))
         self.assertIn(b"<svg", resp.content)
 
+    def test_static_assets_emit_no_cache_header(self):
+        client = TestClient(studio_app.app)
+        resp = client.get("/static/i18n.js")
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.headers.get("cache-control"), "no-cache")
+
     def test_gallery_removes_24_cap_and_supports_pagination(self):
         with tempfile.TemporaryDirectory() as tmp:
             out_dir = Path(tmp) / "outputs"
