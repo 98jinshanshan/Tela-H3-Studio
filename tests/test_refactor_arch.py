@@ -1,18 +1,20 @@
 # -*- coding: utf-8 -*-
-"""Phase 1 architecture refactoring tests: catalog facade, composable schemas, and core app_attr bridge."""
+"""Phase 1 & 2A architecture refactoring tests: catalog facade, composable schemas, runtime, compilers, and DAG."""
 
 from __future__ import annotations
 
+import ast
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
 from studio import app as studio_app
-from studio import catalog, model_registry, schemas
+from studio import catalog, compilers, model_registry, runtime, schemas
 from studio.catalog import definitions as cat_defs
 from studio.catalog import headers as cat_headers
 from studio.catalog import scanner as cat_scanner
+from studio.compilers import media_grid, pipelines, solver_guards, specs_features
 from studio.core import config_store, context as core_context, hardware_doctor
 
 
@@ -174,6 +176,137 @@ class CatalogFacadeTests(unittest.TestCase):
         self.assertIs(model_registry.MODEL_CATALOG, cat_defs.MODEL_CATALOG)
         self.assertIs(model_registry._read_safetensors_header, cat_headers._read_safetensors_header)
         self.assertIs(model_registry.scan_models_directory, cat_scanner.scan_models_directory)
+
+
+class Phase2AArchitectureTests(unittest.TestCase):
+    def test_zero_top_level_studio_app_imports_and_acyclic_compiler_dag(self):
+        studio_root = Path(__file__).resolve().parents[1] / "studio"
+        target_files: list[Path] = [
+            studio_root / "runtime.py",
+            studio_root / "schemas.py",
+        ]
+        for pkg in ("core", "catalog", "compilers"):
+            target_files.extend(
+                sorted(
+                    fp for fp in (studio_root / pkg).rglob("*.py")
+                    if fp.is_file() and "__pycache__" not in fp.parts
+                )
+            )
+
+        for fp in target_files:
+            tree = ast.parse(fp.read_text(encoding="utf-8"), filename=str(fp))
+            for node in tree.body:
+                if isinstance(node, ast.Import):
+                    for alias in node.names:
+                        self.assertNotEqual(
+                            alias.name,
+                            "studio.app",
+                            f"Forbidden top-level import of studio.app in {fp}",
+                        )
+                elif isinstance(node, ast.ImportFrom):
+                    mod = node.module or ""
+                    self.assertFalse(
+                        mod == "studio.app" or mod.startswith("studio.app."),
+                        f"Forbidden top-level from studio.app import in {fp}",
+                    )
+                    if mod == "studio":
+                        for alias in node.names:
+                            self.assertNotEqual(
+                                alias.name,
+                                "app",
+                                f"Forbidden `from studio import app` in {fp}",
+                            )
+
+        # Compiler submodules must form a strict unidirectional top-level DAG:
+        # media_grid -> solver_guards -> specs_features -> pipelines
+        rank = {
+            "studio.compilers.media_grid": 0,
+            "studio.compilers.solver_guards": 1,
+            "studio.compilers.specs_features": 2,
+            "studio.compilers.pipelines": 3,
+        }
+        for mod_name, my_rank in rank.items():
+            rel = mod_name.split(".")[-1] + ".py"
+            fp = studio_root / "compilers" / rel
+            tree = ast.parse(fp.read_text(encoding="utf-8"), filename=str(fp))
+            for node in tree.body:
+                if isinstance(node, ast.ImportFrom) and (node.module or "") in rank:
+                    dep = node.module or ""
+                    self.assertLess(
+                        rank[dep],
+                        my_rank,
+                        f"DAG order violation in {mod_name}: top-level import from {dep}",
+                    )
+
+    def test_runtime_and_compilers_facade_parity_and_registry(self):
+        for sym in runtime.__all__:
+            self.assertTrue(hasattr(studio_app, sym), f"Missing {sym} on studio.app")
+            self.assertIs(getattr(studio_app, sym), getattr(runtime, sym))
+        for sym in compilers.__all__:
+            self.assertTrue(hasattr(studio_app, sym), f"Missing {sym} on studio.app")
+            self.assertIs(getattr(studio_app, sym), getattr(compilers, sym))
+
+        self.assertEqual(
+            set(compilers.TASK_COMPILER_REGISTRY.keys()),
+            {"video", "swap", "image", "upscale"},
+        )
+        self.assertIs(compilers.TASK_COMPILER_REGISTRY["video"], pipelines.compile_video_plan)
+        self.assertIs(compilers.TASK_COMPILER_REGISTRY["swap"], pipelines.compile_swap_plan)
+        self.assertIs(compilers.TASK_COMPILER_REGISTRY["image"], pipelines.compile_image_plan)
+        self.assertIs(compilers.TASK_COMPILER_REGISTRY["upscale"], pipelines.compile_upscale_plan)
+
+        diag = solver_guards.PlanDiagnostics.from_conflicts([
+            {"severity": "warn", "hard": False},
+            {"severity": "error", "hard": True},
+        ])
+        self.assertFalse(diag.ok)
+        self.assertTrue(diag.has_errors)
+        self.assertTrue(diag.has_hard_errors)
+        self.assertTrue(diag.has_warnings)
+
+        chain = specs_features._compute_pipeline_stage_sizes("928x544")
+        self.assertEqual(chain["final_size"], "928x544")
+
+    def test_patch_object_on_studio_app_propagates_to_compilers_and_runtime(self):
+        with TemporaryDirectory() as td:
+            root = Path(td)
+            canvas = root / "canvas.mp4"
+            canvas.write_bytes(b"mp4")
+            fake_exe = root / "custom_bin" / "tela.exe"
+            fake_exe.parent.mkdir(parents=True, exist_ok=True)
+            fake_exe.write_bytes(b"MZ")
+
+            req = schemas.VideoGenReq(
+                video_submode="inpaint",
+                canvas_path=str(canvas),
+                mask_path="mask.png",
+                prompt="fix hair",
+                window_mode="off",
+            )
+            cfg = {"models_dir": "", "vram_policy": "auto"}
+            doc = {"gpu_cc": 89, "vram_total_gb": 16.0, "vram_free_gb": 14.0, "tela_version": "0.5.20"}
+
+            with patch.object(
+                studio_app,
+                "probe_media_file",
+                return_value={"width": 720, "height": 1280, "duration": 5.0, "fps": 24.0, "nb_frames": 120},
+            ) as mock_probe, patch.object(studio_app, "TELA_EXE", fake_exe):
+                plan = compilers.compile_video_plan(req, cfg, doc, is_preview=True)
+
+            self.assertGreaterEqual(mock_probe.call_count, 1)
+            self.assertEqual(plan["cmd"][0], str(fake_exe))
+            self.assertEqual(plan["effective"]["frames"], 107)
+
+            # TaskManager resolves DEBUG_LOG_FILE and BEST_TELA_VERSION transparently via app_attr
+            debug_log = root / "custom_debug.log"
+            tm = runtime.TaskManager()
+            with patch.object(studio_app, "DEBUG_LOG_FILE", debug_log), \
+                 patch.object(studio_app, "BEST_TELA_VERSION", "0.5.99"):
+                tm.log("tela: No mapping for the Unicode character exists")
+                err = tm.last_tela_error()
+            self.assertTrue(debug_log.is_file())
+            self.assertIn("No mapping for the Unicode character", debug_log.read_text(encoding="utf-8"))
+            self.assertIn("0.5.99", err)
 
 
 if __name__ == "__main__":
