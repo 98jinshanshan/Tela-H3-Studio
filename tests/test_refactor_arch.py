@@ -5,9 +5,13 @@ from __future__ import annotations
 
 import ast
 import json
+import os
 from pathlib import Path
 import re
+import subprocess
+import sys
 from tempfile import TemporaryDirectory
+import textwrap
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -587,6 +591,129 @@ class Phase4FrontendArchitectureTests(unittest.TestCase):
             self.assertIn(f"/api/generate/{task_key}", pq_src)
         self.assertIn("SchemaMigrator.migrateWorkspaceObject", pq_src)
         self.assertIn("SchemaMigrator.migrateWorkspaceObject", sg_src)
+
+    def test_runpy_dunder_main_execution_serves_all_core_endpoints(self):
+        repo_root = Path(__file__).resolve().parents[1]
+        snippet = textwrap.dedent(
+            f"""
+            import os, runpy, sys
+            from unittest.mock import patch
+            import uvicorn
+
+            sys.path.insert(0, {repr(str(repo_root))})
+            from fastapi.testclient import TestClient
+
+            assert "studio.app" not in sys.modules
+            os.environ["TELA_NO_BROWSER"] = "1"
+            with patch.object(uvicorn.Server, "run", return_value=None):
+                ns = runpy.run_module("studio.app", run_name="__main__", alter_sys=True)
+
+            assert "studio.app" in sys.modules
+            from studio.core import context as core_ctx
+            for key in ("TASKS", "TASK_HISTORY", "QUEUE_CTRL", "MCP_SERVER"):
+                assert key in core_ctx.RUNTIME_SINGLETONS
+                assert core_ctx.app_attr(key, None) is ns[key]
+
+            client = TestClient(ns["app"])
+            endpoints = [
+                ("GET", "/", {{}}),
+                ("GET", "/static/js/main.js", {{}}),
+                ("GET", "/api/status", {{}}),
+                ("GET", "/api/hw", {{}}),
+                ("GET", "/api/recipes", {{}}),
+                ("GET", "/api/prompts", {{}}),
+                ("GET", "/api/gallery", {{}}),
+                ("GET", "/api/task", {{}}),
+                ("GET", "/api/logs/full", {{}}),
+                ("GET", "/api/queue", {{}}),
+                ("GET", "/api/history", {{}}),
+                ("GET", "/api/mcp/status", {{}}),
+                ("GET", "/api/update/status", {{}}),
+                ("POST", "/api/preview-cmd", {{"json": {{"task": "video", "mode": "pro", "params": {{}}}}}}),
+            ]
+            for method, path, kw in endpoints:
+                resp = client.request(method, path, **kw)
+                assert resp.status_code == 200, f"{{method}} {{path}} returned {{resp.status_code}}: {{resp.text}}"
+                if path in ("/", "/static/js/main.js", "/api/status"):
+                    assert resp.headers.get("cache-control") == "no-cache", (
+                        f"Missing Cache-Control: no-cache on {{path}}: {{resp.headers}}"
+                    )
+            """
+        )
+        env = os.environ.copy()
+        env["PYTHONUTF8"] = "1"
+        env["PYTHONIOENCODING"] = "utf-8"
+        env["PYTHONPATH"] = str(repo_root)
+        proc = subprocess.run(
+            [sys.executable, "-c", snippet],
+            cwd=str(repo_root),
+            env=env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=60,
+        )
+        self.assertEqual(
+            proc.returncode,
+            0,
+            f"runpy __main__ check failed (rc={proc.returncode}):\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}",
+        )
+
+    def test_all_html_and_dynamic_inline_handlers_registered_on_globalthis(self):
+        static_root = Path(__file__).resolve().parents[1] / "studio" / "static"
+        js_root = static_root / "js"
+
+        ev_re = re.compile(
+            r'\bon(?:click|change|input|blur|focus|keydown|keyup|submit|mouseenter|mouseleave|mousemove|touchmove|dragover|dragleave|drop|dblclick)\s*=\s*(?:"([^"]*)"|\'([^\']*)\')',
+            re.IGNORECASE,
+        )
+        js_str_re = re.compile(r"""'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`""")
+        call_re = re.compile(r"(?<![.\w$])([A-Za-z_$][A-Za-z0-9_$]*)\s*\(")
+        builtins = {
+            "if", "for", "while", "switch", "catch", "function", "return", "new", "typeof", "void",
+            "Boolean", "Number", "String", "Array", "Object", "Math", "JSON", "Date", "RegExp",
+            "parseInt", "parseFloat", "isNaN", "isFinite", "encodeURIComponent", "decodeURIComponent",
+            "confirm", "alert", "prompt", "setTimeout", "clearTimeout", "setInterval", "clearInterval",
+        }
+
+        reg_re = re.compile(r"registerActions\s*\(\s*\{([\s\S]*?)\}\s*\)")
+        registered: set[str] = set()
+        for fp in sorted(js_root.rglob("*.js")):
+            src = fp.read_text(encoding="utf-8")
+            for rm in reg_re.finditer(src):
+                for tok in re.findall(r"([A-Za-z_$][A-Za-z0-9_$]*)(?=\s*[,:\}])", rm.group(1)):
+                    registered.add(tok)
+
+        called: dict[str, set[str]] = {}
+        for fp in [static_root / "index.html", *sorted(js_root.rglob("*.js"))]:
+            src = fp.read_text(encoding="utf-8")
+            for m in ev_re.finditer(src):
+                raw_body = m.group(1) if m.group(1) is not None else m.group(2)
+                clean_body = js_str_re.sub('""', raw_body)
+                for cm in call_re.finditer(clean_body):
+                    fn = cm.group(1)
+                    if fn in builtins:
+                        continue
+                    called.setdefault(fn, set()).add(fp.relative_to(static_root).as_posix())
+
+        self.assertGreaterEqual(len(called), 150)
+        missing = {fn: sorted(files) for fn, files in sorted(called.items()) if fn not in registered}
+        self.assertEqual(
+            missing,
+            {},
+            f"Inline handler functions missing from registerActions(): {missing}",
+        )
+
+        for action in ("resetWorkspacePrefs", "saveWorkspacePrefs", "restoreWorkspacePrefs", "captureWorkspacePrefs"):
+            self.assertIn(action, registered, f"{action} must be registered via registerActions")
+
+        main_src = (js_root / "main.js").read_text(encoding="utf-8")
+        self.assertLess(
+            main_src.index("mountStage()"),
+            main_src.index("Promise.all"),
+            "bootStudioApp() must pre-mount stage before awaiting network bootstrap",
+        )
 
 
 if __name__ == "__main__":

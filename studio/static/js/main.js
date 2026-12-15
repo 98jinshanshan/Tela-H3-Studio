@@ -5,8 +5,10 @@
 import {
   store,
   state,
+  captureWorkspacePrefs,
   saveWorkspacePrefs,
   restoreWorkspacePrefs,
+  resetWorkspacePrefs,
 } from './core/store-schema.js';
 import {
   registerActions,
@@ -20,7 +22,12 @@ import {
 } from './core/binding-actions.js';
 import { bindTermScrollListener } from './core/api-stream.js';
 import { initModalHost, checkStudioUpdate } from './modals/system-modals.js';
-import './components/shared-panels.js';
+import {
+  mountStage,
+  setMode,
+  setTask,
+  renderProRail,
+} from './components/shared-panels.js';
 import {
   loadPromptBank,
   bindRefAutocomplete,
@@ -69,6 +76,10 @@ export async function bootStudioApp() {
   });
   bindDropZones();
   setShotsMode('frames', { silent: true });
+  mountStage();
+  setMode(store.mode, false);
+  setTask(store.task);
+  if (store.mode === 'pro') renderProRail();
   await Promise.all([loadStatus(), loadRecipes(), loadPromptBank(), loadGallery()]);
   restoreWorkspacePrefs();
   store._workspacePrefsReady = true;
@@ -80,7 +91,13 @@ export async function bootStudioApp() {
   }
 }
 
-registerActions({ bootStudioApp });
+registerActions({
+  bootStudioApp,
+  captureWorkspacePrefs,
+  saveWorkspacePrefs,
+  restoreWorkspacePrefs,
+  resetWorkspacePrefs,
+});
 
 if (typeof window !== 'undefined') {
   window.addEventListener?.('beforeunload', () => { saveWorkspacePrefs(true); });

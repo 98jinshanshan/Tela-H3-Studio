@@ -33,6 +33,7 @@ from studio.core.context import (
     RECIPES_FILE,
     RECOMMENDED_TELA_VERSION,
     ROOT_DIR,
+    RUNTIME_SINGLETONS,
     STUDIO_DIR,
     STUDIO_VERSION,
     StudioContext,
@@ -40,6 +41,7 @@ from studio.core.context import (
     TELA_EXE,
     UPLOAD_DIR,
     app_attr,
+    register_runtime_singletons,
 )
 from studio.core.hardware_doctor import (
     REQUIRED_CU12_DLLS,
@@ -94,6 +96,7 @@ __all__ = [
     "REQUIRED_CU13_DLLS",
     "REQUIRED_CUDA_DLLS",
     "ROOT_DIR",
+    "RUNTIME_SINGLETONS",
     "STUDIO_DIR",
     "STUDIO_VERSION",
     "StudioContext",
@@ -126,6 +129,7 @@ __all__ = [
     "probe_ffmpeg_capabilities",
     "record_session_prompt",
     "refresh_windows_path",
+    "register_runtime_singletons",
     "resolve_effective_vram_budget_gb",
     "run_tela_doctor",
     "save_config",

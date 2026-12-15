@@ -553,6 +553,11 @@ class TaskManager:
                     merged_env[k] = v
 
         stage_fn = app_attr("_stage_tela_cmd_for_windows")
+        if stage_fn is None:
+            try:
+                from studio.services.generation_runner import _stage_tela_cmd_for_windows as stage_fn
+            except ImportError:
+                stage_fn = None
         if stage_fn is not None:
             exec_cmd, staged_files = stage_fn(cmd)
         else:

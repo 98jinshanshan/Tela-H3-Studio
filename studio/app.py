@@ -11,6 +11,9 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
+if __name__ == "__main__":
+    sys.modules["studio.app"] = sys.modules[__name__]
+
 from fastapi import Body, FastAPI, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -54,6 +57,7 @@ from studio.core import context as _core_context
 from studio.core.context import (
     _EXIT_CODE_OVERRIDE, _SEG_TMP_RE, _UVICORN_SERVER,
     _configure_utf8_stdio, _decode_text_bytes, _read_text_utf8_or_gbk,
+    register_runtime_singletons,
 )
 from studio.core.config_store import (
     _CONFIG_IO_LOCK, _MAX_SAVED_PROMPTS, _MAX_SESSION_PROMPTS_PER_KIND, _SESSION_PROMPTS,
@@ -91,6 +95,12 @@ QUEUE_CTRL = BatchQueueController(
     max_remote_pending=20,
 )
 MCP_SERVER = McpServerManager()
+register_runtime_singletons(
+    TASKS=TASKS,
+    TASK_HISTORY=TASK_HISTORY,
+    QUEUE_CTRL=QUEUE_CTRL,
+    MCP_SERVER=MCP_SERVER,
+)
 app = FastAPI(title="Tela Studio", version=STUDIO_VERSION)
 app.mount("/outputs", StaticFiles(directory=str(OUTPUT_DIR)), name="outputs")
 app.mount("/static", StaticFiles(directory=str(STUDIO_DIR / "static")), name="static")
@@ -99,7 +109,11 @@ app.mount("/static", StaticFiles(directory=str(STUDIO_DIR / "static")), name="st
 @app.middleware("http")
 async def _static_no_cache_middleware(request: Request, call_next):
     response = await call_next(request)
-    if request.url.path.startswith("/static/") and "Cache-Control" not in response.headers:
+    path = request.url.path
+    if (
+        (path == "/" or path.startswith("/static/") or (path.startswith("/api/") and path != "/api/logs/stream"))
+        and "Cache-Control" not in response.headers
+    ):
         response.headers["Cache-Control"] = "no-cache"
     return response
 

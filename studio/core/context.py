@@ -27,11 +27,24 @@ RECOMMENDED_TELA_VERSION = _read_app_version_const("RECOMMENDED_TELA_VERSION", "
 BEST_TELA_VERSION = _read_app_version_const("BEST_TELA_VERSION", "0.5.21")
 
 
+RUNTIME_SINGLETONS: dict[str, Any] = {}
+
+
+def register_runtime_singletons(**items: Any) -> None:
+    """Registers global runtime singletons as a canonical fallback for app_attr()."""
+    RUNTIME_SINGLETONS.update(items)
+
+
 def app_attr(name: str, default: Any = None) -> Any:
-    """Reads *name* from ``studio.app`` when loaded so test monkeypatches propagate transparently."""
+    """Reads *name* from ``studio.app``, ``__main__``, or registered singletons."""
     mod = sys.modules.get("studio.app")
     if mod is not None and hasattr(mod, name):
         return getattr(mod, name)
+    main_mod = sys.modules.get("__main__")
+    if main_mod is not None and hasattr(main_mod, "STUDIO_VERSION") and hasattr(main_mod, name):
+        return getattr(main_mod, name)
+    if default is None and name in RUNTIME_SINGLETONS:
+        return RUNTIME_SINGLETONS[name]
     return default
 
 
@@ -155,6 +168,7 @@ __all__ = [
     "RECIPES_FILE",
     "RECOMMENDED_TELA_VERSION",
     "ROOT_DIR",
+    "RUNTIME_SINGLETONS",
     "STUDIO_DIR",
     "STUDIO_VERSION",
     "StudioContext",
@@ -168,4 +182,5 @@ __all__ = [
     "_decode_text_bytes",
     "_read_text_utf8_or_gbk",
     "app_attr",
+    "register_runtime_singletons",
 ]

@@ -91,6 +91,10 @@ export async function loadStatus() {
     syncUpdateMetaFromStatus();
     schedulePreview(true);
   } catch (e) {
+    const dot = document.getElementById('topDot');
+    if (dot) dot.className = 'dot err';
+    const gpuTxt = document.getElementById('topGpuTxt');
+    if (gpuTxt) gpuTxt.textContent = '后端连接异常，请重启中台';
     toast('加载后端状态失败：' + e.message);
   }
 }
