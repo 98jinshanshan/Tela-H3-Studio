@@ -1,7 +1,7 @@
-# Tela Studio v0.4.15
+# Tela Studio v0.5.0
 
 [![Language: English | 简体中文 | 繁體中文](https://img.shields.io/badge/Language-EN%20%7C%20%E7%AE%80%E4%BD%93%20%7C%20%E7%B9%81%E9%AB%94-blue)](#language-support--多语言支持)
-[![Release: v0.4.15](https://img.shields.io/badge/Release-v0.4.15-2563EB)](https://github.com/panxxpan/Tela-H3-Studio/releases)
+[![Release: v0.5.0](https://img.shields.io/badge/Release-v0.5.0-2563EB)](https://github.com/panxxpan/Tela-H3-Studio/releases)
 [![Engine: tela v0.5.20 / main](https://img.shields.io/badge/Best%20Engine-tela%20v0.5.20%20%2F%20main-10B981)](https://github.com/sfumato-ai/tela/releases)
 
 **English** | [简体中文](./README.zh-CN.md) | [Changelog](./CHANGELOG.md)
@@ -23,7 +23,14 @@ Tela Studio is an unofficial local web workbench for [sfumato-ai/tela](https://g
 - Switching languages affects presentation only — model identifiers, user prompts, CLI flags, and generation payloads stay 100% identical.
 - See the [localization guide](./docs/I18N.md) for the i18n architecture, `tools/audit_i18n.py` maintenance workflow, and adding new languages.
 
-## What's New in v0.4.15
+## What's New in v0.5.0
+
+- **Full-Stack Clean Architecture Refactoring**:
+  - **Backend Layered Decomposition**: Decomposed the 16,668-line `studio/app.py` monolith into a strictly unidirectional layered architecture (`studio/core`, `studio/catalog`, `studio/schemas`, `studio/runtime`, `studio/compilers`, `studio/services`, `studio/routes`) behind a 199-line backward-compatible `studio/app.py` facade, featuring composable Pydantic mixins, a `DEPRECATED_FIELD_ALIASES` schema migrator, and `TASK_REGISTRY`.
+  - **Frontend Native ES Modules**: Decomposed the 14,065-line HTML monolith into a 3,450-line HTML shell (`studio/static/index.html`) + 3 modular CSS stylesheets + 11 zero-build Native ES Modules (`core`, `components`, `workspaces`, `modals`) with `StudioStore` transaction batching, a 3-guard `BindingEngine`, keyed `AbortController` preview cancellation, `<script type="importmap">`, and `/static/` `Cache-Control: no-cache`.
+  - **Atomic Self-Updater Pruning**: Enhanced the self-updater with atomic whitelisted orphan-file and empty-directory pruning across both upgrades and rollbacks.
+
+### Earlier in v0.4.15
 
 - **Multi-Route Fast Model Downloader ([PR #42](https://github.com/panxxpan/Tela-H3-Studio/pull/42), thanks [@pokedo0](https://github.com/pokedo0))**:
   - Added 4 download routing modes (`auto`, `hf_mirror`, `huggingface`, `modelscope`) with Model Manager + Settings sync and concurrent HTTP Range downloads (`studio/fast_hf_downloader.py`) with resume bitmaps and upstream `hf_hub` / `modelscope` single-thread fallback.
@@ -152,7 +159,7 @@ Tela Studio is an unofficial local web workbench for [sfumato-ai/tela](https://g
 
 ## Installation
 
-1. Download `Tela-H3-Studio-v0.4.15.zip` from [Releases](https://github.com/panxxpan/Tela-H3-Studio/releases) (or click **Code → Download ZIP**) and extract it.
+1. Download `Tela-H3-Studio-v0.5.0.zip` from [Releases](https://github.com/panxxpan/Tela-H3-Studio/releases) (or click **Code → Download ZIP**) and extract it.
 2. Copy `studio/`, `run_tela.py`, and `启动Tela创作中台.bat` into your extracted `tela` folder alongside `bin`:
 
    ```text

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Tela Studio v0.4.15 — Visual Workbench & Production Backend for sfumato-ai/tela."""
+"""Tela Studio v0.5.0 — Visual Workbench & Production Backend for sfumato-ai/tela."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 import requests
 
-STUDIO_VERSION = "0.4.15"
+STUDIO_VERSION = "0.5.0"
 RECOMMENDED_TELA_VERSION = "0.5.1"
 BEST_TELA_VERSION = "0.5.20"
 os.environ.setdefault("CUDA_DEVICE_ORDER", "PCI_BUS_ID")

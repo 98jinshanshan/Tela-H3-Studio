@@ -1168,7 +1168,7 @@ export function syncUpdateMetaFromStatus() {
     store.updateInfo = {
       ok: null,
       status: 'idle',
-      current_version: u.current_version || store.appStatus.version || '0.4.15',
+      current_version: u.current_version || store.appStatus.version || '0.5.0',
       latest_version: '',
       update_available: false,
       git_managed: !!u.git_managed,
@@ -1220,7 +1220,7 @@ export function openUpdateModal() { openModal('updateModal'); }
 export function renderUpdateModal() {
   const info = store.updateInfo || {};
   const localMeta = store.appStatus?.update || {};
-  const curVer = info.current_version || localMeta.current_version || store.appStatus?.version || '0.4.15';
+  const curVer = info.current_version || localMeta.current_version || store.appStatus?.version || '0.5.0';
   const latVer = info.latest_version || '';
   const avail = !!info.update_available;
   const skipped = !!info.skipped;

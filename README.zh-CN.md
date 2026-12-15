@@ -1,7 +1,7 @@
-# Tela Studio v0.4.15
+# Tela Studio v0.5.0
 
 [![多语言支持 / Language Support: English · 简体中文 · 繁體中文](https://img.shields.io/badge/Language-EN%20%7C%20%E7%AE%80%E4%BD%93%20%7C%20%E7%B9%81%E9%AB%94-blue)](#多语言支持--language-support)
-[![Release: v0.4.15](https://img.shields.io/badge/Release-v0.4.15-2563EB)](https://github.com/panxxpan/Tela-H3-Studio/releases)
+[![Release: v0.5.0](https://img.shields.io/badge/Release-v0.5.0-2563EB)](https://github.com/panxxpan/Tela-H3-Studio/releases)
 [![最佳兼容引擎: tela v0.5.20 / main](https://img.shields.io/badge/Best%20Engine-tela%20v0.5.20%20%2F%20main-10B981)](https://github.com/sfumato-ai/tela/releases)
 
 [English](./README.md) | **简体中文** | [完整更新日志](./CHANGELOG.zh-CN.md)
@@ -23,7 +23,14 @@ Tela Studio 的**新手模式**和**专业模式**均支持简体中文、繁體
 - 语言切换仅影响界面显示，模型标识、用户提示词、CLI 参数和推理载荷保持完全一致。
 - 了解本地化架构、上游更新后的翻译审计流程及添加新语言的方法，请参阅[本地化文档](./docs/I18N.md)。
 
-## 最新更新（v0.4.15）
+## 最新更新（v0.5.0）
+
+- **全栈清晰分层架构重构（v0.5.0 Full-Stack Clean Architecture Refactoring）**：
+  - **后端严格单向分层拆解**：将原 16,668 行单文件后端拆解为严格单向依赖的分层架构（`studio/core`、`studio/catalog`、`studio/schemas`、`studio/runtime`、`studio/compilers`、`studio/services`、`studio/routes`），保留 199 行向后兼容的 `studio/app.py` 门面层，并引入可组合 Pydantic Mixin、`DEPRECATED_FIELD_ALIASES` 旧字段迁移器与 `TASK_REGISTRY` 任务注册表。
+  - **前端零构建原生 ES Modules 模块化**：将原 14,065 行单文件 HTML 拆解为 3,450 行 HTML 外壳 + 3 个模块化 CSS 样式表 + 11 个零构建原生 ES 模块（`core`、`components`、`workspaces`、`modals`），引入 `StudioStore` 事务批处理、3 重防抖闭环 `BindingEngine`、按键分域 `AbortController` 预览取消、`<script type="importmap">` 映射以及 `/static/` `Cache-Control: no-cache` 响应头。
+  - **自更新器原子级孤儿清理**：增强自更新器的原子级白名单清理能力，在版本升级与回滚流程中安全清理遗留孤儿文件与空目录。
+
+### v0.4.15 更新要点
 
 - **4 路模型下载源智能路由与并发分片加速（[PR #42](https://github.com/panxxpan/Tela-H3-Studio/pull/42)，感谢 [@pokedo0](https://github.com/pokedo0)）**：
   - 新增下载源选择（自动智能 / HF-Mirror / HuggingFace 官方 / ModelScope 魔搭），模型管家与全局设置实时联动持久化，内置 HTTP Range 8 并发断点续传下载器（`studio/fast_hf_downloader.py`）与同源单线程平滑回退，并补充 Singularity 官方 HuggingFace 源。
@@ -148,7 +155,7 @@ Tela Studio 的**新手模式**和**专业模式**均支持简体中文、繁體
 
 ## 安装
 
-1. 前往 [Releases](https://github.com/panxxpan/Tela-H3-Studio/releases) 下载 `Tela-H3-Studio-v0.4.15.zip`（或点 Code → Download ZIP）并解压。
+1. 前往 [Releases](https://github.com/panxxpan/Tela-H3-Studio/releases) 下载 `Tela-H3-Studio-v0.5.0.zip`（或点 Code → Download ZIP）并解压。
 2. 把 `studio/` 文件夹、`run_tela.py` 和 `启动Tela创作中台.bat` 放进 `tela` 解压目录，与 `bin` 同级：
 
    ```text

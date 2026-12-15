@@ -6,6 +6,20 @@
 
 ---
 
+## v0.5.0（2026-12-15）
+
+### 全栈清晰分层架构重构（后端单向分层架构 & 前端零构建原生 ES Modules）
+- **后端严格单向分层拆解（`studio/core`、`studio/catalog`、`studio/schemas`、`studio/runtime`、`studio/compilers`、`studio/services`、`studio/routes`）**：
+  - 将 16,668 行的 `studio/app.py` 单体拆解为严格单向依赖的分层模块，并保留 199 行向后兼容的 `studio/app.py` 门面层。
+  - 引入可组合 Pydantic Mixin、`DEPRECATED_FIELD_ALIASES` 旧字段迁移器与 `TASK_REGISTRY` 统一任务注册表。
+- **前端零构建原生 ES Modules 拆解（`studio/static/index.html`、`studio/static/css/*`、`studio/static/js/*`）**：
+  - 将 14,065 行的 HTML 单体拆解为 3,450 行 HTML 外壳 + 3 个模块化 CSS 样式表 + 11 个零构建原生 ES 模块（`core`、`components`、`workspaces`、`modals`）。
+  - 引入 `StudioStore` 事务批处理、3 重防抖闭环 `BindingEngine`、按键分域 `AbortController` 预览取消、`<script type="importmap">` 映射以及 `/static/` `Cache-Control: no-cache`。
+- **自更新器原子级清理（`studio/updater.py`）**：
+  - 增强自更新器的原子级白名单清理能力，支持在升级与回滚过程中安全清理遗留孤儿文件与空目录。
+
+---
+
 ## v0.4.15（2026-12-14）
 
 ### 社区 PR #42 并发高速下载器、画廊翻页与清除预览、故事板原始参考图、潜空间 Refine、设置关闭自动保存与提示词放大弹窗

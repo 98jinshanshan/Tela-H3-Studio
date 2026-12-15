@@ -6,6 +6,20 @@ All notable changes to **Tela Studio** are documented in this file.
 
 ---
 
+## v0.5.0 (2026-12-15)
+
+### Full-Stack Clean Architecture Refactoring (Backend Layered Architecture & Frontend Native ES Modules)
+- **Backend Layered Decomposition (`studio/core`, `studio/catalog`, `studio/schemas`, `studio/runtime`, `studio/compilers`, `studio/services`, `studio/routes`)**:
+  - Decomposed the 16,668-line `studio/app.py` monolith into a strictly unidirectional layered architecture while keeping a 199-line backward-compatible `studio/app.py` facade.
+  - Introduced composable Pydantic request mixins, a `DEPRECATED_FIELD_ALIASES` schema migrator, and `TASK_REGISTRY` for unified task dispatch.
+- **Frontend Native ES Modules (`studio/static/index.html`, `studio/static/css/*`, `studio/static/js/*`)**:
+  - Decomposed the 14,065-line HTML monolith into a 3,450-line HTML shell + 3 modular CSS stylesheets + 11 zero-build Native ES Modules (`core`, `components`, `workspaces`, `modals`).
+  - Added `StudioStore` transaction batching, a 3-guard `BindingEngine`, keyed `AbortController` preview cancellation, `<script type="importmap">`, and `/static/` `Cache-Control: no-cache`.
+- **Self-Updater Atomic Cleanup (`studio/updater.py`)**:
+  - Enhanced the self-updater with atomic whitelisted orphan-file and empty-directory pruning across upgrades and rollbacks.
+
+---
+
 ## v0.4.15 (2026-12-14)
 
 ### Community PR #42 & Multi-Route Fast Downloader, Gallery Pagination, Storyboard Raw Refs, SelfLift Refine, Auto-Save Settings & Prompt Editor
