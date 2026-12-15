@@ -1,16 +1,19 @@
 # -*- coding: utf-8 -*-
-"""Phase 1 & 2A architecture refactoring tests: catalog facade, composable schemas, runtime, compilers, and DAG."""
+"""Phase 1, 2A & 2B architecture refactoring tests: schemas, core, catalog, runtime, compilers, services, routes & DAG."""
 
 from __future__ import annotations
 
 import ast
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
+from fastapi.testclient import TestClient
+
 from studio import app as studio_app
-from studio import catalog, compilers, model_registry, runtime, schemas
+from studio import catalog, compilers, model_registry, routes, runtime, schemas, services
 from studio.catalog import definitions as cat_defs
 from studio.catalog import headers as cat_headers
 from studio.catalog import scanner as cat_scanner
@@ -307,6 +310,173 @@ class Phase2AArchitectureTests(unittest.TestCase):
             self.assertTrue(debug_log.is_file())
             self.assertIn("No mapping for the Unicode character", debug_log.read_text(encoding="utf-8"))
             self.assertIn("0.5.99", err)
+
+
+def _iter_flattened_routes(route_list):
+    for r in route_list:
+        if hasattr(r, "original_router"):
+            yield from _iter_flattened_routes(r.original_router.routes)
+        else:
+            yield r
+
+
+class Phase2BArchitectureTests(unittest.TestCase):
+    def test_slim_app_facade_and_zero_top_level_studio_app_imports(self):
+        repo_root = Path(__file__).resolve().parents[1]
+        studio_root = repo_root / "studio"
+        app_lines = (studio_root / "app.py").read_text(encoding="utf-8").splitlines()
+        self.assertLessEqual(len(app_lines), 350)
+
+        target_files: list[Path] = [
+            studio_root / "runtime.py",
+            studio_root / "schemas.py",
+        ]
+        for pkg in ("core", "catalog", "compilers", "services", "routes"):
+            target_files.extend(
+                sorted(
+                    fp for fp in (studio_root / pkg).rglob("*.py")
+                    if fp.is_file() and "__pycache__" not in fp.parts
+                )
+            )
+
+        for fp in target_files:
+            tree = ast.parse(fp.read_text(encoding="utf-8"), filename=str(fp))
+            for node in tree.body:
+                if isinstance(node, ast.Import):
+                    for alias in node.names:
+                        self.assertNotEqual(alias.name, "studio.app", f"Forbidden import studio.app in {fp}")
+                elif isinstance(node, ast.ImportFrom):
+                    mod = node.module or ""
+                    self.assertFalse(
+                        mod == "studio.app" or mod.startswith("studio.app."),
+                        f"Forbidden from studio.app import in {fp}",
+                    )
+                    if mod == "studio":
+                        for alias in node.names:
+                            self.assertNotEqual(alias.name, "app", f"Forbidden `from studio import app` in {fp}")
+
+        # Services must form a strict unidirectional top-level DAG:
+        # comfy_llm -> media_gallery -> generation_runner -> model_env_ops
+        svc_rank = {
+            "studio.services.comfy_llm": 0,
+            "studio.services.media_gallery": 1,
+            "studio.services.generation_runner": 2,
+            "studio.services.model_env_ops": 3,
+        }
+        for mod_name, my_rank in svc_rank.items():
+            fp = studio_root / "services" / f"{mod_name.split('.')[-1]}.py"
+            tree = ast.parse(fp.read_text(encoding="utf-8"), filename=str(fp))
+            for node in tree.body:
+                if isinstance(node, ast.ImportFrom) and (node.module or "") in svc_rank:
+                    dep = node.module or ""
+                    self.assertLess(
+                        svc_rank[dep],
+                        my_rank,
+                        f"Service DAG violation in {mod_name}: top-level import from {dep}",
+                    )
+
+    def test_all_http_routes_services_facade_and_task_registry(self):
+        for sym in services.__all__:
+            self.assertTrue(hasattr(studio_app, sym), f"Missing {sym} on studio.app")
+            self.assertIs(getattr(studio_app, sym), getattr(services, sym))
+        for sym in routes.__all__:
+            self.assertTrue(hasattr(studio_app, sym), f"Missing {sym} on studio.app")
+            self.assertIs(getattr(studio_app, sym), getattr(routes, sym))
+
+        self.assertEqual(set(services.TASK_REGISTRY.keys()), {"image", "video", "swap", "upscale"})
+        self.assertIs(services.TASK_REGISTRY["image"].request_model, schemas.ImageGenReq)
+        self.assertIs(services.TASK_REGISTRY["video"].request_model, schemas.VideoGenReq)
+        self.assertIs(services.TASK_REGISTRY["swap"].request_model, schemas.SwapGenReq)
+        self.assertIs(services.TASK_REGISTRY["upscale"].request_model, schemas.UpscaleReq)
+
+        flattened = list(_iter_flattened_routes(studio_app.app.routes))
+        endpoint_sigs = {
+            (tuple(sorted(getattr(r, "methods", []) or [])), getattr(r, "path", ""))
+            for r in flattened
+            if getattr(r, "methods", None)
+            and getattr(r, "path", "") not in ("/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc")
+        }
+        self.assertGreaterEqual(len(endpoint_sigs), 73)
+        for expected in (
+            (("GET",), "/"),
+            (("GET",), "/favicon.ico"),
+            (("GET",), "/api/hw"),
+            (("GET",), "/api/status"),
+            (("POST",), "/api/generate/image"),
+            (("POST",), "/api/generate/video"),
+            (("POST",), "/api/generate/swap"),
+            (("POST",), "/api/generate/upscale"),
+            (("POST",), "/api/settings"),
+            (("POST",), "/api/update/restart"),
+            (("GET",), "/api/mcp/status"),
+            (("POST",), "/api/quantize"),
+            (("POST",), "/api/quantize-int4"),
+        ):
+            self.assertIn(expected, endpoint_sigs)
+
+        client = TestClient(studio_app.app)
+        schema_resp = client.get("/openapi.json")
+        self.assertEqual(schema_resp.status_code, 200)
+        self.assertGreaterEqual(len(schema_resp.json().get("paths", {})), 70)
+
+    def test_end_to_end_monkeypatching_across_services_and_routes(self):
+        # 1. studio_app.requests.post intercepts _post_chat_completion in studio.services.comfy_llm
+        fake_resp = SimpleNamespace(status_code=200, ok=True, json=lambda: {"choices": [{"message": {"content": "OK"}}]})
+        with patch.object(studio_app.requests, "post", return_value=fake_resp) as post_mock:
+            r = studio_app._post_chat_completion(
+                "https://example.test/v1/chat/completions",
+                headers={"Authorization": "Bearer k"},
+                payload={"model": "m", "messages": [{"role": "user", "content": "hi"}]},
+                timeout=10,
+            )
+            self.assertIs(r, fake_resp)
+            self.assertEqual(post_mock.call_count, 1)
+
+        # 2. studio_app._post_chat_completion + load_config propagate through generation_routes -> comfy_llm
+        polish_resp = SimpleNamespace(
+            status_code=200,
+            ok=True,
+            text="",
+            json=lambda: {"choices": [{"message": {"content": "A clean cinematic portrait in soft golden light."}}]},
+        )
+        with patch.object(
+            studio_app,
+            "load_config",
+            return_value={"llm_api_base": "https://example.test/v1", "llm_api_key": "k", "llm_model": "gpt-test"},
+        ), patch.object(studio_app, "_post_chat_completion", return_value=polish_resp) as chat_mock:
+            polished = studio_app.api_polish_prompt(schemas.PolishPromptReq(mode="image", raw_text="golden portrait"))
+        self.assertEqual(chat_mock.call_count, 1)
+        self.assertIn("golden light", polished["prompt"])
+
+        # 3. studio_app.OUTPUT_DIR propagates through workspace_routes -> media_gallery & generation_runner
+        with TemporaryDirectory() as td:
+            out_dir = Path(td) / "outputs"
+            (out_dir / "images").mkdir(parents=True)
+            img = out_dir / "images" / "sample_1024x1024.png"
+            img.write_bytes(b"PNG")
+            client = TestClient(studio_app.app)
+            with patch.object(studio_app, "OUTPUT_DIR", out_dir):
+                gal = client.get("/api/gallery?kind=image")
+                self.assertEqual(gal.status_code, 200)
+                self.assertEqual(len(gal.json()["items"]), 1)
+                self.assertEqual(gal.json()["items"][0]["name"], "sample_1024x1024.png")
+                with patch.object(studio_app.TASKS, "log"):
+                    pfile = studio_app._write_utf8_prompt_file("p2b", "hello world")
+                    self.assertTrue(pfile.is_file())
+                    self.assertTrue(str(pfile).startswith(str(out_dir)))
+
+        # 4. studio_app._EXIT_CODE_OVERRIDE syncs when _schedule_server_exit sets restart code 42
+        prev_app_code = studio_app._EXIT_CODE_OVERRIDE
+        prev_ctx_code = core_context._EXIT_CODE_OVERRIDE
+        try:
+            with patch("studio.services.model_env_ops.threading.Thread") as thread_cls:
+                studio_app._schedule_server_exit(42, delay_sec=10.0)
+            self.assertEqual(thread_cls.call_count, 1)
+            self.assertEqual(studio_app._EXIT_CODE_OVERRIDE, 42)
+            self.assertEqual(core_context._EXIT_CODE_OVERRIDE, 42)
+        finally:
+            studio_app._EXIT_CODE_OVERRIDE = prev_app_code
+            core_context._EXIT_CODE_OVERRIDE = prev_ctx_code
 
 
 if __name__ == "__main__":
