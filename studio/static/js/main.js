@@ -20,20 +20,27 @@ import {
 } from './core/binding-actions.js';
 import { bindTermScrollListener } from './core/api-stream.js';
 import { initModalHost, checkStudioUpdate } from './modals/system-modals.js';
+import './components/shared-panels.js';
+import {
+  loadPromptBank,
+  bindRefAutocomplete,
+  bindDropZones,
+} from './components/media-prompt.js';
+import {
+  syncImgField,
+  syncUpscaleField,
+} from './workspaces/image-upscale.js';
+import {
+  syncVidField,
+  syncSwapField,
+  setShotsMode,
+} from './workspaces/video-swap.js';
+import { loadGallery } from './components/stage-gallery.js';
 import {
   loadStatus,
   loadRecipes,
-  loadPromptBank,
-  loadGallery,
-  syncVidField,
-  syncImgField,
-  syncSwapField,
-  syncUpscaleField,
-  bindRefAutocomplete,
-  bindDropZones,
-  setShotsMode,
   schedulePreview,
-} from './workspaces/_transitional.js';
+} from './workspaces/preflight-queue.js';
 
 export async function bootStudioApp() {
   if (globalThis._studioBootStarted) return;

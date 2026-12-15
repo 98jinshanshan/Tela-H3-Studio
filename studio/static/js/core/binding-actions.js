@@ -137,6 +137,12 @@ export function registerActions(fnMap) {
   return _actionRegistry;
 }
 
+export function invokeAction(name, ...args) {
+  const fn = globalThis[name] || _actionRegistry[name];
+  if (typeof fn === 'function') return fn(...args);
+  return undefined;
+}
+
 export function dispatchAction(name, el, event) {
   const fn = _actionRegistry[name] || globalThis[name];
   if (typeof fn !== 'function') return undefined;
@@ -177,6 +183,7 @@ export function initActionDelegation() {
 
 export const ActionRouter = {
   registerActions,
+  invokeAction,
   dispatchAction,
   initActionDelegation,
   get registry() { return _actionRegistry; },
@@ -485,6 +492,7 @@ registerActions({
   setTxt,
   setFieldHint,
   registerActions,
+  invokeAction,
   dispatchAction,
   initActionDelegation,
   secToFrames,

@@ -1,10 +1,12 @@
 # -*- coding: utf-8 -*-
-"""Phase 1, 2A & 2B architecture refactoring tests: schemas, core, catalog, runtime, compilers, services, routes & DAG."""
+"""Phase 1, 2A, 2B & 4 architecture refactoring tests: backend DAG/registries & frontend acyclic ESM graph."""
 
 from __future__ import annotations
 
 import ast
+import json
 from pathlib import Path
+import re
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
@@ -477,6 +479,114 @@ class Phase2BArchitectureTests(unittest.TestCase):
         finally:
             studio_app._EXIT_CODE_OVERRIDE = prev_app_code
             core_context._EXIT_CODE_OVERRIDE = prev_ctx_code
+
+
+class Phase4FrontendArchitectureTests(unittest.TestCase):
+    def test_transitional_removed_and_importmap_matches_module_order(self):
+        static_root = Path(__file__).resolve().parents[1] / "studio" / "static"
+        js_root = static_root / "js"
+
+        self.assertFalse(
+            (js_root / "workspaces" / "_transitional.js").exists(),
+            "studio/static/js/workspaces/_transitional.js must be deleted in Phase 4",
+        )
+
+        expected_order = [
+            "js/core/store-schema.js",
+            "js/core/binding-actions.js",
+            "js/core/api-stream.js",
+            "js/modals/system-modals.js",
+            "js/components/shared-panels.js",
+            "js/components/media-prompt.js",
+            "js/workspaces/image-upscale.js",
+            "js/workspaces/video-swap.js",
+            "js/components/stage-gallery.js",
+            "js/workspaces/preflight-queue.js",
+            "js/main.js",
+        ]
+        order = json.loads((js_root / "module_order.json").read_text(encoding="utf-8"))
+        self.assertEqual(order, expected_order)
+        self.assertEqual(len(order), 11)
+
+        disk_js = sorted(
+            fp.relative_to(static_root).as_posix()
+            for fp in js_root.rglob("*.js")
+            if fp.is_file()
+        )
+        self.assertEqual(sorted(order), disk_js)
+
+        for rel in order:
+            fp = static_root / rel
+            self.assertTrue(fp.is_file(), f"Missing module on disk: {rel}")
+            line_count = len(fp.read_text(encoding="utf-8").splitlines())
+            self.assertLessEqual(line_count, 1800, f"{rel} has {line_count} lines (> 1800)")
+
+        html = (static_root / "index.html").read_text(encoding="utf-8")
+        self.assertNotIn("_transitional", html)
+        im_match = re.search(
+            r'<script\s+type="importmap"\s*>\s*(\{[\s\S]*?\})\s*</script>',
+            html,
+            re.IGNORECASE,
+        )
+        self.assertIsNotNone(im_match, "Missing <script type='importmap'> in index.html")
+        import_map = json.loads(im_match.group(1)).get("imports", {})
+        mapped_paths = set(import_map.values())
+        for rel in order:
+            self.assertIn(f"/static/{rel}", mapped_paths, f"{rel} missing from index.html importmap")
+
+    def test_frontend_esm_dependency_graph_is_strictly_acyclic(self):
+        static_root = Path(__file__).resolve().parents[1] / "studio" / "static"
+        js_root = static_root / "js"
+        order = json.loads((js_root / "module_order.json").read_text(encoding="utf-8"))
+        rank = {rel: idx for idx, rel in enumerate(order)}
+
+        import_re = re.compile(
+            r"""^[ \t]*import[ \t]+(?:[^;'"()=\n]+|,\s*\{[^}]*\}|\{[^}]*\})*?\bfrom[ \t]+['"]([^'"]+)['"]""",
+            re.MULTILINE,
+        )
+        side_effect_re = re.compile(r"""^[ \t]*import[ \t]+['"]([^'"]+)['"]""", re.MULTILINE)
+
+        graph: dict[str, list[str]] = {}
+        for rel in order:
+            fp = static_root / rel
+            src = fp.read_text(encoding="utf-8")
+            specs = [*import_re.findall(src), *side_effect_re.findall(src)]
+            deps: list[str] = []
+            for spec in specs:
+                self.assertTrue(spec.startswith("."), f"Non-relative import {spec!r} in {rel}")
+                resolved = (fp.parent / spec).resolve().relative_to(static_root.resolve()).as_posix()
+                self.assertTrue((static_root / resolved).is_file(), f"Broken import {spec!r} -> {resolved} in {rel}")
+                self.assertIn(resolved, rank, f"Import target {resolved} missing from module_order.json")
+                self.assertLess(rank[resolved], rank[rel], f"Upward import violation in {rel}: imports {resolved}")
+                deps.append(resolved)
+            graph[rel] = deps
+
+        # Standard 3-color DFS cycle check on ESM dependency graph
+        state_map: dict[str, int] = {}
+        cycles: list[list[str]] = []
+
+        def dfs(node: str, stack: list[str]) -> None:
+            state_map[node] = 1
+            for nxt in graph.get(node, []):
+                st = state_map.get(nxt, 0)
+                if st == 1:
+                    cycles.append([*stack[stack.index(nxt):], nxt])
+                elif st == 0:
+                    dfs(nxt, [*stack, nxt])
+            state_map[node] = 2
+
+        for mod in order:
+            if state_map.get(mod, 0) == 0:
+                dfs(mod, [mod])
+        self.assertEqual(cycles, [], f"Circular ESM imports detected: {cycles}")
+
+        pq_src = (js_root / "workspaces" / "preflight-queue.js").read_text(encoding="utf-8")
+        sg_src = (js_root / "components" / "stage-gallery.js").read_text(encoding="utf-8")
+        self.assertIn("FRONTEND_TASK_REGISTRY", pq_src)
+        for task_key in ("swap", "video", "image", "upscale"):
+            self.assertIn(f"/api/generate/{task_key}", pq_src)
+        self.assertIn("SchemaMigrator.migrateWorkspaceObject", pq_src)
+        self.assertIn("SchemaMigrator.migrateWorkspaceObject", sg_src)
 
 
 if __name__ == "__main__":
