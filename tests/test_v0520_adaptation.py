@@ -951,6 +951,8 @@ class SeedAndFiveSecondDurationFixTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             mdir = Path(tmp) / "models"
             _write_base_models(mdir)
+            fake_tela = Path(tmp) / "tela.exe"
+            fake_tela.write_bytes(b"stub")
             cfg = _cfg(mdir)
             doc = _doc("0.5.20")
             captured: list[list[dict]] = []
@@ -961,7 +963,9 @@ class SeedAndFiveSecondDurationFixTests(unittest.TestCase):
 
             req1 = studio_app.VideoGenReq(prompt="single random test", seed=-1, batch_count=1)
             req4 = studio_app.VideoGenReq(prompt="quad random test", seed=-1, batch_count=4, batch_seed_mode="random")
-            with patch.object(studio_app.QUEUE_CTRL, "enqueue_render_batch", side_effect=fake_enqueue_batch), \
+            with patch.object(studio_app, "TELA_EXE", fake_tela), \
+                 patch.object(studio_app, "check_cublas_installed", return_value=True), \
+                 patch.object(studio_app.QUEUE_CTRL, "enqueue_render_batch", side_effect=fake_enqueue_batch), \
                  patch.object(studio_app.QUEUE_CTRL, "snapshot", return_value={"active": None, "pending": []}):
                 studio_app._enqueue_render_batch("video", req1, cfg, doc, source="webui")
                 studio_app._enqueue_render_batch("video", req4, cfg, doc, source="webui")

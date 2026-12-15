@@ -906,11 +906,15 @@ class WindowsStagingAndEndpointV0521Tests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             mdir = Path(tmp) / "models"
             _write_base_models(mdir)
+            fake_tela = Path(tmp) / "tela.exe"
+            fake_tela.write_bytes(b"stub")
             client = TestClient(studio_app.app)
             cfg = _cfg(mdir)
             doc21 = _doc("0.5.21")
             with patch.object(studio_app, "load_config", return_value=cfg), \
-                 patch.object(studio_app, "get_cached_doctor", return_value=doc21):
+                 patch.object(studio_app, "get_cached_doctor", return_value=doc21), \
+                 patch.object(studio_app, "TELA_EXE", fake_tela), \
+                 patch.object(studio_app, "check_cublas_installed", return_value=True):
                 resp = client.post(
                     "/api/preview-cmd",
                     json={
