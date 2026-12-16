@@ -1,0 +1,152 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "architecture",
+  "quality": "showcase",
+  "specification": {
+    "path": "/workspace/Tela-H3-Studio-hi7wgu1e/.archify/architecture-v4-contract2-20261217-120600/candidate.json",
+    "sha256": "cb0f0ce4db1c76236d06208d8e789c0996bf0fa55135ca42848d53fcd3282078",
+    "bytes": 9151
+  },
+  "artifact": {
+    "path": "/workspace/Tela-H3-Studio-hi7wgu1e/docs/architecture/v4/04-contract-ten-track-six-file.html",
+    "sha256": "9271869315e9160294cef3ada520c2fab17dbc195b4072615e35b28135b7e9b8",
+    "bytes": 852484
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "/workspace/Tela-H3-Studio-hi7wgu1e/docs/architecture/v4/04-contract-ten-track-six-file.finalize.json",
+    "summaryReceipt": "/workspace/Tela-H3-Studio-hi7wgu1e/docs/architecture/v4/04-contract-ten-track-six-file.finalize-summary.json",
+    "browserCheckReceipt": "/workspace/Tela-H3-Studio-hi7wgu1e/docs/architecture/v4/04-contract-ten-track-six-file.browser-check.json"
+  },
+  "visualReview": "not-requested",
+  "durationMs": 4075,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  },
+  "visualReviewRecommendation": {
+    "action": "inspect-route-readability",
+    "signals": {
+      "resolvedCrossovers": 4
+    },
+    "reason": "Automated gates passed, but crossings or detours still need perceptual review before claiming visual quality.",
+    "affectedRoutes": {
+      "crossings": [
+        {
+          "left": {
+            "id": "t2d",
+            "from": "t2",
+            "to": "derive",
+            "label": "",
+            "collectionIndex": 2,
+            "artifactIndex": 3
+          },
+          "right": {
+            "id": "t3d",
+            "from": "t3",
+            "to": "derive",
+            "label": "",
+            "collectionIndex": 3,
+            "artifactIndex": 4
+          },
+          "point": [
+            204,
+            251
+          ],
+          "sharedNode": "derive"
+        },
+        {
+          "left": {
+            "id": "t6d",
+            "from": "t6",
+            "to": "derive",
+            "label": "",
+            "collectionIndex": 6,
+            "artifactIndex": 7
+          },
+          "right": {
+            "id": "t7d",
+            "from": "t7",
+            "to": "derive",
+            "label": "",
+            "collectionIndex": 7,
+            "artifactIndex": 8
+          },
+          "point": [
+            204,
+            443
+          ],
+          "sharedNode": "derive"
+        },
+        {
+          "left": {
+            "id": "df2",
+            "from": "derive",
+            "to": "f2",
+            "label": "",
+            "collectionIndex": 12,
+            "artifactIndex": 13
+          },
+          "right": {
+            "id": "df3",
+            "from": "derive",
+            "to": "f3",
+            "label": "",
+            "collectionIndex": 13,
+            "artifactIndex": 14
+          },
+          "point": [
+            576,
+            258
+          ],
+          "sharedNode": "derive"
+        },
+        {
+          "left": {
+            "id": "f6e",
+            "from": "f6",
+            "to": "editor",
+            "label": "SUB",
+            "collectionIndex": 21,
+            "artifactIndex": 22
+          },
+          "right": {
+            "id": "f2x",
+            "from": "f2",
+            "to": "export",
+            "label": "BGM",
+            "collectionIndex": 22,
+            "artifactIndex": 23
+          },
+          "point": [
+            804.7272727272727,
+            187
+          ]
+        }
+      ],
+      "detours": [],
+      "truncated": false
+    },
+    "hints": [
+      "t2 → derive and t3 → derive cross next to derive: move node t2 or t3 so the two reach derive from different sides (for example one level with it, one directly above or below it).",
+      "t6 → derive and t7 → derive cross next to derive: move node t6 or t7 so the two reach derive from different sides (for example one level with it, one directly above or below it).",
+      "derive → f2 and derive → f3 cross next to derive: move node f2 or f3 so the two reach derive from different sides (for example one level with it, one directly above or below it).",
+      "f6 → editor crosses f2 → export: move the node of whichever is a branch, return, or second entrance to the other side of the main path, so that relationship runs through an empty corridor."
+    ],
+    "repair": "Trace these relationships at the desktop viewport. For Architecture, use references/architecture-layout-repair.md: reflow a blocked main path or tangled connected scene, and repair an isolated defect locally only when the surrounding composition is accepted. Preserve all semantic content and user-fixed geometry. Rerun finalize once after the edit."
+  }
+}

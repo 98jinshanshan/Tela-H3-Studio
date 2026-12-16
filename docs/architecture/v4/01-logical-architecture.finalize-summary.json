@@ -1,0 +1,191 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "architecture",
+  "quality": "showcase",
+  "specification": {
+    "path": "/workspace/Tela-H3-Studio-hi7wgu1e/.archify/architecture-v4-logical-20261217-120000/candidate.json",
+    "sha256": "6f6a61f66d6827a1af28bbc489c687367a95738a28aa50b2a79622c83df22b5e",
+    "bytes": 9642
+  },
+  "artifact": {
+    "path": "/workspace/Tela-H3-Studio-hi7wgu1e/docs/architecture/v4/01-logical-architecture.html",
+    "sha256": "ecd4c8e2039faa5a9daf17ae943ff957d5bb0338e28e3c6667f88e3da6dbc30d",
+    "bytes": 860425
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "/workspace/Tela-H3-Studio-hi7wgu1e/docs/architecture/v4/01-logical-architecture.finalize.json",
+    "summaryReceipt": "/workspace/Tela-H3-Studio-hi7wgu1e/docs/architecture/v4/01-logical-architecture.finalize-summary.json",
+    "browserCheckReceipt": "/workspace/Tela-H3-Studio-hi7wgu1e/docs/architecture/v4/01-logical-architecture.browser-check.json"
+  },
+  "visualReview": "not-requested",
+  "durationMs": 4828,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  },
+  "visualReviewRecommendation": {
+    "action": "inspect-route-readability",
+    "signals": {
+      "resolvedCrossovers": 3,
+      "routesOverSuggestedBends": 2,
+      "routesOverSuggestedStretch": 1
+    },
+    "reason": "Automated gates passed, but crossings or detours still need perceptual review before claiming visual quality.",
+    "affectedRoutes": {
+      "crossings": [
+        {
+          "left": {
+            "id": "repair",
+            "from": "router",
+            "to": "provision",
+            "label": "缺件补齐",
+            "collectionIndex": 12,
+            "artifactIndex": 13
+          },
+          "right": {
+            "id": "qcout",
+            "from": "qa",
+            "to": "outputs",
+            "label": "manifest+qc",
+            "collectionIndex": 20,
+            "artifactIndex": 21
+          },
+          "point": [
+            720,
+            426
+          ]
+        },
+        {
+          "left": {
+            "id": "speech",
+            "from": "router",
+            "to": "voicebox",
+            "label": "配音/转写",
+            "collectionIndex": 15,
+            "artifactIndex": 16
+          },
+          "right": {
+            "id": "media",
+            "from": "router",
+            "to": "ffmpeg",
+            "label": "合成/检测",
+            "collectionIndex": 16,
+            "artifactIndex": 17
+          },
+          "point": [
+            465,
+            556
+          ],
+          "sharedNode": "router"
+        },
+        {
+          "left": {
+            "id": "qcout",
+            "from": "qa",
+            "to": "outputs",
+            "label": "manifest+qc",
+            "collectionIndex": 20,
+            "artifactIndex": 21
+          },
+          "right": {
+            "id": "receipt",
+            "from": "orch",
+            "to": "ledger",
+            "label": "回执",
+            "collectionIndex": 21,
+            "artifactIndex": 22
+          },
+          "point": [
+            720,
+            381
+          ]
+        }
+      ],
+      "detours": [
+        {
+          "relationship": {
+            "id": "filter",
+            "from": "probe",
+            "to": "router",
+            "label": "状态过滤",
+            "collectionIndex": 11,
+            "artifactIndex": 12
+          },
+          "bends": 2,
+          "stretch": 1.35
+        },
+        {
+          "relationship": {
+            "id": "repair",
+            "from": "router",
+            "to": "provision",
+            "label": "缺件补齐",
+            "collectionIndex": 12,
+            "artifactIndex": 13
+          },
+          "bends": 3,
+          "stretch": 1.152
+        },
+        {
+          "relationship": {
+            "id": "receipt",
+            "from": "orch",
+            "to": "ledger",
+            "label": "回执",
+            "collectionIndex": 21,
+            "artifactIndex": 22
+          },
+          "bends": 4,
+          "stretch": 1.112,
+          "directCorridorBlockers": [
+            {
+              "id": "queue",
+              "label": "任务队列",
+              "box": [
+                406,
+                322,
+                140,
+                56
+              ]
+            },
+            {
+              "id": "qa",
+              "label": "交付 QA",
+              "box": [
+                586,
+                322,
+                150,
+                56
+              ]
+            }
+          ]
+        }
+      ],
+      "truncated": false
+    },
+    "hints": [
+      "router has 3 relationships facing its left side, which fits 2 ports: make that side at least 60px, or move some of those neighbours so they face another side of router.",
+      "router → provision crosses qa → outputs: move the node of whichever is a branch, return, or second entrance to the other side of the main path, so that relationship runs through an empty corridor.",
+      "router → voicebox and router → ffmpeg cross next to router: move node voicebox or ffmpeg so the two reach router from different sides (for example one level with it, one directly above or below it).",
+      "qa → outputs crosses orch → ledger: move the node of whichever is a branch, return, or second entrance to the other side of the main path, so that relationship runs through an empty corridor.",
+      "probe → router needs 2 bends: move node probe or router so they share a row or column with matching centers, or sit diagonally with a clear corner.",
+      "router → provision needs 3 bends: move node router or provision so they share a row or column with matching centers, or sit diagonally with a clear corner."
+    ],
+    "repair": "Trace these relationships at the desktop viewport. For Architecture, use references/architecture-layout-repair.md: reflow a blocked main path or tangled connected scene, and repair an isolated defect locally only when the surrounding composition is accepted. Preserve all semantic content and user-fixed geometry. Rerun finalize once after the edit."
+  }
+}

@@ -1,0 +1,382 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "architecture",
+  "quality": "showcase",
+  "specification": {
+    "path": "/workspace/Tela-H3-Studio-hi7wgu1e/.archify/architecture-v4-deploy-20261217-120800/candidate.json",
+    "sha256": "28a55f2f2b6876575f04fdf9d009e56232e2da00d9431e59d968d9ab772474fb",
+    "bytes": 5622
+  },
+  "artifact": {
+    "path": "/workspace/Tela-H3-Studio-hi7wgu1e/docs/architecture/v4/06-deployment-packaging.html",
+    "sha256": "0d35235c3c2074feeaab258f10c71675c7ab3a1682b750fdf293af6741e49b53",
+    "bytes": 840292
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "/workspace/Tela-H3-Studio-hi7wgu1e/docs/architecture/v4/06-deployment-packaging.finalize.json",
+    "summaryReceipt": "/workspace/Tela-H3-Studio-hi7wgu1e/docs/architecture/v4/06-deployment-packaging.finalize-summary.json",
+    "browserCheckReceipt": "/workspace/Tela-H3-Studio-hi7wgu1e/docs/architecture/v4/06-deployment-packaging.browser-check.json"
+  },
+  "visualReview": "not-requested",
+  "durationMs": 4216,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  },
+  "visualReviewRecommendation": {
+    "action": "inspect-route-readability",
+    "signals": {
+      "resolvedCrossovers": 11,
+      "routesOverSuggestedBends": 7,
+      "routesOverSuggestedStretch": 5
+    },
+    "reason": "Automated gates passed, but crossings or detours still need perceptual review before claiming visual quality.",
+    "affectedRoutes": {
+      "crossings": [
+        {
+          "left": {
+            "id": "http",
+            "from": "window",
+            "to": "server",
+            "label": "本机 HTTP",
+            "collectionIndex": 1,
+            "artifactIndex": 2
+          },
+          "right": {
+            "id": "gen",
+            "from": "server",
+            "to": "tela",
+            "label": "生成",
+            "collectionIndex": 7,
+            "artifactIndex": 8
+          },
+          "point": [
+            183,
+            242
+          ],
+          "sharedNode": "server"
+        },
+        {
+          "left": {
+            "id": "io",
+            "from": "server",
+            "to": "data",
+            "label": "读写真源",
+            "collectionIndex": 3,
+            "artifactIndex": 4
+          },
+          "right": {
+            "id": "weights",
+            "from": "server",
+            "to": "models",
+            "label": "只读权重",
+            "collectionIndex": 4,
+            "artifactIndex": 5
+          },
+          "point": [
+            396,
+            138.66666666666652
+          ],
+          "sharedNode": "server"
+        },
+        {
+          "left": {
+            "id": "io",
+            "from": "server",
+            "to": "data",
+            "label": "读写真源",
+            "collectionIndex": 3,
+            "artifactIndex": 4
+          },
+          "right": {
+            "id": "log",
+            "from": "server",
+            "to": "logs",
+            "label": "JSONL",
+            "collectionIndex": 5,
+            "artifactIndex": 6
+          },
+          "point": [
+            404.5576923076923,
+            129
+          ],
+          "sharedNode": "server"
+        },
+        {
+          "left": {
+            "id": "weights",
+            "from": "server",
+            "to": "models",
+            "label": "只读权重",
+            "collectionIndex": 4,
+            "artifactIndex": 5
+          },
+          "right": {
+            "id": "log",
+            "from": "server",
+            "to": "logs",
+            "label": "JSONL",
+            "collectionIndex": 5,
+            "artifactIndex": 6
+          },
+          "point": [
+            405,
+            138.66666666666652
+          ],
+          "sharedNode": "server"
+        },
+        {
+          "left": {
+            "id": "weights",
+            "from": "server",
+            "to": "models",
+            "label": "只读权重",
+            "collectionIndex": 4,
+            "artifactIndex": 5
+          },
+          "right": {
+            "id": "script",
+            "from": "server",
+            "to": "llm",
+            "label": "脚本",
+            "collectionIndex": 9,
+            "artifactIndex": 10
+          },
+          "point": [
+            414.00000000000006,
+            76
+          ],
+          "sharedNode": "server"
+        },
+        {
+          "left": {
+            "id": "secret",
+            "from": "server",
+            "to": "secrets",
+            "label": "读密钥",
+            "collectionIndex": 6,
+            "artifactIndex": 7
+          },
+          "right": {
+            "id": "speech",
+            "from": "server",
+            "to": "voicebox",
+            "label": "配音/转写",
+            "collectionIndex": 8,
+            "artifactIndex": 9
+          },
+          "point": [
+            339.05,
+            43
+          ],
+          "sharedNode": "server"
+        },
+        {
+          "left": {
+            "id": "secret",
+            "from": "server",
+            "to": "secrets",
+            "label": "读密钥",
+            "collectionIndex": 6,
+            "artifactIndex": 7
+          },
+          "right": {
+            "id": "script",
+            "from": "server",
+            "to": "llm",
+            "label": "脚本",
+            "collectionIndex": 9,
+            "artifactIndex": 10
+          },
+          "point": [
+            339.04999999999995,
+            76
+          ],
+          "sharedNode": "server"
+        },
+        {
+          "left": {
+            "id": "gen",
+            "from": "server",
+            "to": "tela",
+            "label": "生成",
+            "collectionIndex": 7,
+            "artifactIndex": 8
+          },
+          "right": {
+            "id": "speech",
+            "from": "server",
+            "to": "voicebox",
+            "label": "配音/转写",
+            "collectionIndex": 8,
+            "artifactIndex": 9
+          },
+          "point": [
+            294.95,
+            76
+          ],
+          "sharedNode": "server"
+        }
+      ],
+      "detours": [
+        {
+          "relationship": {
+            "id": "io",
+            "from": "server",
+            "to": "data",
+            "label": "读写真源",
+            "collectionIndex": 3,
+            "artifactIndex": 4
+          },
+          "bends": 3,
+          "stretch": 1.462
+        },
+        {
+          "relationship": {
+            "id": "weights",
+            "from": "server",
+            "to": "models",
+            "label": "只读权重",
+            "collectionIndex": 4,
+            "artifactIndex": 5
+          },
+          "bends": 4,
+          "stretch": 1.71,
+          "directCorridorBlockers": [
+            {
+              "id": "data",
+              "label": "data/",
+              "box": [
+                420,
+                100,
+                150,
+                58
+              ]
+            }
+          ]
+        },
+        {
+          "relationship": {
+            "id": "secret",
+            "from": "server",
+            "to": "secrets",
+            "label": "读密钥",
+            "collectionIndex": 6,
+            "artifactIndex": 7
+          },
+          "bends": 3,
+          "stretch": 1.349,
+          "directCorridorBlockers": [
+            {
+              "id": "data",
+              "label": "data/",
+              "box": [
+                420,
+                100,
+                150,
+                58
+              ]
+            },
+            {
+              "id": "models",
+              "label": "models/",
+              "box": [
+                600,
+                100,
+                150,
+                58
+              ]
+            }
+          ]
+        },
+        {
+          "relationship": {
+            "id": "gen",
+            "from": "server",
+            "to": "tela",
+            "label": "生成",
+            "collectionIndex": 7,
+            "artifactIndex": 8
+          },
+          "bends": 4,
+          "stretch": 2.438,
+          "directCorridorBlockers": [
+            {
+              "id": "ffmpeg",
+              "label": "ffmpeg",
+              "box": [
+                230,
+                200,
+                160,
+                56
+              ]
+            }
+          ]
+        },
+        {
+          "relationship": {
+            "id": "speech",
+            "from": "server",
+            "to": "voicebox",
+            "label": "配音/转写",
+            "collectionIndex": 8,
+            "artifactIndex": 9
+          },
+          "bends": 4,
+          "stretch": 2.536
+        },
+        {
+          "relationship": {
+            "id": "script",
+            "from": "server",
+            "to": "llm",
+            "label": "脚本",
+            "collectionIndex": 9,
+            "artifactIndex": 10
+          },
+          "bends": 3,
+          "stretch": 1.145
+        },
+        {
+          "relationship": {
+            "id": "rollback",
+            "from": "updater",
+            "to": "prev",
+            "label": "失败回滚",
+            "collectionIndex": 11,
+            "artifactIndex": 12
+          },
+          "bends": 3,
+          "stretch": 1.361
+        }
+      ],
+      "truncated": true
+    },
+    "hints": [
+      "server has 5 relationships facing its right side, which fits 2 ports: make that side at least 88px, or move some of those neighbours so they face another side of server.",
+      "window → server and server → tela cross next to server: move node window or tela so the two reach server from different sides (for example one level with it, one directly above or below it).",
+      "server → data and server → models cross next to server: move node data or models so the two reach server from different sides (for example one level with it, one directly above or below it).",
+      "server → data and server → logs cross next to server: move node data or logs so the two reach server from different sides (for example one level with it, one directly above or below it).",
+      "server → models and server → logs cross next to server: move node models or logs so the two reach server from different sides (for example one level with it, one directly above or below it).",
+      "server → models and server → llm cross next to server: move node models or llm so the two reach server from different sides (for example one level with it, one directly above or below it).",
+      "server → secrets and server → voicebox cross next to server: move node secrets or voicebox so the two reach server from different sides (for example one level with it, one directly above or below it).",
+      "server → secrets and server → llm cross next to server: move node secrets or llm so the two reach server from different sides (for example one level with it, one directly above or below it)."
+    ],
+    "repair": "Trace these relationships at the desktop viewport. For Architecture, use references/architecture-layout-repair.md: reflow a blocked main path or tangled connected scene, and repair an isolated defect locally only when the surrounding composition is accepted. Preserve all semantic content and user-fixed geometry. Rerun finalize once after the edit."
+  }
+}

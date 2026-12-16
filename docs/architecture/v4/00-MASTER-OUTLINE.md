@@ -1,0 +1,160 @@
+# v4 架构基线 · 总纲（Master Outline）
+
+> 冻结日期：2026-12-17 ｜ 版本：v4.0-freeze
+> 适用代码基线：`manju-recut-console`（`origin/feature/manju-recut-console`）；规格基线：[LOCAL_APP_SPEC.md](../../../manju-recut-console/docs/LOCAL_APP_SPEC.md)
+> 证据基线：原版审计分支 `98jinshanshan/manju-recut@audit/original-project-gaps`（`29872fa`，34 文件、EP01 真实十轨）
+> **本文是 v4 的唯一总入口**：所有图、决策、追溯都从这里索引；与旧 v3 图无继承关系（v3 未改名、未覆盖）。
+
+---
+
+## 0. 冻结声明与推断标记
+
+| 类别 | 状态 | 说明 |
+|---|---|---|
+| 已有原文 | ✅ | `LOCAL_APP_SPEC.md`（10 章）、六仓库评估报告、EP01 十轨 JSON、`pipeline_manifest.py`（41 节点）、`_master.json`（十轨计数） |
+| **推断** | ⚠️ | `S2_设计` 原文缺失 → M8 定义、8 屏命名、屏↔节点归属为推断；`UDSP v1.6-rc1` 缺失 → 六阶段命名按 41 节点分组推断 |
+| 不可考 | ❌ | 原版 S5/S6 正文（仅自查记录）、十轨统一 JSON Schema（原版无，只能从 13 个真实 JSON 反推） |
+
+标记约定：本文及六张图中出现 **〔推断〕** 的内容，表示缺少原文、按现有证据归纳，**不得当成原版事实**。
+
+---
+
+## 1. 产品定义
+
+**本地桌面端漫剧/视频二创工作台**：把「原片 → 拆解 → 重做 → 配音 → 视觉 → 铺轨 → 出片 → 质检」做成可在 Windows 10/11 离线运行的确定性流水线，并提供 Agent Skill 接口。
+
+| 项 | 定义 |
+|---|---|
+| 主形态 | **桌面应用**：`launcher.py` → `console_server.py`（127.0.0.1）→ **pywebview 原生窗口（WebView2）**；默认不开浏览器 |
+| 次形态 | Agent Skill：8 个入口 → 同一套 HTTP 契约，Agent 不直接改文件 |
+| 生成边界 | **图片/视频/超分只能走 Tela**（`recut/providers/tela.py` 适配，不改引擎源码）；无 Tela = `MISSING/INCOMPATIBLE`，显式允许才降级为纯剪辑 |
+| 编辑边界 | 编辑、字幕、混音、出片**可完全离线**，只依赖 ffmpeg |
+| 模型边界 | 不托管、不分发权重；TTS/ASR 由 Voicebox 等本地服务提供，本应用只做 probe/provision/route |
+| 数据边界 | 项目真源 = `data/<project>/timeline/*.json`（6 文件基线，v4 扩到 9 文件）；原版十轨 JSON 只读导入 |
+
+### 非目标（v4 不做）
+
+1. 不做云端托管、账号体系、遥测；
+2. 不内嵌推理引擎、不链接 torch/onnxruntime；
+3. 不改 Tela 源码，不伪造生成结果；
+4. 不做多用户/远程协作/版本托管；
+5. 不做模型自动更新（需用户同意许可）；
+6. 不在 v4 重写播放器内核（沿用现有时间轴渲染）。
+
+---
+
+## 2. 8 模块（M1–M8）
+
+> 模块编号沿用 `S2_设计` 的 M1–M7；**M8 原版缺失，本基线推断为「交付与打包」**〔推断〕。
+
+| 模块 | 名称 | 职责 | 主要产物 | v4 变更 |
+|---|---|---|---|---|
+| **M1** | runner / manifest | 41 节点 DAG、状态判定、增量执行 | `pipeline_manifest.py`、回执 | 节点加 `needs` 能力声明 |
+| **M2** | Web 服务 | REST、SSE 进度、写回校验 | `console_server.py`、`/api/*` | 加 tasks/capabilities/provision/export |
+| **M3** | **provider 层（Tela 防腐层）** | 唯一对外执行出口：Tela/Voicebox/ffmpeg；端口发现、能力映射、队列控制、参数编组 | `recut/providers/*.py` | **重点扩展**：tela/voicebox/edge/ffmpeg 四个适配器 |
+| **M4** | ledger | 候选账本、ID 总账、审计 | `ledger.json`、`.edit_log.jsonl` | 不变 |
+| **M5** | 映射登记表 | 十轨↔6 文件映射、contract 指纹 | `mapping_registry.json`、`derive.report.json` | 扩展真源与 `_unknown` |
+| **M6** | 前端 | 8 屏、时间轴、检查器、四态 | `web/` | 桌面壳 + 能力中心 + 配置向导 |
+| **M7** | gen 链脚本 | `g_frame`–`g_upscale` 执行体 | `_gen/*.mp4`、`probe.json` | 全部经 M3 提交/轮询/回写 |
+| **M8** 〔推断〕 | 交付与打包 | 便携包、安装包、更新、日志导出、QC 汇总 | `manifest.json`、`qc.json`、安装包 | 新增 |
+
+**依赖方向（零环）**：M4 → M5 → M3 → M1 → M7 → M2 → M6；M8 依赖 M2/M6 的产物，不被任何模块反向依赖。
+
+---
+
+## 3. 41 节点 / 六阶段
+
+41 节点 = **拆解 8 + 重做 24 + 组装 9**（`pipeline_manifest.py` 实测）。
+
+| 阶段〔推断，UDSP 缺原文〕 | 节点 | 数量 | 人闸 |
+|---|---|---|---|
+| ① 拆解 | `s0_video` `s0_audio` `s0_text` `s0_rms` `roots` `s0_assemble` `s0_review` `contract` | 8 | `s0_review`（人审） |
+| ② 重做 | `b0b1` `b2_write` `b2_convert` `b2_profanity` `b2_deai` | 5 | `b0b1`/`b2_write`（创作） |
+| ③ 配音 | `s7_calibrate` `s7_voices` `s7_plan` `s7_synth` `s7_measure` `s7_atempo` `s9_voice` `s7_measure2` | 8 | — |
+| ④ 视觉 | `b3` `b4` `g_frame` `b4_anchor` `g_prompt` `g_img` `g_select` `g_video` `g_probe` `g_framerate` `g_upscale` | 11 | `g_select`（双段闸） |
+| ⑤ 组装 | `params_adapt` `s9_plan` `s9_sfx` `s9_cards` `s9_bgm` `s9_verify` | 6 | — |
+| ⑥ 交付 | `s9_compile` `s9_qc` `audit` | 3 | `audit`（0 FAIL） |
+| 合计 | — | **41** | **三道人闸**：`s0_review` / `g_select` / `audit` |
+
+> 说明：8 模块是工程模块，六阶段是流水线视图；两者不是一一对应（见 [03](03-pipeline-41-dag.html)）。
+
+---
+
+## 4. 9 轨（控制台视图）
+
+控制台展示的 **9 轨** = 镜槽（派生）+ V01 + KFN + FX + TRN + FLT + A01 + A02 + A04。
+
+原版真实数据是 **10 轨**（`_master.json.event_counts`）：V01 / A01 / A02 / A03 / SUB / TRN / TXT / FX / FLT / KFN；另有 `A04_BEAT` 与 `CARD` 两个未计入 `event_counts` 的文件。
+
+**差异结论**：控制台 9 轨缺少 **SUB / TXT / A03**，而 A04 在原版未计入 master；`CARD_卡片轨.json` 的 `track` 字段写成 `FX_特效轨`（命名冲突）。详见 [04](04-contract-ten-track-six-file.html) 与 [DECISIONS](DECISIONS.md) D3/D4。
+
+---
+
+## 5. 8 屏〔推断命名〕
+
+`S1_需求 v1.3` 定「屏0 总览 + 6 阶段工作台 + 治理台 = 8 屏」，但 S2 §4 原文缺失，屏名按阶段与已有稿归纳：
+
+| 屏 | 名称〔推断〕 | 主数据源 | 对应节点 |
+|---|---|---|---|
+| 屏0 | 总览（41 节点 DAG） | `GET /api/projects`、`/api/p/{p}/status`、`/reconcile` | 全部 |
+| 屏1 | 拆解工作台 | `/api/p/{p}/timeline`、`S0_*` | 拆解 8 |
+| 屏2 | 重做/剧本工作台 | `B2_*.md`、`b2_convert` 产物 | `b0b1` `b2_*` |
+| 屏3 | 配音工作台 | `A01_narration.json`、`S7_plan` | `s7_*` `s9_voice` |
+| 屏4 | 视觉生成工作台 | `_gen/*`、`g_select`、Tela iframe | `b3` `b4` `g_*` |
+| 屏5 | 组装工作台 | `A02/A03/A04`、`s9_plan` | `params_adapt` `s9_*` |
+| 屏6 | 作品库/时间轴 | `V01_cuts.json`、`ledger.json` | 人工环 |
+| 屏7 | 治理台 | `/audit`、`/ledger`、`/impact` | `audit` |
+
+每屏状态：`loading / ready / empty / error`（`data-panel` + `data-state`，沿用 `UI_SPEC.md` §4），另加能力态 `degraded`。
+
+---
+
+## 6. 能力注册表 / 探针 / 配置器
+
+| 层 | 规格锚点 |
+|---|---|
+| 注册表 | `providers/builtin.json`：TTS 6 条（Kokoro 350 MB / Qwen3-0.6B 1.2 GB / 1.7B 3.5 GB / Chatterbox 3.2 GB / LuxTTS 300 MB / TADA 6–8 GB）+ Tela + ffmpeg + ASR 4 + LLM 3 + BGM |
+| Probe | 9 态：MISSING / PARTIAL / READY / INCOMPATIBLE / DEGRADED / DOWNLOADING / VERIFYING / CONFIGURING / FAILED；**只读、幂等、5 s 缓存** |
+| Provisioner | HF 官方 → hf-mirror → 本地导入；断点续传 8 MB；四层校验；磁盘 ×1.15 / VRAM / 路径 <240 字符预检 |
+| 路由 | 节点 `needs` → 能力过滤 → 六段排序（**id 字典序兜底保证确定性**）→ 失败沿 `fallback` 链最多 3 跳 |
+| 降级 | 编辑/出片不可降级；生成缺失 → `409 RECUT-6001`，显式 `allow_degraded` 才出纯剪辑版 |
+
+---
+
+## 7. 桌面端与打包
+
+| 项 | 基线 |
+|---|---|
+| 窗口 | pywebview + WebView2；1440×900（最小 1180×720）；记忆位置 |
+| 单实例 | `Global\ManjuRecut` + `app.lock`；二次启动只前置窗口 |
+| 关闭 | 无任务直接退；有任务弹确认；`POST /api/shutdown` 等 ≤10 s |
+| WebView2 缺失 | 原生 MessageBox：安装链接 / 浏览器调试 / 退出；不自动装 |
+| 包体 | 便携 zip <140 MB（含 `python_embeded` + pywebview + ffmpeg，不含模型）；安装包可选 |
+| 模型 | `models/<provider_id>/<version>/`，可外置盘；不随包、需许可同意 |
+| 更新 | 应用更新需确认 + 校验 + `app.prev` 回滚；模型不自动更新 |
+| 安全 | 仅 127.0.0.1、CSRF token、禁 pickle、密钥只进 `secrets.json`、导出 manifest 不含绝对路径 |
+
+---
+
+## 8. 图索引（v4 冻结集）
+
+| 图 | 内容 | 追溯章节 |
+|---|---|---|
+| [01 逻辑架构](01-logical-architecture.html) | 桌面壳/API/编排/能力/providers/数据/编辑/QA 七层，依赖零环 | 本文 §2、§7 |
+| [02 能力·探针·配置](02-capability-probe-provision.html) | Probe 九状态、三级源、路由与 fallback、License/VRAM/磁盘闸门 | 本文 §6；SPEC §3–§5 |
+| [03 41 节点 DAG](03-pipeline-41-dag.html) | 六阶段、agent/auto、三道人闸、数据真源 | 本文 §3；manifest 41 节点 |
+| [04 十轨↔6 文件](04-contract-ten-track-six-file.html) | 字段映射、写回协议、EP01 真实差异、错误码 | 本文 §4；EP01 十轨 JSON |
+| [05 UI 信息架构](../../../design/v4/05-ui-information-architecture.html) | 桌面窗口 + 8 屏 + 能力中心/配置向导 + 检查器 + 四态 | 本文 §5；`UI_SPEC.md` §3–§4 |
+| [06 部署打包](06-deployment-packaging.html) | Windows 便携包、WebView2、models 外置、更新、日志/安全 | 本文 §7；SPEC §8 |
+
+配套文档：[TRACEABILITY.md](TRACEABILITY.md)（借用点→模块→契约→测试）、[DECISIONS.md](DECISIONS.md)（9 项待裁）。
+
+---
+
+## 9. 基线的三条硬规则
+
+1. **不猜**：未知字段进 `_unknown`，未知轨/未知节点不静默丢弃；
+2. **不静默降级**：任何 `DEGRADED` 必须带 `reason + impact`，导出清单记录 `degraded[]`；
+3. **不伪造**：生成缺失就阻塞或显式纯剪辑；空轴（`units=0`）直接 `RECUT-3005` 失败。
+
+违反任一条，视为 v4 基线破坏，需走 [DECISIONS.md](DECISIONS.md) 变更流程。

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "d9e7d717-4f35-4390-862f-a751175238e8",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "/workspace/Tela-H3-Studio-hi7wgu1e/.archify/architecture-v4-logical-20261217-120000/candidate.json",
+  "output": "/workspace/Tela-H3-Studio-hi7wgu1e/docs/architecture/v4/01-logical-architecture.html",
+  "specification": {
+    "sha256": "6f6a61f66d6827a1af28bbc489c687367a95738a28aa50b2a79622c83df22b5e",
+    "bytes": 9642
+  },
+  "artifact": {
+    "sha256": "ecd4c8e2039faa5a9daf17ae943ff957d5bb0338e28e3c6667f88e3da6dbc30d",
+    "bytes": 860425
+  }
+}

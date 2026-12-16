@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "09f14f48-bf5c-4264-8482-192871e33f22",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "/workspace/Tela-H3-Studio-hi7wgu1e/.archify/architecture-v4-contract2-20261217-120600/candidate.json",
+  "output": "/workspace/Tela-H3-Studio-hi7wgu1e/docs/architecture/v4/04-contract-ten-track-six-file.html",
+  "specification": {
+    "sha256": "2355cd96504f7a7396f0f867f401493a1e4da0ad80ab64d23ea0b35b88078b75",
+    "bytes": 9172
+  },
+  "artifact": {
+    "sha256": "74f17faf58ec2b4d8b591fbcd9c0dfe7ec920a44b7bed71c0095c5d2012e3d8c",
+    "bytes": 852517
+  }
+}

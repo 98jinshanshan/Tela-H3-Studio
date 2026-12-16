@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "f62e6ccb-c5bf-4134-97fd-7f5c029942b3",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "/workspace/Tela-H3-Studio-hi7wgu1e/.archify/architecture-v4-dag2-20261217-120300/candidate.json",
+  "output": "/workspace/Tela-H3-Studio-hi7wgu1e/docs/architecture/v4/03-pipeline-41-dag.html",
+  "specification": {
+    "sha256": "9113923ad5951b893d710d3f87a32acf71849118539cb5c694489de2a30fbbb0",
+    "bytes": 11315
+  },
+  "artifact": {
+    "sha256": "94d1d7cf44eb79fcfaf47cd0d32ac029da6f5afa5f38bfc731522b07cebb286c",
+    "bytes": 869289
+  }
+}

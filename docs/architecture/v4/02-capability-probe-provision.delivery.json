@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "e29b2a01-0cf8-46b2-9667-ad79e9d52a9f",
+  "status": "current",
+  "command": "deliver",
+  "type": "lifecycle",
+  "input": "/workspace/Tela-H3-Studio-hi7wgu1e/.archify/lifecycle-v4-probe-20261217-120100/candidate.json",
+  "output": "/workspace/Tela-H3-Studio-hi7wgu1e/docs/architecture/v4/02-capability-probe-provision.html",
+  "specification": {
+    "sha256": "cfc66164040ec047d18b8253ce9e43ef1e2338aa78898a81b6f61af93c92ddb2",
+    "bytes": 5133
+  },
+  "artifact": {
+    "sha256": "2a8eb5b3d2fea60bff2ef78573f7791bb1a08caecd864aa75b8385f77ca50606",
+    "bytes": 831030
+  }
+}

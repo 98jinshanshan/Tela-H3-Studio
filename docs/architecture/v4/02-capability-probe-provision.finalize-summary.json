@@ -1,0 +1,188 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "lifecycle",
+  "quality": "showcase",
+  "specification": {
+    "path": "/workspace/Tela-H3-Studio-hi7wgu1e/.archify/lifecycle-v4-probe-20261217-120100/candidate.json",
+    "sha256": "cfc66164040ec047d18b8253ce9e43ef1e2338aa78898a81b6f61af93c92ddb2",
+    "bytes": 5133
+  },
+  "artifact": {
+    "path": "/workspace/Tela-H3-Studio-hi7wgu1e/docs/architecture/v4/02-capability-probe-provision.html",
+    "sha256": "2a8eb5b3d2fea60bff2ef78573f7791bb1a08caecd864aa75b8385f77ca50606",
+    "bytes": 831030
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "/workspace/Tela-H3-Studio-hi7wgu1e/docs/architecture/v4/02-capability-probe-provision.finalize.json",
+    "summaryReceipt": "/workspace/Tela-H3-Studio-hi7wgu1e/docs/architecture/v4/02-capability-probe-provision.finalize-summary.json",
+    "browserCheckReceipt": "/workspace/Tela-H3-Studio-hi7wgu1e/docs/architecture/v4/02-capability-probe-provision.browser-check.json"
+  },
+  "visualReview": "not-requested",
+  "durationMs": 3858,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  },
+  "visualReviewRecommendation": {
+    "action": "inspect-route-readability",
+    "signals": {
+      "resolvedCrossovers": 6
+    },
+    "reason": "Automated gates passed, but crossings or detours still need perceptual review before claiming visual quality.",
+    "affectedRoutes": {
+      "crossings": [
+        {
+          "left": {
+            "id": "provision",
+            "from": "partial",
+            "to": "downloading",
+            "label": "安装",
+            "collectionIndex": 1,
+            "artifactIndex": 2
+          },
+          "right": {
+            "id": "platform",
+            "from": "missing",
+            "to": "incompatible",
+            "label": "不可用",
+            "collectionIndex": 10,
+            "artifactIndex": 11
+          },
+          "point": [
+            391.90000000000003,
+            126
+          ]
+        },
+        {
+          "left": {
+            "id": "verified",
+            "from": "verifying",
+            "to": "configuring",
+            "label": "需许可",
+            "collectionIndex": 4,
+            "artifactIndex": 5
+          },
+          "right": {
+            "id": "accept",
+            "from": "configuring",
+            "to": "ready",
+            "label": "同意",
+            "collectionIndex": 6,
+            "artifactIndex": 7
+          },
+          "point": [
+            828.9000000000001,
+            126.00000000000001
+          ],
+          "sharedNode": "configuring"
+        },
+        {
+          "left": {
+            "id": "verified",
+            "from": "verifying",
+            "to": "configuring",
+            "label": "需许可",
+            "collectionIndex": 4,
+            "artifactIndex": 5
+          },
+          "right": {
+            "id": "upgrade",
+            "from": "incompatible",
+            "to": "ready",
+            "label": "升级后",
+            "collectionIndex": 11,
+            "artifactIndex": 12
+          },
+          "point": [
+            780.9,
+            126.00000000000001
+          ]
+        },
+        {
+          "left": {
+            "id": "verified",
+            "from": "verifying",
+            "to": "configuring",
+            "label": "需许可",
+            "collectionIndex": 4,
+            "artifactIndex": 5
+          },
+          "right": {
+            "id": "drift",
+            "from": "ready",
+            "to": "incompatible",
+            "label": "环境变化",
+            "collectionIndex": 14,
+            "artifactIndex": 15
+          },
+          "point": [
+            804.9,
+            126.00000000000001
+          ]
+        },
+        {
+          "left": {
+            "id": "bad-hash",
+            "from": "verifying",
+            "to": "failed",
+            "label": "校验失败",
+            "collectionIndex": 7,
+            "artifactIndex": 8
+          },
+          "right": {
+            "id": "platform",
+            "from": "missing",
+            "to": "incompatible",
+            "label": "不可用",
+            "collectionIndex": 10,
+            "artifactIndex": 11
+          },
+          "point": [
+            603.9,
+            126.81818181818181
+          ]
+        },
+        {
+          "left": {
+            "id": "net-fail",
+            "from": "downloading",
+            "to": "failed",
+            "label": "网络/磁盘中断",
+            "collectionIndex": 8,
+            "artifactIndex": 9
+          },
+          "right": {
+            "id": "platform",
+            "from": "missing",
+            "to": "incompatible",
+            "label": "不可用",
+            "collectionIndex": 10,
+            "artifactIndex": 11
+          },
+          "point": [
+            417.90000000000003,
+            125.99999999999997
+          ]
+        }
+      ],
+      "detours": [],
+      "truncated": false
+    },
+    "repair": "Advisory only: this mode places or routes these relationships itself. Report them; do not remove relationships or meaning to reduce crossings."
+  }
+}

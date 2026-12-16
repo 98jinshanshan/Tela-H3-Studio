@@ -1,0 +1,229 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "architecture",
+  "quality": "showcase",
+  "specification": {
+    "path": "/workspace/Tela-H3-Studio-hi7wgu1e/.archify/architecture-v4-dag2-20261217-120300/candidate.json",
+    "sha256": "fe2693947099cf81a34ee3a4763b003eec3b780c55a870c53ca00fe3a77409e9",
+    "bytes": 11324
+  },
+  "artifact": {
+    "path": "/workspace/Tela-H3-Studio-hi7wgu1e/docs/architecture/v4/03-pipeline-41-dag.html",
+    "sha256": "68d11ce1e9a4877691cecda68b0f1c70a26cf0de36984f42e46267409751228b",
+    "bytes": 869298
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "/workspace/Tela-H3-Studio-hi7wgu1e/docs/architecture/v4/03-pipeline-41-dag.finalize.json",
+    "summaryReceipt": "/workspace/Tela-H3-Studio-hi7wgu1e/docs/architecture/v4/03-pipeline-41-dag.finalize-summary.json",
+    "browserCheckReceipt": "/workspace/Tela-H3-Studio-hi7wgu1e/docs/architecture/v4/03-pipeline-41-dag.browser-check.json"
+  },
+  "visualReview": "not-requested",
+  "durationMs": 4813,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  },
+  "visualReviewRecommendation": {
+    "action": "inspect-route-readability",
+    "signals": {
+      "resolvedCrossovers": 3,
+      "routesOverSuggestedBends": 7
+    },
+    "reason": "Automated gates passed, but crossings or detours still need perceptual review before claiming visual quality.",
+    "affectedRoutes": {
+      "crossings": [
+        {
+          "left": {
+            "id": "contract__b0b1",
+            "from": "contract",
+            "to": "b0b1",
+            "label": "真源",
+            "collectionIndex": 0,
+            "artifactIndex": 1
+          },
+          "right": {
+            "id": "roots__s7_calibrate",
+            "from": "roots",
+            "to": "s7_calibrate",
+            "label": "",
+            "collectionIndex": 1,
+            "artifactIndex": 2
+          },
+          "point": [
+            197,
+            305
+          ]
+        },
+        {
+          "left": {
+            "id": "contract__b0b1",
+            "from": "contract",
+            "to": "b0b1",
+            "label": "真源",
+            "collectionIndex": 0,
+            "artifactIndex": 1
+          },
+          "right": {
+            "id": "roots__g_prompt",
+            "from": "roots",
+            "to": "g_prompt",
+            "label": "",
+            "collectionIndex": 7,
+            "artifactIndex": 8
+          },
+          "point": [
+            197,
+            319
+          ]
+        },
+        {
+          "left": {
+            "id": "s7_measure2__b3",
+            "from": "s7_measure2",
+            "to": "b3",
+            "label": "需秒",
+            "collectionIndex": 4,
+            "artifactIndex": 5
+          },
+          "right": {
+            "id": "roots__g_prompt",
+            "from": "roots",
+            "to": "g_prompt",
+            "label": "",
+            "collectionIndex": 7,
+            "artifactIndex": 8
+          },
+          "point": [
+            550,
+            392
+          ]
+        }
+      ],
+      "detours": [
+        {
+          "relationship": {
+            "id": "roots__s7_calibrate",
+            "from": "roots",
+            "to": "s7_calibrate",
+            "label": "",
+            "collectionIndex": 1,
+            "artifactIndex": 2
+          },
+          "bends": 3,
+          "stretch": 1
+        },
+        {
+          "relationship": {
+            "id": "s7_measure2__b3",
+            "from": "s7_measure2",
+            "to": "b3",
+            "label": "需秒",
+            "collectionIndex": 4,
+            "artifactIndex": 5
+          },
+          "bends": 3,
+          "stretch": 1
+        },
+        {
+          "relationship": {
+            "id": "b0b1__b3",
+            "from": "b0b1",
+            "to": "b3",
+            "label": "",
+            "collectionIndex": 5,
+            "artifactIndex": 6
+          },
+          "bends": 4,
+          "stretch": 1.211,
+          "directCorridorBlockers": [
+            {
+              "id": "s7_calibrate",
+              "label": "s7_calibrate",
+              "box": [
+                384,
+                46,
+                142,
+                52
+              ]
+            }
+          ]
+        },
+        {
+          "relationship": {
+            "id": "b2_convert__b3",
+            "from": "b2_convert",
+            "to": "b3",
+            "label": "",
+            "collectionIndex": 6,
+            "artifactIndex": 7
+          },
+          "bends": 3,
+          "stretch": 1.106
+        },
+        {
+          "relationship": {
+            "id": "roots__g_prompt",
+            "from": "roots",
+            "to": "g_prompt",
+            "label": "",
+            "collectionIndex": 7,
+            "artifactIndex": 8
+          },
+          "bends": 4,
+          "stretch": 1
+        },
+        {
+          "relationship": {
+            "id": "s0_rms__params_adapt",
+            "from": "s0_rms",
+            "to": "params_adapt",
+            "label": "",
+            "collectionIndex": 9,
+            "artifactIndex": 10
+          },
+          "bends": 3,
+          "stretch": 1.087
+        },
+        {
+          "relationship": {
+            "id": "g_upscale__s9_plan",
+            "from": "g_upscale",
+            "to": "s9_plan",
+            "label": "镜头",
+            "collectionIndex": 11,
+            "artifactIndex": 12
+          },
+          "bends": 3,
+          "stretch": 1
+        }
+      ],
+      "truncated": false
+    },
+    "hints": [
+      "b2_convert has 3 relationships facing its right side, which fits 2 ports: make that side at least 60px, or move some of those neighbours so they face another side of b2_convert.",
+      "contract → b0b1 crosses roots → s7_calibrate: move the node of whichever is a branch, return, or second entrance to the other side of the main path, so that relationship runs through an empty corridor.",
+      "contract → b0b1 crosses roots → g_prompt: move the node of whichever is a branch, return, or second entrance to the other side of the main path, so that relationship runs through an empty corridor.",
+      "s7_measure2 → b3 crosses roots → g_prompt: move the node of whichever is a branch, return, or second entrance to the other side of the main path, so that relationship runs through an empty corridor.",
+      "roots → s7_calibrate needs 3 bends: move node roots or s7_calibrate so they share a row or column with matching centers, or sit diagonally with a clear corner.",
+      "s7_measure2 → b3 needs 3 bends: move node s7_measure2 or b3 so they share a row or column with matching centers, or sit diagonally with a clear corner.",
+      "b2_convert → b3 needs 3 bends: move node b2_convert or b3 so they share a row or column with matching centers, or sit diagonally with a clear corner.",
+      "roots → g_prompt needs 4 bends: move node roots or g_prompt so they share a row or column with matching centers, or sit diagonally with a clear corner."
+    ],
+    "repair": "Trace these relationships at the desktop viewport. For Architecture, use references/architecture-layout-repair.md: reflow a blocked main path or tangled connected scene, and repair an isolated defect locally only when the surrounding composition is accepted. Preserve all semantic content and user-fixed geometry. Rerun finalize once after the edit."
+  }
+}
