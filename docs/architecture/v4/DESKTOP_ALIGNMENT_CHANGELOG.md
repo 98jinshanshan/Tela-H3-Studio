@@ -77,3 +77,32 @@
 - 使用 `--quality showcase`；browser-check 走真实 Chrome（`ARCHIFY_CHROME=/opt/google/chrome/chrome`）。
 - 自动校验通过，**未做人工视觉复核**。
 - 图内字符串核对：05 含 17920×5、pywebview×23、WebView2×20、屏0–屏7 各 8 次、**17891×0**；06 含 17920×8、17921×5、17860×5、17890×5。
+
+---
+
+## 4. 事实修正（2026-12-17 第二轮，**不是新产品决策**）
+
+> 依据原文补齐 `GOVERNANCE_READ_REPORT §8` 的另外四项 P0；性质是**事实修正**（纠正 v4 自造口径），不是产品/阶段变更。
+
+| # | 修正 | 00 落点 | 图落点 |
+|---|---|---|---|
+| 1 | 六阶段 → **三动作** ①拆解 ②重做 ③组装；节点 **8/24/9 = 41**；删除「8+5+8+11+6+3」主口径 | §3 整节重写；§2 标题改「M1–M7 原文 + M8 新增候选」；M8 标「新增候选，非原文」 | 03 重生成 |
+| 2 | 9 轨 → **十轨**（V01/V02/BGM/SFX/SUB/TXT/TRN/FX/KFN/FLT）；EP01 实况 A01–A04/CARD；控制台实际只渲染 8 行 | §4 整节重写 | 04 重生成 |
+| 3 | 9 文件 → **6 文件 + SUB = 7**；TXT/C01 标 **pending（未裁）** | §1 数据边界、§2 M5 说明 | 04 重生成 |
+| 4 | 屏名：屏2 改编、屏4 生成、屏5 铺轨成片、屏6 作品库、屏7 治理台；**人闸 = heavy + 5 创作节点**；**九态是节点徽标**（probe 能力态另算） | §5 整节 + §6 probe 命名 | 05 重生成 |
+| 5 | §10 原文依据同步：1–6 标「已修正」；M8/「8 模块」推断改为「7 + 1 候选」 | §10.2 标题、§10.3 | — |
+
+- 未动：`06` 的桌面端/端口/WebView2 保持不变；`UDSP-v1.5` 指针未改；业务代码未改。
+- `GOVERNANCE_READ_REPORT.md` 保留为差异记录，不回改历史结论。
+
+### 4.1 门禁结果（第二轮）
+
+| 图 | validate | deliver | check | browser-check | 结果 |
+|---|---|---|---|---|---|
+| `03-pipeline-41-dag.html` | pass | pass | pass | pass | **PASS**（0 交叉 0 绕行） |
+| `04-contract-ten-track-six-file.html` | pass | pass | pass | pass | **PASS**（首轮 1 交叉，仅调位置后 review-2 归零） |
+| `05-ui-information-architecture.html` | pass | pass | pass | pass | **PASS**（0 交叉） |
+
+- `--quality showcase`；真实 Chrome（`ARCHIFY_CHROME=/opt/google/chrome/chrome`）。
+- 图内核对：03 `六阶段`×0、41 个节点 id 全覆盖、`人闸`×26；04 `9 文件`×0、`6 + SUB`×27、`十轨`×38、TXT/C01 均标 pending；05 `17891`×0、`人闸`×5、`九态`×8（明示为节点徽标）。
+- 自动校验通过；本轮另做了 1440×900 / 2048×1320 明暗截图复核。

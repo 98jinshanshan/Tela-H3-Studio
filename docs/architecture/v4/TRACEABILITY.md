@@ -13,7 +13,7 @@
 | 1 | **MoneyPrinterTurbo** | MIT | `stage_graph` 内容指纹与增量重跑 | M1 | 00 §9「不猜/不静默/不伪造」；03 卡片 | `tests/test_incremental.py` | **采纳（重写）** |
 | 2 | MoneyPrinterTurbo | MIT | 任务状态机 `-1/1/4` + `failed_stage` + 预占并发 | M2 | 00 §6；02 状态图 | `tests/test_tasks.py` | **采纳（重写）** |
 | 3 | MoneyPrinterTurbo | MIT | provider registry（62 LLM / 15 素材 / 19 TTS 的分类法） | M3 | 00 §6 注册表；02 卡片 | `tests/test_provider_schema.py` | **借设计** |
-| 4 | MoneyPrinterTurbo | MIT | `scene_clips[]` 片段清单 + 资产快照 | M5/M8 | 04 ③ 九文件；06 manifest | `tests/test_manifest.py` | **借设计** |
+| 4 | MoneyPrinterTurbo | MIT | `scene_clips[]` 片段清单 + 资产快照 | M5/M8 | 04 ③「6+SUB」；06 manifest | `tests/test_manifest.py` | **借设计** |
 | 5 | **Explainer Video** | MIT | 侧链 ducking（阈值/比率/起停）+ −14 LUFS 目标 | M3（ffmpeg 适配） | 04 A02 `duck` 字段；06 卡片 | `tests/test_mix.py`（ebur128 区间断言） | **借设计** |
 | 6 | Explainer Video | MIT | QA 判据：黑帧 / 冻结帧 / 静音 + 文本安全区 | M8 | 00 §6；06 卡片 | `tests/test_qc.py` | **借设计** |
 | 7 | Explainer Video | MIT | 词级 cue 聚合（≤7 词）与 SRT 时间格式 | M3/M5 | 04 SUB 映射；UI 屏6 | `tests/test_subtitle.py` | **借设计** |

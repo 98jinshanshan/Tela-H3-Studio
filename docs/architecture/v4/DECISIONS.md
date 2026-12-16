@@ -40,7 +40,7 @@
 | 证据 | 文件存在、事件 0、`needs_review: true`；`_master.json` 把 TXT 计入十轨 |
 | 选项 | A. 不建轨（并入 SUB）；B. 建空轨 + UI"待补"；C. 建轨且为空则阻断出片 |
 | 建议 | **B**：建 `TXT_titles.json`，空态可出片但在清单标 `txt_missing` |
-| 影响 | 04 九文件、屏5/屏6、manifest |
+| 影响 | 04「6 + SUB = 7」、屏5/屏6、manifest |
 | 不决后果 | 选 C 会让 EP01 永远出不了片；选 A 会丢花字这一轨的语义 |
 
 ---

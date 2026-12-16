@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="generator" content="archify 3.2.0">
   <meta name="archify-reader-contract" content="declared-wide-v1">
-  <title>v4 管线：41 节点 · 六阶段 · 三道人闸</title>
+  <title>v4 管线：41 节点 · 三动作 DAG（拆解 8 · 重做 24 · 组装 9）</title>
   <script>
     // Resolve the theme before first paint so light-preference users don't
     // see a dark flash. The toolbar script below re-applies with UI state.
@@ -5193,9 +5193,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
            data-preset-badge-blueprint="蓝图 / 修订 01"
            data-preset-badge-editorial="编辑风格 / 现场笔记">
         <div class="pulse-dot"></div>
-        <h1>v4 管线：41 节点 · 六阶段 · 三道人闸</h1>
+        <h1>v4 管线：41 节点 · 三动作 DAG（拆解 8 · 重做 24 · 组装 9）</h1>
       </div>
-      <p class="subtitle">阶段内按编号顺序执行；箭头只画 13 条跨阶段依赖（requires），同阶段 38 条边省略以免歧义</p>
     </div>
 
 
@@ -5203,9 +5202,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     <!-- Main Diagram -->
     <div class="diagram-container" data-detail-level="read"
          data-preset-badge-editorial-plate="ARCHIFY / 图版 04">
-      <svg viewBox="0 0 1112 986" role="img" lang="zh-CN" aria-labelledby="archify-diagram-title archify-diagram-description" data-animation="trace" data-preset="classic" data-quality-profile="showcase" data-node-ui="" data-reader-fit="intrinsic-height" data-reader-min-text="7.5" data-reader-primary-text="14">
-        <title id="archify-diagram-title">v4 管线：41 节点 · 六阶段 · 三道人闸</title>
-        <desc id="archify-diagram-description">阶段内按编号顺序执行；箭头只画 13 条跨阶段依赖（requires），同阶段 38 条边省略以免歧义</desc>
+      <svg viewBox="0 0 1240 950" role="img" lang="zh-CN" aria-labelledby="archify-diagram-title archify-diagram-description" data-animation="trace" data-preset="classic" data-quality-profile="showcase" data-node-ui="" data-reader-fit="intrinsic-height" data-reader-min-text="7.5" data-reader-primary-text="14">
+        <title id="archify-diagram-title">v4 管线：41 节点 · 三动作 DAG（拆解 8 · 重做 24 · 组装 9）</title>
+        <desc id="archify-diagram-description">由 Archify 生成的架构图。</desc>
         <!-- Definitions -->
         <defs>
           <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
@@ -5250,639 +5249,566 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <rect width="100%" height="100%" fill="url(#grid)" />
 
         <!-- Boundaries (behind everything) -->
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="0" data-composition-frame-label="1 拆解（8）" x="10" y="16" width="202" height="662" rx="12" class="c-region" stroke-width="1"/>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="0" data-composition-frame-label="① 拆解 · 8 节点" x="24" y="24" width="176" height="630" rx="12" class="c-region" stroke-width="1"/>
 
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="1" data-composition-frame-label="2 重做（5）" x="182" y="16" width="202" height="422" rx="12" class="c-region" stroke-width="1"/>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="1" data-composition-frame-label="② 重做 · 剧本 5" x="224" y="24" width="176" height="402" rx="12" class="c-region" stroke-width="1"/>
 
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="2" data-composition-frame-label="3 配音（8）" x="354" y="16" width="202" height="662" rx="12" class="c-region" stroke-width="1"/>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="2" data-composition-frame-label="② 重做 · 配音 8" x="424" y="24" width="176" height="630" rx="12" class="c-region" stroke-width="1"/>
 
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="3" data-composition-frame-label="4 视觉（11）" x="526" y="16" width="202" height="902" rx="12" class="c-region" stroke-width="1"/>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="3" data-composition-frame-label="② 重做 · 视觉 11" x="624" y="24" width="176" height="858" rx="12" class="c-region" stroke-width="1"/>
 
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="4" data-composition-frame-label="5 组装（6）" x="698" y="16" width="202" height="502" rx="12" class="c-region" stroke-width="1"/>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="4" data-composition-frame-label="③ 组装 · 铺轨 6" x="824" y="24" width="176" height="478" rx="12" class="c-region" stroke-width="1"/>
 
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="5" data-composition-frame-label="6 交付（3）" x="870" y="16" width="202" height="262" rx="12" class="c-region" stroke-width="1"/>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="5" data-composition-frame-label="③ 组装 · 交付 3" x="1024" y="24" width="176" height="250" rx="12" class="c-region" stroke-width="1"/>
 
         <!-- Connection paths (before components for correct z-order) -->
         <g data-graph-role="automatic-crossover" style="--step:0">
-          <path data-graph-role="automatic-crossover-underlay" d="M 182 632 L 189.5 632 Q 197 632 197 624.5 L 197 79.5 Q 197 72 204.5 72 L 212 72" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="contract" data-edge-to="b0b1" data-edge-label="真源" data-edge-key="0" data-edge-id="contract__b0b1" data-composition-points="182,632;197,632;197,72;212,72" data-composition-crossover="halo" data-composition-independent="true" d="M 182 632 L 189.5 632 Q 197 632 197 624.5 L 197 79.5 Q 197 72 204.5 72 L 212 72" class="a-emphasis" data-animate="edge" style="--step:0" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 184 607 L 204 607 Q 212 607 212 599 L 212 83 Q 212 75 220 75 L 240 75" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="contract" data-edge-to="b0b1" data-edge-label="真源" data-edge-key="0" data-edge-id="contract-to-b0b1" data-composition-points="184,607;212,607;212,75;240,75" data-composition-crossover="halo" data-composition-independent="true" d="M 184 607 L 204 607 Q 212 607 212 599 L 212 83 Q 212 75 220 75 L 240 75" class="a-emphasis" data-animate="edge" style="--step:0" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:1">
-          <path data-graph-role="automatic-crossover-underlay" d="M 182 305 L 198 305 Q 206 305 206 297 L 206 130 Q 206 122 214 122 L 447 122 Q 455 122 455 114 L 455 98" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="roots" data-edge-to="s7_calibrate" data-edge-key="1" data-edge-id="roots__s7_calibrate" data-composition-points="182,305;206,305;206,122;455,122;455,98" data-composition-crossover="halo" data-composition-independent="true" d="M 182 305 L 198 305 Q 206 305 206 297 L 206 130 Q 206 122 214 122 L 447 122 Q 455 122 455 114 L 455 98" class="a-default" data-animate="edge" style="--step:1" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 384 227 L 440 227" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="b2_convert" data-edge-to="s7_plan" data-edge-label="剧本" data-edge-key="1" data-edge-id="b2convert-to-s7plan" data-composition-points="384,227;440,227" data-composition-crossover="halo" data-composition-independent="true" d="M 384 227 L 440 227" class="a-default" data-animate="edge" style="--step:1" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:2">
-          <path data-graph-role="automatic-crossover-underlay" d="M 297 206 L 297 199 Q 297 192 304 192 L 448 192 Q 455 192 455 185 L 455 178" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="b2_convert" data-edge-to="s7_voices" data-edge-key="2" data-edge-id="b2_convert__s7_voices" data-composition-points="297,206;297,192;455,192;455,178" data-composition-crossover="halo" data-composition-independent="true" d="M 297 206 L 297 199 Q 297 192 304 192 L 448 192 Q 455 192 455 185 L 455 178" class="a-default" data-animate="edge" style="--step:2" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 584 607 L 604 607 Q 612 607 612 599 L 612 83 Q 612 75 620 75 L 640 75" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="s7_measure2" data-edge-to="b3" data-edge-label="需秒" data-edge-key="2" data-edge-id="s7measure2-to-b3" data-composition-points="584,607;612,607;612,75;640,75" data-composition-crossover="halo" data-composition-independent="true" d="M 584 607 L 604 607 Q 612 607 612 599 L 612 83 Q 612 75 620 75 L 640 75" class="a-emphasis" data-animate="edge" style="--step:2" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:3">
-          <path data-graph-role="automatic-crossover-underlay" d="M 354 222 L 384 222" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="b2_convert" data-edge-to="s7_plan" data-edge-key="3" data-edge-id="b2_convert__s7_plan" data-composition-points="354,222;384,222" data-composition-crossover="halo" data-composition-independent="true" d="M 354 222 L 384 222" class="a-default" data-animate="edge" style="--step:3" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 784 75 L 840 75" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="b3" data-edge-to="params_adapt" data-edge-label="入轨" data-edge-key="3" data-edge-id="b3-to-paramsadapt" data-composition-points="784,75;840,75" data-composition-crossover="halo" data-composition-independent="true" d="M 784 75 L 840 75" class="a-default" data-animate="edge" style="--step:3" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:4">
-          <path data-graph-role="automatic-crossover-underlay" d="M 526 632 L 542 632 Q 550 632 550 624 L 550 130 Q 550 122 558 122 L 619 122 Q 627 122 627 114 L 627 98" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="s7_measure2" data-edge-to="b3" data-edge-label="需秒" data-edge-key="4" data-edge-id="s7_measure2__b3" data-composition-points="526,632;550,632;550,122;627,122;627,98" data-composition-crossover="halo" data-composition-independent="true" d="M 526 632 L 542 632 Q 550 632 550 624 L 550 130 Q 550 122 558 122 L 619 122 Q 627 122 627 114 L 627 98" class="a-emphasis" data-animate="edge" style="--step:4" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
-        </g>
-        <g data-graph-role="automatic-crossover" style="--step:5">
-          <path data-graph-role="automatic-crossover-underlay" d="M 354 72 L 370 72 Q 378 72 378 64 L 378 51 Q 378 43 386 43 L 524 43 Q 532 43 532 51 L 532 57 Q 532 65 540 65 L 556 65" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="b0b1" data-edge-to="b3" data-edge-key="5" data-edge-id="b0b1__b3" data-composition-points="354,72;378,72;378,43;532,43;532,65;556,65" data-composition-crossover="halo" data-composition-independent="true" d="M 354 72 L 370 72 Q 378 72 378 64 L 378 51 Q 378 43 386 43 L 524 43 Q 532 43 532 51 L 532 57 Q 532 65 540 65 L 556 65" class="a-default" data-animate="edge" style="--step:5" stroke-width="1.5" marker-end="url(#arrowhead)"/>
-        </g>
-        <g data-graph-role="automatic-crossover" style="--step:6">
-          <path data-graph-role="automatic-crossover-underlay" d="M 283 258 L 283 274 Q 283 282 291 282 L 524 282 Q 532 282 532 274 L 532 87 Q 532 79 540 79 L 556 79" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="b2_convert" data-edge-to="b3" data-edge-key="6" data-edge-id="b2_convert__b3" data-composition-points="283,258;283,282;532,282;532,79;556,79" data-composition-crossover="halo" data-composition-independent="true" d="M 283 258 L 283 274 Q 283 282 291 282 L 524 282 Q 532 282 532 274 L 532 87 Q 532 79 540 79 L 556 79" class="a-default" data-animate="edge" style="--step:6" stroke-width="1.5" marker-end="url(#arrowhead)"/>
-        </g>
-        <g data-graph-role="automatic-crossover" style="--step:7">
-          <path data-graph-role="automatic-crossover-underlay" d="M 182 319 L 198 319 Q 206 319 206 327 L 206 355 Q 206 363 214 363 L 524 363 Q 532 363 532 371 L 532 384 Q 532 392 540 392 L 556 392" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="roots" data-edge-to="g_prompt" data-edge-key="7" data-edge-id="roots__g_prompt" data-composition-points="182,319;206,319;206,363;532,363;532,392;556,392" data-composition-crossover="halo" data-composition-independent="true" d="M 182 319 L 198 319 Q 206 319 206 327 L 206 355 Q 206 363 214 363 L 524 363 Q 532 363 532 371 L 532 384 Q 532 392 540 392 L 556 392" class="a-default" data-animate="edge" style="--step:7" stroke-width="1.5" marker-end="url(#arrowhead)"/>
-        </g>
-        <g data-graph-role="automatic-crossover" style="--step:8">
-          <path data-graph-role="automatic-crossover-underlay" d="M 698 65 L 728 65" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="b3" data-edge-to="params_adapt" data-edge-key="8" data-edge-id="b3__params_adapt" data-composition-points="698,65;728,65" data-composition-crossover="halo" data-composition-independent="true" d="M 698 65 L 728 65" class="a-default" data-animate="edge" style="--step:8" stroke-width="1.5" marker-end="url(#arrowhead)"/>
-        </g>
-        <g data-graph-role="automatic-crossover" style="--step:9">
-          <path data-graph-role="automatic-crossover-underlay" d="M 40 392 L 24 392 Q 16 392 16 384 L 16 30 Q 16 22 24 22 L 791 22 Q 799 22 799 30 L 799 46" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="s0_rms" data-edge-to="params_adapt" data-edge-key="9" data-edge-id="s0_rms__params_adapt" data-composition-points="40,392;16,392;16,22;799,22;799,46" data-composition-crossover="halo" data-composition-independent="true" d="M 40 392 L 24 392 Q 16 392 16 384 L 16 30 Q 16 22 24 22 L 791 22 Q 799 22 799 30 L 799 46" class="a-default" data-animate="edge" style="--step:9" stroke-width="1.5" marker-end="url(#arrowhead)"/>
-        </g>
-        <g data-graph-role="automatic-crossover" style="--step:10">
-          <path data-graph-role="automatic-crossover-underlay" d="M 698 79 L 705.5 79 Q 713 79 713 86.5 L 713 144.5 Q 713 152 720.5 152 L 728 152" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="b3" data-edge-to="s9_plan" data-edge-key="10" data-edge-id="b3__s9_plan" data-composition-points="698,79;713,79;713,152;728,152" data-composition-crossover="halo" data-composition-independent="true" d="M 698 79 L 705.5 79 Q 713 79 713 86.5 L 713 144.5 Q 713 152 720.5 152 L 728 152" class="a-default" data-animate="edge" style="--step:10" stroke-width="1.5" marker-end="url(#arrowhead)"/>
-        </g>
-        <g data-graph-role="automatic-crossover" style="--step:11">
-          <path data-graph-role="automatic-crossover-underlay" d="M 698 872 L 714 872 Q 722 872 722 864 L 722 210 Q 722 202 730 202 L 791 202 Q 799 202 799 194 L 799 178" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="g_upscale" data-edge-to="s9_plan" data-edge-label="镜头" data-edge-key="11" data-edge-id="g_upscale__s9_plan" data-composition-points="698,872;722,872;722,202;799,202;799,178" data-composition-crossover="halo" data-composition-independent="true" d="M 698 872 L 714 872 Q 722 872 722 864 L 722 210 Q 722 202 730 202 L 791 202 Q 799 202 799 194 L 799 178" class="a-emphasis" data-animate="edge" style="--step:11" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
-        </g>
-        <g data-graph-role="automatic-crossover" style="--step:12">
-          <path data-graph-role="automatic-crossover-underlay" d="M 870 472 L 877.5 472 Q 885 472 885 464.5 L 885 79.5 Q 885 72 892.5 72 L 900 72" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="s9_verify" data-edge-to="s9_compile" data-edge-label="闸门" data-edge-key="12" data-edge-id="s9_verify__s9_compile" data-composition-points="870,472;885,472;885,72;900,72" data-composition-crossover="halo" data-composition-independent="true" d="M 870 472 L 877.5 472 Q 885 472 885 464.5 L 885 79.5 Q 885 72 892.5 72 L 900 72" class="a-emphasis" data-animate="edge" style="--step:12" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 984 455 L 1004 455 Q 1012 455 1012 447 L 1012 83 Q 1012 75 1020 75 L 1040 75" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="s9_verify" data-edge-to="s9_compile" data-edge-label="过闸" data-edge-key="4" data-edge-id="s9verify-to-s9compile" data-composition-points="984,455;1012,455;1012,75;1040,75" data-composition-crossover="halo" data-composition-independent="true" d="M 984 455 L 1004 455 Q 1012 455 1012 447 L 1012 83 Q 1012 75 1020 75 L 1040 75" class="a-default" data-animate="edge" style="--step:4" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
 
         <!-- Components -->
-        <g id="node-s0_video" data-node-id="s0_video" data-node-label="s0_video" tabindex="0" role="button" aria-label="聚焦s0_video，场景切分, 1 拆解（8）" aria-pressed="false" data-node-kind="backend" data-node-sublabel="场景切分" data-node-tag="1.1" data-node-context="1 拆解（8）">
-          <title>s0_video · 场景切分 · 1 拆解（8） · 1.1</title>
-          <rect x="40" y="46" width="142" height="52" rx="8" class="c-mask"/>
-          <rect x="40" y="46" width="142" height="52" rx="8" class="c-backend" data-animate="node" style="--step:0" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(46 52) scale(0.6875)">
+        <g id="node-s0_video" data-node-id="s0_video" data-node-label="s0_video" tabindex="0" role="button" aria-label="聚焦s0_video，场景切分, ① 拆解 · 8 节点" aria-pressed="false" data-node-kind="backend" data-node-sublabel="场景切分" data-node-context="① 拆解 · 8 节点">
+          <title>s0_video · 场景切分 · ① 拆解 · 8 节点</title>
+          <rect x="40" y="48" width="144" height="54" rx="8" class="c-mask"/>
+          <rect x="40" y="48" width="144" height="54" rx="8" class="c-backend" data-animate="node" style="--step:0" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(46 54) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="111" y="70" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">s0_video</text>
-        <text data-detail="context" x="111" y="86" class="t-muted" font-size="9" text-anchor="middle">场景切分</text>
-        <text data-detail="fine" x="111" y="90" class="t-backend" font-size="7" text-anchor="middle">1.1</text>
+          <text data-node-label="" data-detail-anchor="" x="112" y="73" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">s0_video</text>
+        <text data-detail="context" x="112" y="89" class="t-muted" font-size="9" text-anchor="middle">场景切分</text>
         </g>
 
-        <g id="node-s0_audio" data-node-id="s0_audio" data-node-label="s0_audio" tabindex="0" role="button" aria-label="聚焦s0_audio，音频四层, 1 拆解（8）" aria-pressed="false" data-node-kind="backend" data-node-sublabel="音频四层" data-node-tag="1.2" data-node-context="1 拆解（8）">
-          <title>s0_audio · 音频四层 · 1 拆解（8） · 1.2</title>
-          <rect x="40" y="126" width="142" height="52" rx="8" class="c-mask"/>
-          <rect x="40" y="126" width="142" height="52" rx="8" class="c-backend" data-animate="node" style="--step:1" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(46 132) scale(0.6875)">
+        <g id="node-s0_audio" data-node-id="s0_audio" data-node-label="s0_audio" tabindex="0" role="button" aria-label="聚焦s0_audio，音频四层, ① 拆解 · 8 节点" aria-pressed="false" data-node-kind="backend" data-node-sublabel="音频四层" data-node-context="① 拆解 · 8 节点">
+          <title>s0_audio · 音频四层 · ① 拆解 · 8 节点</title>
+          <rect x="40" y="124" width="144" height="54" rx="8" class="c-mask"/>
+          <rect x="40" y="124" width="144" height="54" rx="8" class="c-backend" data-animate="node" style="--step:1" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(46 130) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="111" y="150" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">s0_audio</text>
-        <text data-detail="context" x="111" y="166" class="t-muted" font-size="9" text-anchor="middle">音频四层</text>
-        <text data-detail="fine" x="111" y="170" class="t-backend" font-size="7" text-anchor="middle">1.2</text>
+          <text data-node-label="" data-detail-anchor="" x="112" y="149" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">s0_audio</text>
+        <text data-detail="context" x="112" y="165" class="t-muted" font-size="9" text-anchor="middle">音频四层</text>
         </g>
 
-        <g id="node-s0_text" data-node-id="s0_text" data-node-label="s0_text" tabindex="0" role="button" aria-label="聚焦s0_text，词级转写, 1 拆解（8）" aria-pressed="false" data-node-kind="backend" data-node-sublabel="词级转写" data-node-tag="1.3" data-node-context="1 拆解（8）">
-          <title>s0_text · 词级转写 · 1 拆解（8） · 1.3</title>
-          <rect x="40" y="206" width="142" height="52" rx="8" class="c-mask"/>
-          <rect x="40" y="206" width="142" height="52" rx="8" class="c-backend" data-animate="node" style="--step:2" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(46 212) scale(0.6875)">
+        <g id="node-s0_text" data-node-id="s0_text" data-node-label="s0_text" tabindex="0" role="button" aria-label="聚焦s0_text，词级转写, ① 拆解 · 8 节点" aria-pressed="false" data-node-kind="backend" data-node-sublabel="词级转写" data-node-context="① 拆解 · 8 节点">
+          <title>s0_text · 词级转写 · ① 拆解 · 8 节点</title>
+          <rect x="40" y="200" width="144" height="54" rx="8" class="c-mask"/>
+          <rect x="40" y="200" width="144" height="54" rx="8" class="c-backend" data-animate="node" style="--step:2" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(46 206) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="111" y="230" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">s0_text</text>
-        <text data-detail="context" x="111" y="246" class="t-muted" font-size="9" text-anchor="middle">词级转写</text>
-        <text data-detail="fine" x="111" y="250" class="t-backend" font-size="7" text-anchor="middle">1.3</text>
+          <text data-node-label="" data-detail-anchor="" x="112" y="225" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">s0_text</text>
+        <text data-detail="context" x="112" y="241" class="t-muted" font-size="9" text-anchor="middle">词级转写</text>
         </g>
 
-        <g id="node-roots" data-node-id="roots" data-node-label="roots" tabindex="0" role="button" aria-label="聚焦roots，根基层, 1 拆解（8）" aria-pressed="false" data-node-kind="security" data-node-sublabel="根基层" data-node-tag="agent" data-node-context="1 拆解（8）">
-          <title>roots · 根基层 · 1 拆解（8） · agent</title>
-          <rect x="40" y="286" width="142" height="52" rx="8" class="c-mask"/>
-          <rect x="40" y="286" width="142" height="52" rx="8" class="c-security" data-animate="node" style="--step:1" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(46 292) scale(0.6875)">
+        <g id="node-s0_rms" data-node-id="s0_rms" data-node-label="s0_rms" tabindex="0" role="button" aria-label="聚焦s0_rms，能量曲线, ① 拆解 · 8 节点" aria-pressed="false" data-node-kind="backend" data-node-sublabel="能量曲线" data-node-context="① 拆解 · 8 节点">
+          <title>s0_rms · 能量曲线 · ① 拆解 · 8 节点</title>
+          <rect x="40" y="276" width="144" height="54" rx="8" class="c-mask"/>
+          <rect x="40" y="276" width="144" height="54" rx="8" class="c-backend" data-animate="node" style="--step:3" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(46 282) scale(0.6875)">
+            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
+          </g>
+          <text data-node-label="" data-detail-anchor="" x="112" y="301" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">s0_rms</text>
+        <text data-detail="context" x="112" y="317" class="t-muted" font-size="9" text-anchor="middle">能量曲线</text>
+        </g>
+
+        <g id="node-roots" data-node-id="roots" data-node-label="roots" tabindex="0" role="button" aria-label="聚焦roots，根基层, ① 拆解 · 8 节点" aria-pressed="false" data-node-kind="security" data-node-sublabel="根基层" data-node-tag="人闸" data-node-context="① 拆解 · 8 节点">
+          <title>roots · 根基层 · ① 拆解 · 8 节点 · 人闸</title>
+          <rect x="40" y="352" width="144" height="54" rx="8" class="c-mask"/>
+          <rect x="40" y="352" width="144" height="54" rx="8" class="c-security" data-animate="node" style="--step:4" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(46 358) scale(0.6875)">
             <path d="M8 2.2 13 4v3.5c0 3.1-1.8 5.4-5 6.5-3.2-1.1-5-3.4-5-6.5V4Z"/>
             <path d="m5.8 8 1.5 1.5 3-3"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="111" y="310" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">roots</text>
-        <text data-detail="context" x="111" y="326" class="t-muted" font-size="9" text-anchor="middle">根基层</text>
-        <text data-detail="fine" x="111" y="330" class="t-security" font-size="7" text-anchor="middle">agent</text>
+          <text data-node-label="" data-detail-anchor="" x="112" y="377" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">roots</text>
+        <text data-detail="context" x="112" y="393" class="t-muted" font-size="9" text-anchor="middle">根基层</text>
+        <text data-detail="fine" x="112" y="398" class="t-security" font-size="7" text-anchor="middle">人闸</text>
         </g>
 
-        <g id="node-s0_rms" data-node-id="s0_rms" data-node-label="s0_rms" tabindex="0" role="button" aria-label="聚焦s0_rms，能量曲线, 1 拆解（8）" aria-pressed="false" data-node-kind="backend" data-node-sublabel="能量曲线" data-node-tag="1.5" data-node-context="1 拆解（8）">
-          <title>s0_rms · 能量曲线 · 1 拆解（8） · 1.5</title>
-          <rect x="40" y="366" width="142" height="52" rx="8" class="c-mask"/>
-          <rect x="40" y="366" width="142" height="52" rx="8" class="c-backend" data-animate="node" style="--step:9" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(46 372) scale(0.6875)">
+        <g id="node-s0_assemble" data-node-id="s0_assemble" data-node-label="s0_assemble" tabindex="0" role="button" aria-label="聚焦s0_assemble，五轨组装, ① 拆解 · 8 节点" aria-pressed="false" data-node-kind="backend" data-node-sublabel="五轨组装" data-node-context="① 拆解 · 8 节点">
+          <title>s0_assemble · 五轨组装 · ① 拆解 · 8 节点</title>
+          <rect x="40" y="428" width="144" height="54" rx="8" class="c-mask"/>
+          <rect x="40" y="428" width="144" height="54" rx="8" class="c-backend" data-animate="node" style="--step:5" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(46 434) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="111" y="390" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">s0_rms</text>
-        <text data-detail="context" x="111" y="406" class="t-muted" font-size="9" text-anchor="middle">能量曲线</text>
-        <text data-detail="fine" x="111" y="410" class="t-backend" font-size="7" text-anchor="middle">1.5</text>
+          <text data-node-label="" data-detail-anchor="" x="112" y="453" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">s0_assemble</text>
+        <text data-detail="context" x="112" y="469" class="t-muted" font-size="9" text-anchor="middle">五轨组装</text>
         </g>
 
-        <g id="node-s0_assemble" data-node-id="s0_assemble" data-node-label="s0_assemble" tabindex="0" role="button" aria-label="聚焦s0_assemble，五轨组装, 1 拆解（8）" aria-pressed="false" data-node-kind="backend" data-node-sublabel="五轨组装" data-node-tag="1.6" data-node-context="1 拆解（8）">
-          <title>s0_assemble · 五轨组装 · 1 拆解（8） · 1.6</title>
-          <rect x="40" y="446" width="142" height="52" rx="8" class="c-mask"/>
-          <rect x="40" y="446" width="142" height="52" rx="8" class="c-backend" data-animate="node" style="--step:5" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(46 452) scale(0.6875)">
-            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
-          </g>
-          <text data-node-label="" data-detail-anchor="" x="111" y="470" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">s0_assemble</text>
-        <text data-detail="context" x="111" y="486" class="t-muted" font-size="9" text-anchor="middle">五轨组装</text>
-        <text data-detail="fine" x="111" y="490" class="t-backend" font-size="7" text-anchor="middle">1.6</text>
-        </g>
-
-        <g id="node-s0_review" data-node-id="s0_review" data-node-label="s0_review" tabindex="0" role="button" aria-label="聚焦s0_review，人审①, 1 拆解（8）" aria-pressed="false" data-node-kind="security" data-node-sublabel="人审①" data-node-tag="人闸" data-node-context="1 拆解（8）">
-          <title>s0_review · 人审① · 1 拆解（8） · 人闸</title>
-          <rect x="40" y="526" width="142" height="52" rx="8" class="c-mask"/>
-          <rect x="40" y="526" width="142" height="52" rx="8" class="c-security" data-animate="node" style="--step:6" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(46 532) scale(0.6875)">
+        <g id="node-s0_review" data-node-id="s0_review" data-node-label="s0_review" tabindex="0" role="button" aria-label="聚焦s0_review，人审①, ① 拆解 · 8 节点" aria-pressed="false" data-node-kind="security" data-node-sublabel="人审①" data-node-tag="人闸" data-node-context="① 拆解 · 8 节点">
+          <title>s0_review · 人审① · ① 拆解 · 8 节点 · 人闸</title>
+          <rect x="40" y="504" width="144" height="54" rx="8" class="c-mask"/>
+          <rect x="40" y="504" width="144" height="54" rx="8" class="c-security" data-animate="node" style="--step:6" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(46 510) scale(0.6875)">
             <path d="M8 2.2 13 4v3.5c0 3.1-1.8 5.4-5 6.5-3.2-1.1-5-3.4-5-6.5V4Z"/>
             <path d="m5.8 8 1.5 1.5 3-3"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="111" y="550" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">s0_review</text>
-        <text data-detail="context" x="111" y="566" class="t-muted" font-size="9" text-anchor="middle">人审①</text>
-        <text data-detail="fine" x="111" y="570" class="t-security" font-size="7" text-anchor="middle">人闸</text>
+          <text data-node-label="" data-detail-anchor="" x="112" y="529" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">s0_review</text>
+        <text data-detail="context" x="112" y="545" class="t-muted" font-size="9" text-anchor="middle">人审①</text>
+        <text data-detail="fine" x="112" y="550" class="t-security" font-size="7" text-anchor="middle">人闸</text>
         </g>
 
-        <g id="node-contract" data-node-id="contract" data-node-label="contract" tabindex="0" role="button" aria-label="聚焦contract，契约校验, 1 拆解（8）" aria-pressed="false" data-node-kind="backend" data-node-sublabel="契约校验" data-node-tag="1.8" data-node-context="1 拆解（8）">
-          <title>contract · 契约校验 · 1 拆解（8） · 1.8</title>
-          <rect x="40" y="606" width="142" height="52" rx="8" class="c-mask"/>
-          <rect x="40" y="606" width="142" height="52" rx="8" class="c-backend" data-animate="node" style="--step:0" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(46 612) scale(0.6875)">
+        <g id="node-contract" data-node-id="contract" data-node-label="contract" tabindex="0" role="button" aria-label="聚焦contract，契约校验, ① 拆解 · 8 节点" aria-pressed="false" data-node-kind="backend" data-node-sublabel="契约校验" data-node-context="① 拆解 · 8 节点">
+          <title>contract · 契约校验 · ① 拆解 · 8 节点</title>
+          <rect x="40" y="580" width="144" height="54" rx="8" class="c-mask"/>
+          <rect x="40" y="580" width="144" height="54" rx="8" class="c-backend" data-animate="node" style="--step:0" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(46 586) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="111" y="630" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">contract</text>
-        <text data-detail="context" x="111" y="646" class="t-muted" font-size="9" text-anchor="middle">契约校验</text>
-        <text data-detail="fine" x="111" y="650" class="t-backend" font-size="7" text-anchor="middle">1.8</text>
+          <text data-node-label="" data-detail-anchor="" x="112" y="605" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">contract</text>
+        <text data-detail="context" x="112" y="621" class="t-muted" font-size="9" text-anchor="middle">契约校验</text>
         </g>
 
-        <g id="node-b0b1" data-node-id="b0b1" data-node-label="b0b1" tabindex="0" role="button" aria-label="聚焦b0b1，选题六拍, 2 重做（5）" aria-pressed="false" data-node-kind="security" data-node-sublabel="选题六拍" data-node-tag="agent" data-node-context="2 重做（5）">
-          <title>b0b1 · 选题六拍 · 2 重做（5） · agent</title>
-          <rect x="212" y="46" width="142" height="52" rx="8" class="c-mask"/>
-          <rect x="212" y="46" width="142" height="52" rx="8" class="c-security" data-animate="node" style="--step:1" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(218 52) scale(0.6875)">
+        <g id="node-b0b1" data-node-id="b0b1" data-node-label="b0b1" tabindex="0" role="button" aria-label="聚焦b0b1，选题六拍, ② 重做 · 剧本 5" aria-pressed="false" data-node-kind="security" data-node-sublabel="选题六拍" data-node-tag="人闸" data-node-context="② 重做 · 剧本 5">
+          <title>b0b1 · 选题六拍 · ② 重做 · 剧本 5 · 人闸</title>
+          <rect x="240" y="48" width="144" height="54" rx="8" class="c-mask"/>
+          <rect x="240" y="48" width="144" height="54" rx="8" class="c-security" data-animate="node" style="--step:1" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(246 54) scale(0.6875)">
             <path d="M8 2.2 13 4v3.5c0 3.1-1.8 5.4-5 6.5-3.2-1.1-5-3.4-5-6.5V4Z"/>
             <path d="m5.8 8 1.5 1.5 3-3"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="283" y="70" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">b0b1</text>
-        <text data-detail="context" x="283" y="86" class="t-muted" font-size="9" text-anchor="middle">选题六拍</text>
-        <text data-detail="fine" x="283" y="90" class="t-security" font-size="7" text-anchor="middle">agent</text>
+          <text data-node-label="" data-detail-anchor="" x="312" y="73" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">b0b1</text>
+        <text data-detail="context" x="312" y="89" class="t-muted" font-size="9" text-anchor="middle">选题六拍</text>
+        <text data-detail="fine" x="312" y="94" class="t-security" font-size="7" text-anchor="middle">人闸</text>
         </g>
 
-        <g id="node-b2_write" data-node-id="b2_write" data-node-label="b2_write" tabindex="0" role="button" aria-label="聚焦b2_write，双轨剧本, 2 重做（5）" aria-pressed="false" data-node-kind="security" data-node-sublabel="双轨剧本" data-node-tag="agent" data-node-context="2 重做（5）">
-          <title>b2_write · 双轨剧本 · 2 重做（5） · agent</title>
-          <rect x="212" y="126" width="142" height="52" rx="8" class="c-mask"/>
-          <rect x="212" y="126" width="142" height="52" rx="8" class="c-security" data-animate="node" style="--step:9" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(218 132) scale(0.6875)">
+        <g id="node-b2_write" data-node-id="b2_write" data-node-label="b2_write" tabindex="0" role="button" aria-label="聚焦b2_write，双轨剧本, ② 重做 · 剧本 5" aria-pressed="false" data-node-kind="security" data-node-sublabel="双轨剧本" data-node-tag="人闸" data-node-context="② 重做 · 剧本 5">
+          <title>b2_write · 双轨剧本 · ② 重做 · 剧本 5 · 人闸</title>
+          <rect x="240" y="124" width="144" height="54" rx="8" class="c-mask"/>
+          <rect x="240" y="124" width="144" height="54" rx="8" class="c-security" data-animate="node" style="--step:9" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(246 130) scale(0.6875)">
             <path d="M8 2.2 13 4v3.5c0 3.1-1.8 5.4-5 6.5-3.2-1.1-5-3.4-5-6.5V4Z"/>
             <path d="m5.8 8 1.5 1.5 3-3"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="283" y="150" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">b2_write</text>
-        <text data-detail="context" x="283" y="166" class="t-muted" font-size="9" text-anchor="middle">双轨剧本</text>
-        <text data-detail="fine" x="283" y="170" class="t-security" font-size="7" text-anchor="middle">agent</text>
+          <text data-node-label="" data-detail-anchor="" x="312" y="149" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">b2_write</text>
+        <text data-detail="context" x="312" y="165" class="t-muted" font-size="9" text-anchor="middle">双轨剧本</text>
+        <text data-detail="fine" x="312" y="170" class="t-security" font-size="7" text-anchor="middle">人闸</text>
         </g>
 
-        <g id="node-b2_convert" data-node-id="b2_convert" data-node-label="b2_convert" tabindex="0" role="button" aria-label="聚焦b2_convert，结构化, 2 重做（5）" aria-pressed="false" data-node-kind="backend" data-node-sublabel="结构化" data-node-tag="2.3" data-node-context="2 重做（5）">
-          <title>b2_convert · 结构化 · 2 重做（5） · 2.3</title>
-          <rect x="212" y="206" width="142" height="52" rx="8" class="c-mask"/>
-          <rect x="212" y="206" width="142" height="52" rx="8" class="c-backend" data-animate="node" style="--step:2" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(218 212) scale(0.6875)">
+        <g id="node-b2_convert" data-node-id="b2_convert" data-node-label="b2_convert" tabindex="0" role="button" aria-label="聚焦b2_convert，结构化, ② 重做 · 剧本 5" aria-pressed="false" data-node-kind="backend" data-node-sublabel="结构化" data-node-context="② 重做 · 剧本 5">
+          <title>b2_convert · 结构化 · ② 重做 · 剧本 5</title>
+          <rect x="240" y="200" width="144" height="54" rx="8" class="c-mask"/>
+          <rect x="240" y="200" width="144" height="54" rx="8" class="c-backend" data-animate="node" style="--step:1" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(246 206) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="283" y="230" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">b2_convert</text>
-        <text data-detail="context" x="283" y="246" class="t-muted" font-size="9" text-anchor="middle">结构化</text>
-        <text data-detail="fine" x="283" y="250" class="t-backend" font-size="7" text-anchor="middle">2.3</text>
+          <text data-node-label="" data-detail-anchor="" x="312" y="225" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">b2_convert</text>
+        <text data-detail="context" x="312" y="241" class="t-muted" font-size="9" text-anchor="middle">结构化</text>
         </g>
 
-        <g id="node-b2_profanity" data-node-id="b2_profanity" data-node-label="b2_profanity" tabindex="0" role="button" aria-label="聚焦b2_profanity，禁词, 2 重做（5）" aria-pressed="false" data-node-kind="backend" data-node-sublabel="禁词" data-node-tag="2.4" data-node-context="2 重做（5）">
-          <title>b2_profanity · 禁词 · 2 重做（5） · 2.4</title>
-          <rect x="212" y="286" width="142" height="52" rx="8" class="c-mask"/>
-          <rect x="212" y="286" width="142" height="52" rx="8" class="c-backend" data-animate="node" style="--step:11" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(218 292) scale(0.6875)">
+        <g id="node-b2_profanity" data-node-id="b2_profanity" data-node-label="b2_profanity" tabindex="0" role="button" aria-label="聚焦b2_profanity，禁词过滤, ② 重做 · 剧本 5" aria-pressed="false" data-node-kind="backend" data-node-sublabel="禁词过滤" data-node-context="② 重做 · 剧本 5">
+          <title>b2_profanity · 禁词过滤 · ② 重做 · 剧本 5</title>
+          <rect x="240" y="276" width="144" height="54" rx="8" class="c-mask"/>
+          <rect x="240" y="276" width="144" height="54" rx="8" class="c-backend" data-animate="node" style="--step:11" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(246 282) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="283" y="310" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">b2_profanity</text>
-        <text data-detail="context" x="283" y="326" class="t-muted" font-size="9" text-anchor="middle">禁词</text>
-        <text data-detail="fine" x="283" y="330" class="t-backend" font-size="7" text-anchor="middle">2.4</text>
+          <text data-node-label="" data-detail-anchor="" x="312" y="301" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">b2_profanity</text>
+        <text data-detail="context" x="312" y="317" class="t-muted" font-size="9" text-anchor="middle">禁词过滤</text>
         </g>
 
-        <g id="node-b2_deai" data-node-id="b2_deai" data-node-label="b2_deai" tabindex="0" role="button" aria-label="聚焦b2_deai，去AI味, 2 重做（5）" aria-pressed="false" data-node-kind="backend" data-node-sublabel="去AI味" data-node-tag="2.5" data-node-context="2 重做（5）">
-          <title>b2_deai · 去AI味 · 2 重做（5） · 2.5</title>
-          <rect x="212" y="366" width="142" height="52" rx="8" class="c-mask"/>
-          <rect x="212" y="366" width="142" height="52" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(218 372) scale(0.6875)">
+        <g id="node-b2_deai" data-node-id="b2_deai" data-node-label="b2_deai" tabindex="0" role="button" aria-label="聚焦b2_deai，去 AI 味, ② 重做 · 剧本 5" aria-pressed="false" data-node-kind="backend" data-node-sublabel="去 AI 味" data-node-context="② 重做 · 剧本 5">
+          <title>b2_deai · 去 AI 味 · ② 重做 · 剧本 5</title>
+          <rect x="240" y="352" width="144" height="54" rx="8" class="c-mask"/>
+          <rect x="240" y="352" width="144" height="54" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(246 358) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="283" y="390" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">b2_deai</text>
-        <text data-detail="context" x="283" y="406" class="t-muted" font-size="9" text-anchor="middle">去AI味</text>
-        <text data-detail="fine" x="283" y="410" class="t-backend" font-size="7" text-anchor="middle">2.5</text>
+          <text data-node-label="" data-detail-anchor="" x="312" y="377" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">b2_deai</text>
+        <text data-detail="context" x="312" y="393" class="t-muted" font-size="9" text-anchor="middle">去 AI 味</text>
         </g>
 
-        <g id="node-s7_calibrate" data-node-id="s7_calibrate" data-node-label="s7_calibrate" tabindex="0" role="button" aria-label="聚焦s7_calibrate，语速校准, 3 配音（8）" aria-pressed="false" data-node-kind="backend" data-node-sublabel="语速校准" data-node-tag="3.1" data-node-context="3 配音（8）">
-          <title>s7_calibrate · 语速校准 · 3 配音（8） · 3.1</title>
-          <rect x="384" y="46" width="142" height="52" rx="8" class="c-mask"/>
-          <rect x="384" y="46" width="142" height="52" rx="8" class="c-backend" data-animate="node" style="--step:2" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(390 52) scale(0.6875)">
+        <g id="node-s7_calibrate" data-node-id="s7_calibrate" data-node-label="s7_calibrate" tabindex="0" role="button" aria-label="聚焦s7_calibrate，语速校准, ② 重做 · 配音 8" aria-pressed="false" data-node-kind="backend" data-node-sublabel="语速校准" data-node-context="② 重做 · 配音 8">
+          <title>s7_calibrate · 语速校准 · ② 重做 · 配音 8</title>
+          <rect x="440" y="48" width="144" height="54" rx="8" class="c-mask"/>
+          <rect x="440" y="48" width="144" height="54" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(446 54) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="455" y="70" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">s7_calibrate</text>
-        <text data-detail="context" x="455" y="86" class="t-muted" font-size="9" text-anchor="middle">语速校准</text>
-        <text data-detail="fine" x="455" y="90" class="t-backend" font-size="7" text-anchor="middle">3.1</text>
+          <text data-node-label="" data-detail-anchor="" x="512" y="73" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">s7_calibrate</text>
+        <text data-detail="context" x="512" y="89" class="t-muted" font-size="9" text-anchor="middle">语速校准</text>
         </g>
 
-        <g id="node-s7_voices" data-node-id="s7_voices" data-node-label="s7_voices" tabindex="0" role="button" aria-label="聚焦s7_voices，音色分配, 3 配音（8）" aria-pressed="false" data-node-kind="backend" data-node-sublabel="音色分配" data-node-tag="3.2" data-node-context="3 配音（8）">
-          <title>s7_voices · 音色分配 · 3 配音（8） · 3.2</title>
-          <rect x="384" y="126" width="142" height="52" rx="8" class="c-mask"/>
-          <rect x="384" y="126" width="142" height="52" rx="8" class="c-backend" data-animate="node" style="--step:3" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(390 132) scale(0.6875)">
+        <g id="node-s7_voices" data-node-id="s7_voices" data-node-label="s7_voices" tabindex="0" role="button" aria-label="聚焦s7_voices，音色分配, ② 重做 · 配音 8" aria-pressed="false" data-node-kind="backend" data-node-sublabel="音色分配" data-node-context="② 重做 · 配音 8">
+          <title>s7_voices · 音色分配 · ② 重做 · 配音 8</title>
+          <rect x="440" y="124" width="144" height="54" rx="8" class="c-mask"/>
+          <rect x="440" y="124" width="144" height="54" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(446 130) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="455" y="150" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">s7_voices</text>
-        <text data-detail="context" x="455" y="166" class="t-muted" font-size="9" text-anchor="middle">音色分配</text>
-        <text data-detail="fine" x="455" y="170" class="t-backend" font-size="7" text-anchor="middle">3.2</text>
+          <text data-node-label="" data-detail-anchor="" x="512" y="149" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">s7_voices</text>
+        <text data-detail="context" x="512" y="165" class="t-muted" font-size="9" text-anchor="middle">音色分配</text>
         </g>
 
-        <g id="node-s7_plan" data-node-id="s7_plan" data-node-label="s7_plan" tabindex="0" role="button" aria-label="聚焦s7_plan，配音计划, 3 配音（8）" aria-pressed="false" data-node-kind="backend" data-node-sublabel="配音计划" data-node-tag="3.3" data-node-context="3 配音（8）">
-          <title>s7_plan · 配音计划 · 3 配音（8） · 3.3</title>
-          <rect x="384" y="206" width="142" height="52" rx="8" class="c-mask"/>
-          <rect x="384" y="206" width="142" height="52" rx="8" class="c-backend" data-animate="node" style="--step:4" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(390 212) scale(0.6875)">
+        <g id="node-s7_plan" data-node-id="s7_plan" data-node-label="s7_plan" tabindex="0" role="button" aria-label="聚焦s7_plan，配音计划, ② 重做 · 配音 8" aria-pressed="false" data-node-kind="backend" data-node-sublabel="配音计划" data-node-context="② 重做 · 配音 8">
+          <title>s7_plan · 配音计划 · ② 重做 · 配音 8</title>
+          <rect x="440" y="200" width="144" height="54" rx="8" class="c-mask"/>
+          <rect x="440" y="200" width="144" height="54" rx="8" class="c-backend" data-animate="node" style="--step:2" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(446 206) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="455" y="230" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">s7_plan</text>
-        <text data-detail="context" x="455" y="246" class="t-muted" font-size="9" text-anchor="middle">配音计划</text>
-        <text data-detail="fine" x="455" y="250" class="t-backend" font-size="7" text-anchor="middle">3.3</text>
+          <text data-node-label="" data-detail-anchor="" x="512" y="225" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">s7_plan</text>
+        <text data-detail="context" x="512" y="241" class="t-muted" font-size="9" text-anchor="middle">配音计划</text>
         </g>
 
-        <g id="node-s7_synth" data-node-id="s7_synth" data-node-label="s7_synth" tabindex="0" role="button" aria-label="聚焦s7_synth，逐句合成, 3 配音（8）" aria-pressed="false" data-node-kind="backend" data-node-sublabel="逐句合成" data-node-tag="3.4" data-node-context="3 配音（8）">
-          <title>s7_synth · 逐句合成 · 3 配音（8） · 3.4</title>
-          <rect x="384" y="286" width="142" height="52" rx="8" class="c-mask"/>
-          <rect x="384" y="286" width="142" height="52" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(390 292) scale(0.6875)">
+        <g id="node-s7_synth" data-node-id="s7_synth" data-node-label="s7_synth" tabindex="0" role="button" aria-label="聚焦s7_synth，逐句合成, ② 重做 · 配音 8" aria-pressed="false" data-node-kind="backend" data-node-sublabel="逐句合成" data-node-context="② 重做 · 配音 8">
+          <title>s7_synth · 逐句合成 · ② 重做 · 配音 8</title>
+          <rect x="440" y="276" width="144" height="54" rx="8" class="c-mask"/>
+          <rect x="440" y="276" width="144" height="54" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(446 282) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="455" y="310" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">s7_synth</text>
-        <text data-detail="context" x="455" y="326" class="t-muted" font-size="9" text-anchor="middle">逐句合成</text>
-        <text data-detail="fine" x="455" y="330" class="t-backend" font-size="7" text-anchor="middle">3.4</text>
+          <text data-node-label="" data-detail-anchor="" x="512" y="301" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">s7_synth</text>
+        <text data-detail="context" x="512" y="317" class="t-muted" font-size="9" text-anchor="middle">逐句合成</text>
         </g>
 
-        <g id="node-s7_measure" data-node-id="s7_measure" data-node-label="s7_measure" tabindex="0" role="button" aria-label="聚焦s7_measure，实测时长, 3 配音（8）" aria-pressed="false" data-node-kind="backend" data-node-sublabel="实测时长" data-node-tag="3.5" data-node-context="3 配音（8）">
-          <title>s7_measure · 实测时长 · 3 配音（8） · 3.5</title>
-          <rect x="384" y="366" width="142" height="52" rx="8" class="c-mask"/>
-          <rect x="384" y="366" width="142" height="52" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(390 372) scale(0.6875)">
+        <g id="node-s7_measure" data-node-id="s7_measure" data-node-label="s7_measure" tabindex="0" role="button" aria-label="聚焦s7_measure，实测时长, ② 重做 · 配音 8" aria-pressed="false" data-node-kind="backend" data-node-sublabel="实测时长" data-node-context="② 重做 · 配音 8">
+          <title>s7_measure · 实测时长 · ② 重做 · 配音 8</title>
+          <rect x="440" y="352" width="144" height="54" rx="8" class="c-mask"/>
+          <rect x="440" y="352" width="144" height="54" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(446 358) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="455" y="390" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">s7_measure</text>
-        <text data-detail="context" x="455" y="406" class="t-muted" font-size="9" text-anchor="middle">实测时长</text>
-        <text data-detail="fine" x="455" y="410" class="t-backend" font-size="7" text-anchor="middle">3.5</text>
+          <text data-node-label="" data-detail-anchor="" x="512" y="377" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">s7_measure</text>
+        <text data-detail="context" x="512" y="393" class="t-muted" font-size="9" text-anchor="middle">实测时长</text>
         </g>
 
-        <g id="node-s7_atempo" data-node-id="s7_atempo" data-node-label="s7_atempo" tabindex="0" role="button" aria-label="聚焦s7_atempo，变速贴合, 3 配音（8）" aria-pressed="false" data-node-kind="backend" data-node-sublabel="变速贴合" data-node-tag="3.6" data-node-context="3 配音（8）">
-          <title>s7_atempo · 变速贴合 · 3 配音（8） · 3.6</title>
-          <rect x="384" y="446" width="142" height="52" rx="8" class="c-mask"/>
-          <rect x="384" y="446" width="142" height="52" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(390 452) scale(0.6875)">
+        <g id="node-s7_atempo" data-node-id="s7_atempo" data-node-label="s7_atempo" tabindex="0" role="button" aria-label="聚焦s7_atempo，变速贴合, ② 重做 · 配音 8" aria-pressed="false" data-node-kind="backend" data-node-sublabel="变速贴合" data-node-context="② 重做 · 配音 8">
+          <title>s7_atempo · 变速贴合 · ② 重做 · 配音 8</title>
+          <rect x="440" y="428" width="144" height="54" rx="8" class="c-mask"/>
+          <rect x="440" y="428" width="144" height="54" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(446 434) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="455" y="470" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">s7_atempo</text>
-        <text data-detail="context" x="455" y="486" class="t-muted" font-size="9" text-anchor="middle">变速贴合</text>
-        <text data-detail="fine" x="455" y="490" class="t-backend" font-size="7" text-anchor="middle">3.6</text>
+          <text data-node-label="" data-detail-anchor="" x="512" y="453" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">s7_atempo</text>
+        <text data-detail="context" x="512" y="469" class="t-muted" font-size="9" text-anchor="middle">变速贴合</text>
         </g>
 
-        <g id="node-s9_voice" data-node-id="s9_voice" data-node-label="s9_voice" tabindex="0" role="button" aria-label="聚焦s9_voice，配音落轨, 3 配音（8）" aria-pressed="false" data-node-kind="backend" data-node-sublabel="配音落轨" data-node-tag="3.7" data-node-context="3 配音（8）">
-          <title>s9_voice · 配音落轨 · 3 配音（8） · 3.7</title>
-          <rect x="384" y="526" width="142" height="52" rx="8" class="c-mask"/>
-          <rect x="384" y="526" width="142" height="52" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(390 532) scale(0.6875)">
+        <g id="node-s9_voice" data-node-id="s9_voice" data-node-label="s9_voice" tabindex="0" role="button" aria-label="聚焦s9_voice，配音落轨, ② 重做 · 配音 8" aria-pressed="false" data-node-kind="backend" data-node-sublabel="配音落轨" data-node-context="② 重做 · 配音 8">
+          <title>s9_voice · 配音落轨 · ② 重做 · 配音 8</title>
+          <rect x="440" y="504" width="144" height="54" rx="8" class="c-mask"/>
+          <rect x="440" y="504" width="144" height="54" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(446 510) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="455" y="550" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">s9_voice</text>
-        <text data-detail="context" x="455" y="566" class="t-muted" font-size="9" text-anchor="middle">配音落轨</text>
-        <text data-detail="fine" x="455" y="570" class="t-backend" font-size="7" text-anchor="middle">3.7</text>
+          <text data-node-label="" data-detail-anchor="" x="512" y="529" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">s9_voice</text>
+        <text data-detail="context" x="512" y="545" class="t-muted" font-size="9" text-anchor="middle">配音落轨</text>
         </g>
 
-        <g id="node-s7_measure2" data-node-id="s7_measure2" data-node-label="s7_measure2" tabindex="0" role="button" aria-label="聚焦s7_measure2，二次校准, 3 配音（8）" aria-pressed="false" data-node-kind="backend" data-node-sublabel="二次校准" data-node-tag="3.8" data-node-context="3 配音（8）">
-          <title>s7_measure2 · 二次校准 · 3 配音（8） · 3.8</title>
-          <rect x="384" y="606" width="142" height="52" rx="8" class="c-mask"/>
-          <rect x="384" y="606" width="142" height="52" rx="8" class="c-backend" data-animate="node" style="--step:4" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(390 612) scale(0.6875)">
+        <g id="node-s7_measure2" data-node-id="s7_measure2" data-node-label="s7_measure2" tabindex="0" role="button" aria-label="聚焦s7_measure2，二次校准, ② 重做 · 配音 8" aria-pressed="false" data-node-kind="backend" data-node-sublabel="二次校准" data-node-context="② 重做 · 配音 8">
+          <title>s7_measure2 · 二次校准 · ② 重做 · 配音 8</title>
+          <rect x="440" y="580" width="144" height="54" rx="8" class="c-mask"/>
+          <rect x="440" y="580" width="144" height="54" rx="8" class="c-backend" data-animate="node" style="--step:2" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(446 586) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="455" y="630" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">s7_measure2</text>
-        <text data-detail="context" x="455" y="646" class="t-muted" font-size="9" text-anchor="middle">二次校准</text>
-        <text data-detail="fine" x="455" y="650" class="t-backend" font-size="7" text-anchor="middle">3.8</text>
+          <text data-node-label="" data-detail-anchor="" x="512" y="605" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">s7_measure2</text>
+        <text data-detail="context" x="512" y="621" class="t-muted" font-size="9" text-anchor="middle">二次校准</text>
         </g>
 
-        <g id="node-b3" data-node-id="b3" data-node-label="b3" tabindex="0" role="button" aria-label="聚焦b3，分镜, 4 视觉（11）" aria-pressed="false" data-node-kind="backend" data-node-sublabel="分镜" data-node-tag="4.1" data-node-context="4 视觉（11）">
-          <title>b3 · 分镜 · 4 视觉（11） · 4.1</title>
-          <rect x="556" y="46" width="142" height="52" rx="8" class="c-mask"/>
-          <rect x="556" y="46" width="142" height="52" rx="8" class="c-backend" data-animate="node" style="--step:5" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(562 52) scale(0.6875)">
+        <g id="node-b3" data-node-id="b3" data-node-label="b3" tabindex="0" role="button" aria-label="聚焦b3，分镜, ② 重做 · 视觉 11" aria-pressed="false" data-node-kind="backend" data-node-sublabel="分镜" data-node-context="② 重做 · 视觉 11">
+          <title>b3 · 分镜 · ② 重做 · 视觉 11</title>
+          <rect x="640" y="48" width="144" height="54" rx="8" class="c-mask"/>
+          <rect x="640" y="48" width="144" height="54" rx="8" class="c-backend" data-animate="node" style="--step:3" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(646 54) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="627" y="70" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">b3</text>
-        <text data-detail="context" x="627" y="86" class="t-muted" font-size="9" text-anchor="middle">分镜</text>
-        <text data-detail="fine" x="627" y="90" class="t-backend" font-size="7" text-anchor="middle">4.1</text>
+          <text data-node-label="" data-detail-anchor="" x="712" y="73" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">b3</text>
+        <text data-detail="context" x="712" y="89" class="t-muted" font-size="9" text-anchor="middle">分镜</text>
         </g>
 
-        <g id="node-b4" data-node-id="b4" data-node-label="b4" tabindex="0" role="button" aria-label="聚焦b4，特效设计, 4 视觉（11）" aria-pressed="false" data-node-kind="backend" data-node-sublabel="特效设计" data-node-tag="4.2" data-node-context="4 视觉（11）">
-          <title>b4 · 特效设计 · 4 视觉（11） · 4.2</title>
-          <rect x="556" y="126" width="142" height="52" rx="8" class="c-mask"/>
-          <rect x="556" y="126" width="142" height="52" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(562 132) scale(0.6875)">
+        <g id="node-b4" data-node-id="b4" data-node-label="b4" tabindex="0" role="button" aria-label="聚焦b4，特效设计, ② 重做 · 视觉 11" aria-pressed="false" data-node-kind="backend" data-node-sublabel="特效设计" data-node-context="② 重做 · 视觉 11">
+          <title>b4 · 特效设计 · ② 重做 · 视觉 11</title>
+          <rect x="640" y="124" width="144" height="54" rx="8" class="c-mask"/>
+          <rect x="640" y="124" width="144" height="54" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(646 130) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="627" y="150" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">b4</text>
-        <text data-detail="context" x="627" y="166" class="t-muted" font-size="9" text-anchor="middle">特效设计</text>
-        <text data-detail="fine" x="627" y="170" class="t-backend" font-size="7" text-anchor="middle">4.2</text>
+          <text data-node-label="" data-detail-anchor="" x="712" y="149" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">b4</text>
+        <text data-detail="context" x="712" y="165" class="t-muted" font-size="9" text-anchor="middle">特效设计</text>
         </g>
 
-        <g id="node-g_frame" data-node-id="g_frame" data-node-label="g_frame" tabindex="0" role="button" aria-label="聚焦g_frame，首帧, 4 视觉（11）" aria-pressed="false" data-node-kind="backend" data-node-sublabel="首帧" data-node-tag="4.3" data-node-context="4 视觉（11）">
-          <title>g_frame · 首帧 · 4 视觉（11） · 4.3</title>
-          <rect x="556" y="206" width="142" height="52" rx="8" class="c-mask"/>
-          <rect x="556" y="206" width="142" height="52" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(562 212) scale(0.6875)">
+        <g id="node-g_frame" data-node-id="g_frame" data-node-label="g_frame" tabindex="0" role="button" aria-label="聚焦g_frame，首帧, ② 重做 · 视觉 11" aria-pressed="false" data-node-kind="backend" data-node-sublabel="首帧" data-node-context="② 重做 · 视觉 11">
+          <title>g_frame · 首帧 · ② 重做 · 视觉 11</title>
+          <rect x="640" y="200" width="144" height="54" rx="8" class="c-mask"/>
+          <rect x="640" y="200" width="144" height="54" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(646 206) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="627" y="230" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">g_frame</text>
-        <text data-detail="context" x="627" y="246" class="t-muted" font-size="9" text-anchor="middle">首帧</text>
-        <text data-detail="fine" x="627" y="250" class="t-backend" font-size="7" text-anchor="middle">4.3</text>
+          <text data-node-label="" data-detail-anchor="" x="712" y="225" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">g_frame</text>
+        <text data-detail="context" x="712" y="241" class="t-muted" font-size="9" text-anchor="middle">首帧</text>
         </g>
 
-        <g id="node-b4_anchor" data-node-id="b4_anchor" data-node-label="b4_anchor" tabindex="0" role="button" aria-label="聚焦b4_anchor，锚点, 4 视觉（11）" aria-pressed="false" data-node-kind="security" data-node-sublabel="锚点" data-node-tag="agent" data-node-context="4 视觉（11）">
-          <title>b4_anchor · 锚点 · 4 视觉（11） · agent</title>
-          <rect x="556" y="286" width="142" height="52" rx="8" class="c-mask"/>
-          <rect x="556" y="286" width="142" height="52" rx="8" class="c-security" data-animate="node" style="--step:12" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(562 292) scale(0.6875)">
+        <g id="node-b4_anchor" data-node-id="b4_anchor" data-node-label="b4_anchor" tabindex="0" role="button" aria-label="聚焦b4_anchor，锚点, ② 重做 · 视觉 11" aria-pressed="false" data-node-kind="backend" data-node-sublabel="锚点" data-node-context="② 重做 · 视觉 11">
+          <title>b4_anchor · 锚点 · ② 重做 · 视觉 11</title>
+          <rect x="640" y="276" width="144" height="54" rx="8" class="c-mask"/>
+          <rect x="640" y="276" width="144" height="54" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(646 282) scale(0.6875)">
+            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
+          </g>
+          <text data-node-label="" data-detail-anchor="" x="712" y="301" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">b4_anchor</text>
+        <text data-detail="context" x="712" y="317" class="t-muted" font-size="9" text-anchor="middle">锚点</text>
+        </g>
+
+        <g id="node-g_prompt" data-node-id="g_prompt" data-node-label="g_prompt" tabindex="0" role="button" aria-label="聚焦g_prompt，提示词, ② 重做 · 视觉 11" aria-pressed="false" data-node-kind="backend" data-node-sublabel="提示词" data-node-context="② 重做 · 视觉 11">
+          <title>g_prompt · 提示词 · ② 重做 · 视觉 11</title>
+          <rect x="640" y="352" width="144" height="54" rx="8" class="c-mask"/>
+          <rect x="640" y="352" width="144" height="54" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(646 358) scale(0.6875)">
+            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
+          </g>
+          <text data-node-label="" data-detail-anchor="" x="712" y="377" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">g_prompt</text>
+        <text data-detail="context" x="712" y="393" class="t-muted" font-size="9" text-anchor="middle">提示词</text>
+        </g>
+
+        <g id="node-g_img" data-node-id="g_img" data-node-label="g_img" tabindex="0" role="button" aria-label="聚焦g_img，生图, ② 重做 · 视觉 11" aria-pressed="false" data-node-kind="backend" data-node-sublabel="生图" data-node-context="② 重做 · 视觉 11">
+          <title>g_img · 生图 · ② 重做 · 视觉 11</title>
+          <rect x="640" y="428" width="144" height="54" rx="8" class="c-mask"/>
+          <rect x="640" y="428" width="144" height="54" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(646 434) scale(0.6875)">
+            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
+          </g>
+          <text data-node-label="" data-detail-anchor="" x="712" y="453" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">g_img</text>
+        <text data-detail="context" x="712" y="469" class="t-muted" font-size="9" text-anchor="middle">生图</text>
+        </g>
+
+        <g id="node-g_select" data-node-id="g_select" data-node-label="g_select" tabindex="0" role="button" aria-label="聚焦g_select，人审②, ② 重做 · 视觉 11" aria-pressed="false" data-node-kind="security" data-node-sublabel="人审②" data-node-tag="人闸" data-node-context="② 重做 · 视觉 11">
+          <title>g_select · 人审② · ② 重做 · 视觉 11 · 人闸</title>
+          <rect x="640" y="504" width="144" height="54" rx="8" class="c-mask"/>
+          <rect x="640" y="504" width="144" height="54" rx="8" class="c-security" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(646 510) scale(0.6875)">
             <path d="M8 2.2 13 4v3.5c0 3.1-1.8 5.4-5 6.5-3.2-1.1-5-3.4-5-6.5V4Z"/>
             <path d="m5.8 8 1.5 1.5 3-3"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="627" y="310" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">b4_anchor</text>
-        <text data-detail="context" x="627" y="326" class="t-muted" font-size="9" text-anchor="middle">锚点</text>
-        <text data-detail="fine" x="627" y="330" class="t-security" font-size="7" text-anchor="middle">agent</text>
+          <text data-node-label="" data-detail-anchor="" x="712" y="529" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">g_select</text>
+        <text data-detail="context" x="712" y="545" class="t-muted" font-size="9" text-anchor="middle">人审②</text>
+        <text data-detail="fine" x="712" y="550" class="t-security" font-size="7" text-anchor="middle">人闸</text>
         </g>
 
-        <g id="node-g_prompt" data-node-id="g_prompt" data-node-label="g_prompt" tabindex="0" role="button" aria-label="聚焦g_prompt，提示词, 4 视觉（11）" aria-pressed="false" data-node-kind="backend" data-node-sublabel="提示词" data-node-tag="4.5" data-node-context="4 视觉（11）">
-          <title>g_prompt · 提示词 · 4 视觉（11） · 4.5</title>
-          <rect x="556" y="366" width="142" height="52" rx="8" class="c-mask"/>
-          <rect x="556" y="366" width="142" height="52" rx="8" class="c-backend" data-animate="node" style="--step:8" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(562 372) scale(0.6875)">
+        <g id="node-g_video" data-node-id="g_video" data-node-label="g_video" tabindex="0" role="button" aria-label="聚焦g_video，生视频, ② 重做 · 视觉 11" aria-pressed="false" data-node-kind="backend" data-node-sublabel="生视频" data-node-context="② 重做 · 视觉 11">
+          <title>g_video · 生视频 · ② 重做 · 视觉 11</title>
+          <rect x="640" y="580" width="144" height="54" rx="8" class="c-mask"/>
+          <rect x="640" y="580" width="144" height="54" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(646 586) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="627" y="390" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">g_prompt</text>
-        <text data-detail="context" x="627" y="406" class="t-muted" font-size="9" text-anchor="middle">提示词</text>
-        <text data-detail="fine" x="627" y="410" class="t-backend" font-size="7" text-anchor="middle">4.5</text>
+          <text data-node-label="" data-detail-anchor="" x="712" y="605" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">g_video</text>
+        <text data-detail="context" x="712" y="621" class="t-muted" font-size="9" text-anchor="middle">生视频</text>
         </g>
 
-        <g id="node-g_img" data-node-id="g_img" data-node-label="g_img" tabindex="0" role="button" aria-label="聚焦g_img，生图, 4 视觉（11）" aria-pressed="false" data-node-kind="backend" data-node-sublabel="生图" data-node-tag="4.6" data-node-context="4 视觉（11）">
-          <title>g_img · 生图 · 4 视觉（11） · 4.6</title>
-          <rect x="556" y="446" width="142" height="52" rx="8" class="c-mask"/>
-          <rect x="556" y="446" width="142" height="52" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(562 452) scale(0.6875)">
+        <g id="node-g_probe" data-node-id="g_probe" data-node-label="g_probe" tabindex="0" role="button" aria-label="聚焦g_probe，探测回写, ② 重做 · 视觉 11" aria-pressed="false" data-node-kind="backend" data-node-sublabel="探测回写" data-node-context="② 重做 · 视觉 11">
+          <title>g_probe · 探测回写 · ② 重做 · 视觉 11</title>
+          <rect x="640" y="656" width="144" height="54" rx="8" class="c-mask"/>
+          <rect x="640" y="656" width="144" height="54" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(646 662) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="627" y="470" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">g_img</text>
-        <text data-detail="context" x="627" y="486" class="t-muted" font-size="9" text-anchor="middle">生图</text>
-        <text data-detail="fine" x="627" y="490" class="t-backend" font-size="7" text-anchor="middle">4.6</text>
+          <text data-node-label="" data-detail-anchor="" x="712" y="681" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">g_probe</text>
+        <text data-detail="context" x="712" y="697" class="t-muted" font-size="9" text-anchor="middle">探测回写</text>
         </g>
 
-        <g id="node-g_select" data-node-id="g_select" data-node-label="g_select" tabindex="0" role="button" aria-label="聚焦g_select，人审②, 4 视觉（11）" aria-pressed="false" data-node-kind="security" data-node-sublabel="人审②" data-node-tag="人闸" data-node-context="4 视觉（11）">
-          <title>g_select · 人审② · 4 视觉（11） · 人闸</title>
-          <rect x="556" y="526" width="142" height="52" rx="8" class="c-mask"/>
-          <rect x="556" y="526" width="142" height="52" rx="8" class="c-security" data-animate="node" style="--step:12" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(562 532) scale(0.6875)">
-            <path d="M8 2.2 13 4v3.5c0 3.1-1.8 5.4-5 6.5-3.2-1.1-5-3.4-5-6.5V4Z"/>
-            <path d="m5.8 8 1.5 1.5 3-3"/>
-          </g>
-          <text data-node-label="" data-detail-anchor="" x="627" y="550" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">g_select</text>
-        <text data-detail="context" x="627" y="566" class="t-muted" font-size="9" text-anchor="middle">人审②</text>
-        <text data-detail="fine" x="627" y="570" class="t-security" font-size="7" text-anchor="middle">人闸</text>
-        </g>
-
-        <g id="node-g_video" data-node-id="g_video" data-node-label="g_video" tabindex="0" role="button" aria-label="聚焦g_video，生视频, 4 视觉（11）" aria-pressed="false" data-node-kind="backend" data-node-sublabel="生视频" data-node-tag="4.8" data-node-context="4 视觉（11）">
-          <title>g_video · 生视频 · 4 视觉（11） · 4.8</title>
-          <rect x="556" y="606" width="142" height="52" rx="8" class="c-mask"/>
-          <rect x="556" y="606" width="142" height="52" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(562 612) scale(0.6875)">
+        <g id="node-g_framerate" data-node-id="g_framerate" data-node-label="g_framerate" tabindex="0" role="button" aria-label="聚焦g_framerate，补帧, ② 重做 · 视觉 11" aria-pressed="false" data-node-kind="backend" data-node-sublabel="补帧" data-node-context="② 重做 · 视觉 11">
+          <title>g_framerate · 补帧 · ② 重做 · 视觉 11</title>
+          <rect x="640" y="732" width="144" height="54" rx="8" class="c-mask"/>
+          <rect x="640" y="732" width="144" height="54" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(646 738) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="627" y="630" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">g_video</text>
-        <text data-detail="context" x="627" y="646" class="t-muted" font-size="9" text-anchor="middle">生视频</text>
-        <text data-detail="fine" x="627" y="650" class="t-backend" font-size="7" text-anchor="middle">4.8</text>
+          <text data-node-label="" data-detail-anchor="" x="712" y="757" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">g_framerate</text>
+        <text data-detail="context" x="712" y="773" class="t-muted" font-size="9" text-anchor="middle">补帧</text>
         </g>
 
-        <g id="node-g_probe" data-node-id="g_probe" data-node-label="g_probe" tabindex="0" role="button" aria-label="聚焦g_probe，探测回写, 4 视觉（11）" aria-pressed="false" data-node-kind="backend" data-node-sublabel="探测回写" data-node-tag="4.9" data-node-context="4 视觉（11）">
-          <title>g_probe · 探测回写 · 4 视觉（11） · 4.9</title>
-          <rect x="556" y="686" width="142" height="52" rx="8" class="c-mask"/>
-          <rect x="556" y="686" width="142" height="52" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(562 692) scale(0.6875)">
+        <g id="node-g_upscale" data-node-id="g_upscale" data-node-label="g_upscale" tabindex="0" role="button" aria-label="聚焦g_upscale，超分, ② 重做 · 视觉 11" aria-pressed="false" data-node-kind="backend" data-node-sublabel="超分" data-node-context="② 重做 · 视觉 11">
+          <title>g_upscale · 超分 · ② 重做 · 视觉 11</title>
+          <rect x="640" y="808" width="144" height="54" rx="8" class="c-mask"/>
+          <rect x="640" y="808" width="144" height="54" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(646 814) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="627" y="710" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">g_probe</text>
-        <text data-detail="context" x="627" y="726" class="t-muted" font-size="9" text-anchor="middle">探测回写</text>
-        <text data-detail="fine" x="627" y="730" class="t-backend" font-size="7" text-anchor="middle">4.9</text>
+          <text data-node-label="" data-detail-anchor="" x="712" y="833" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">g_upscale</text>
+        <text data-detail="context" x="712" y="849" class="t-muted" font-size="9" text-anchor="middle">超分</text>
         </g>
 
-        <g id="node-g_framerate" data-node-id="g_framerate" data-node-label="g_framerate" tabindex="0" role="button" aria-label="聚焦g_framerate，补帧, 4 视觉（11）" aria-pressed="false" data-node-kind="backend" data-node-sublabel="补帧" data-node-tag="4.10" data-node-context="4 视觉（11）">
-          <title>g_framerate · 补帧 · 4 视觉（11） · 4.10</title>
-          <rect x="556" y="766" width="142" height="52" rx="8" class="c-mask"/>
-          <rect x="556" y="766" width="142" height="52" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(562 772) scale(0.6875)">
+        <g id="node-params_adapt" data-node-id="params_adapt" data-node-label="params_adapt" tabindex="0" role="button" aria-label="聚焦params_adapt，平台参数, ③ 组装 · 铺轨 6" aria-pressed="false" data-node-kind="backend" data-node-sublabel="平台参数" data-node-context="③ 组装 · 铺轨 6">
+          <title>params_adapt · 平台参数 · ③ 组装 · 铺轨 6</title>
+          <rect x="840" y="48" width="144" height="54" rx="8" class="c-mask"/>
+          <rect x="840" y="48" width="144" height="54" rx="8" class="c-backend" data-animate="node" style="--step:4" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(846 54) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="627" y="790" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">g_framerate</text>
-        <text data-detail="context" x="627" y="806" class="t-muted" font-size="9" text-anchor="middle">补帧</text>
-        <text data-detail="fine" x="627" y="810" class="t-backend" font-size="7" text-anchor="middle">4.10</text>
+          <text data-node-label="" data-detail-anchor="" x="912" y="73" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">params_adapt</text>
+        <text data-detail="context" x="912" y="89" class="t-muted" font-size="9" text-anchor="middle">平台参数</text>
         </g>
 
-        <g id="node-g_upscale" data-node-id="g_upscale" data-node-label="g_upscale" tabindex="0" role="button" aria-label="聚焦g_upscale，超分, 4 视觉（11）" aria-pressed="false" data-node-kind="backend" data-node-sublabel="超分" data-node-tag="4.11" data-node-context="4 视觉（11）">
-          <title>g_upscale · 超分 · 4 视觉（11） · 4.11</title>
-          <rect x="556" y="846" width="142" height="52" rx="8" class="c-mask"/>
-          <rect x="556" y="846" width="142" height="52" rx="8" class="c-backend" data-animate="node" style="--step:11" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(562 852) scale(0.6875)">
+        <g id="node-s9_plan" data-node-id="s9_plan" data-node-label="s9_plan" tabindex="0" role="button" aria-label="聚焦s9_plan，铺轨计划, ③ 组装 · 铺轨 6" aria-pressed="false" data-node-kind="backend" data-node-sublabel="铺轨计划" data-node-context="③ 组装 · 铺轨 6">
+          <title>s9_plan · 铺轨计划 · ③ 组装 · 铺轨 6</title>
+          <rect x="840" y="124" width="144" height="54" rx="8" class="c-mask"/>
+          <rect x="840" y="124" width="144" height="54" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(846 130) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="627" y="870" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">g_upscale</text>
-        <text data-detail="context" x="627" y="886" class="t-muted" font-size="9" text-anchor="middle">超分</text>
-        <text data-detail="fine" x="627" y="890" class="t-backend" font-size="7" text-anchor="middle">4.11</text>
+          <text data-node-label="" data-detail-anchor="" x="912" y="149" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">s9_plan</text>
+        <text data-detail="context" x="912" y="165" class="t-muted" font-size="9" text-anchor="middle">铺轨计划</text>
         </g>
 
-        <g id="node-params_adapt" data-node-id="params_adapt" data-node-label="params_adapt" tabindex="0" role="button" aria-label="聚焦params_adapt，平台参数, 5 组装（6）" aria-pressed="false" data-node-kind="backend" data-node-sublabel="平台参数" data-node-tag="5.1" data-node-context="5 组装（6）">
-          <title>params_adapt · 平台参数 · 5 组装（6） · 5.1</title>
-          <rect x="728" y="46" width="142" height="52" rx="8" class="c-mask"/>
-          <rect x="728" y="46" width="142" height="52" rx="8" class="c-backend" data-animate="node" style="--step:9" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(734 52) scale(0.6875)">
+        <g id="node-s9_sfx" data-node-id="s9_sfx" data-node-label="s9_sfx" tabindex="0" role="button" aria-label="聚焦s9_sfx，音效, ③ 组装 · 铺轨 6" aria-pressed="false" data-node-kind="backend" data-node-sublabel="音效" data-node-context="③ 组装 · 铺轨 6">
+          <title>s9_sfx · 音效 · ③ 组装 · 铺轨 6</title>
+          <rect x="840" y="200" width="144" height="54" rx="8" class="c-mask"/>
+          <rect x="840" y="200" width="144" height="54" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(846 206) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="799" y="70" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">params_adapt</text>
-        <text data-detail="context" x="799" y="86" class="t-muted" font-size="9" text-anchor="middle">平台参数</text>
-        <text data-detail="fine" x="799" y="90" class="t-backend" font-size="7" text-anchor="middle">5.1</text>
+          <text data-node-label="" data-detail-anchor="" x="912" y="225" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">s9_sfx</text>
+        <text data-detail="context" x="912" y="241" class="t-muted" font-size="9" text-anchor="middle">音效</text>
         </g>
 
-        <g id="node-s9_plan" data-node-id="s9_plan" data-node-label="s9_plan" tabindex="0" role="button" aria-label="聚焦s9_plan，铺轨计划, 5 组装（6）" aria-pressed="false" data-node-kind="backend" data-node-sublabel="铺轨计划" data-node-tag="5.2" data-node-context="5 组装（6）">
-          <title>s9_plan · 铺轨计划 · 5 组装（6） · 5.2</title>
-          <rect x="728" y="126" width="142" height="52" rx="8" class="c-mask"/>
-          <rect x="728" y="126" width="142" height="52" rx="8" class="c-backend" data-animate="node" style="--step:11" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(734 132) scale(0.6875)">
+        <g id="node-s9_cards" data-node-id="s9_cards" data-node-label="s9_cards" tabindex="0" role="button" aria-label="聚焦s9_cards，卡片, ③ 组装 · 铺轨 6" aria-pressed="false" data-node-kind="backend" data-node-sublabel="卡片" data-node-context="③ 组装 · 铺轨 6">
+          <title>s9_cards · 卡片 · ③ 组装 · 铺轨 6</title>
+          <rect x="840" y="276" width="144" height="54" rx="8" class="c-mask"/>
+          <rect x="840" y="276" width="144" height="54" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(846 282) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="799" y="150" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">s9_plan</text>
-        <text data-detail="context" x="799" y="166" class="t-muted" font-size="9" text-anchor="middle">铺轨计划</text>
-        <text data-detail="fine" x="799" y="170" class="t-backend" font-size="7" text-anchor="middle">5.2</text>
+          <text data-node-label="" data-detail-anchor="" x="912" y="301" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">s9_cards</text>
+        <text data-detail="context" x="912" y="317" class="t-muted" font-size="9" text-anchor="middle">卡片</text>
         </g>
 
-        <g id="node-s9_sfx" data-node-id="s9_sfx" data-node-label="s9_sfx" tabindex="0" role="button" aria-label="聚焦s9_sfx，音效, 5 组装（6）" aria-pressed="false" data-node-kind="backend" data-node-sublabel="音效" data-node-tag="5.3" data-node-context="5 组装（6）">
-          <title>s9_sfx · 音效 · 5 组装（6） · 5.3</title>
-          <rect x="728" y="206" width="142" height="52" rx="8" class="c-mask"/>
-          <rect x="728" y="206" width="142" height="52" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(734 212) scale(0.6875)">
+        <g id="node-s9_bgm" data-node-id="s9_bgm" data-node-label="s9_bgm" tabindex="0" role="button" aria-label="聚焦s9_bgm，BGM, ③ 组装 · 铺轨 6" aria-pressed="false" data-node-kind="backend" data-node-sublabel="BGM" data-node-context="③ 组装 · 铺轨 6">
+          <title>s9_bgm · BGM · ③ 组装 · 铺轨 6</title>
+          <rect x="840" y="352" width="144" height="54" rx="8" class="c-mask"/>
+          <rect x="840" y="352" width="144" height="54" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(846 358) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="799" y="230" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">s9_sfx</text>
-        <text data-detail="context" x="799" y="246" class="t-muted" font-size="9" text-anchor="middle">音效</text>
-        <text data-detail="fine" x="799" y="250" class="t-backend" font-size="7" text-anchor="middle">5.3</text>
+          <text data-node-label="" data-detail-anchor="" x="912" y="377" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">s9_bgm</text>
+        <text data-detail="context" x="912" y="393" class="t-muted" font-size="9" text-anchor="middle">BGM</text>
         </g>
 
-        <g id="node-s9_cards" data-node-id="s9_cards" data-node-label="s9_cards" tabindex="0" role="button" aria-label="聚焦s9_cards，卡片, 5 组装（6）" aria-pressed="false" data-node-kind="backend" data-node-sublabel="卡片" data-node-tag="5.4" data-node-context="5 组装（6）">
-          <title>s9_cards · 卡片 · 5 组装（6） · 5.4</title>
-          <rect x="728" y="286" width="142" height="52" rx="8" class="c-mask"/>
-          <rect x="728" y="286" width="142" height="52" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(734 292) scale(0.6875)">
+        <g id="node-s9_verify" data-node-id="s9_verify" data-node-label="s9_verify" tabindex="0" role="button" aria-label="聚焦s9_verify，时长闸, ③ 组装 · 铺轨 6" aria-pressed="false" data-node-kind="backend" data-node-sublabel="时长闸" data-node-context="③ 组装 · 铺轨 6">
+          <title>s9_verify · 时长闸 · ③ 组装 · 铺轨 6</title>
+          <rect x="840" y="428" width="144" height="54" rx="8" class="c-mask"/>
+          <rect x="840" y="428" width="144" height="54" rx="8" class="c-backend" data-animate="node" style="--step:4" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(846 434) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="799" y="310" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">s9_cards</text>
-        <text data-detail="context" x="799" y="326" class="t-muted" font-size="9" text-anchor="middle">卡片</text>
-        <text data-detail="fine" x="799" y="330" class="t-backend" font-size="7" text-anchor="middle">5.4</text>
+          <text data-node-label="" data-detail-anchor="" x="912" y="453" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">s9_verify</text>
+        <text data-detail="context" x="912" y="469" class="t-muted" font-size="9" text-anchor="middle">时长闸</text>
         </g>
 
-        <g id="node-s9_bgm" data-node-id="s9_bgm" data-node-label="s9_bgm" tabindex="0" role="button" aria-label="聚焦s9_bgm，BGM, 5 组装（6）" aria-pressed="false" data-node-kind="backend" data-node-sublabel="BGM" data-node-tag="5.5" data-node-context="5 组装（6）">
-          <title>s9_bgm · BGM · 5 组装（6） · 5.5</title>
-          <rect x="728" y="366" width="142" height="52" rx="8" class="c-mask"/>
-          <rect x="728" y="366" width="142" height="52" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(734 372) scale(0.6875)">
+        <g id="node-s9_compile" data-node-id="s9_compile" data-node-label="s9_compile" tabindex="0" role="button" aria-label="聚焦s9_compile，合成, ③ 组装 · 交付 3" aria-pressed="false" data-node-kind="backend" data-node-sublabel="合成" data-node-context="③ 组装 · 交付 3">
+          <title>s9_compile · 合成 · ③ 组装 · 交付 3</title>
+          <rect x="1040" y="48" width="144" height="54" rx="8" class="c-mask"/>
+          <rect x="1040" y="48" width="144" height="54" rx="8" class="c-backend" data-animate="node" style="--step:5" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(1046 54) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="799" y="390" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">s9_bgm</text>
-        <text data-detail="context" x="799" y="406" class="t-muted" font-size="9" text-anchor="middle">BGM</text>
-        <text data-detail="fine" x="799" y="410" class="t-backend" font-size="7" text-anchor="middle">5.5</text>
+          <text data-node-label="" data-detail-anchor="" x="1112" y="73" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">s9_compile</text>
+        <text data-detail="context" x="1112" y="89" class="t-muted" font-size="9" text-anchor="middle">合成</text>
         </g>
 
-        <g id="node-s9_verify" data-node-id="s9_verify" data-node-label="s9_verify" tabindex="0" role="button" aria-label="聚焦s9_verify，时长闸, 5 组装（6）" aria-pressed="false" data-node-kind="backend" data-node-sublabel="时长闸" data-node-tag="5.6" data-node-context="5 组装（6）">
-          <title>s9_verify · 时长闸 · 5 组装（6） · 5.6</title>
-          <rect x="728" y="446" width="142" height="52" rx="8" class="c-mask"/>
-          <rect x="728" y="446" width="142" height="52" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(734 452) scale(0.6875)">
+        <g id="node-s9_qc" data-node-id="s9_qc" data-node-label="s9_qc" tabindex="0" role="button" aria-label="聚焦s9_qc，质检, ③ 组装 · 交付 3" aria-pressed="false" data-node-kind="backend" data-node-sublabel="质检" data-node-context="③ 组装 · 交付 3">
+          <title>s9_qc · 质检 · ③ 组装 · 交付 3</title>
+          <rect x="1040" y="124" width="144" height="54" rx="8" class="c-mask"/>
+          <rect x="1040" y="124" width="144" height="54" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(1046 130) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="799" y="470" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">s9_verify</text>
-        <text data-detail="context" x="799" y="486" class="t-muted" font-size="9" text-anchor="middle">时长闸</text>
-        <text data-detail="fine" x="799" y="490" class="t-backend" font-size="7" text-anchor="middle">5.6</text>
+          <text data-node-label="" data-detail-anchor="" x="1112" y="149" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">s9_qc</text>
+        <text data-detail="context" x="1112" y="165" class="t-muted" font-size="9" text-anchor="middle">质检</text>
         </g>
 
-        <g id="node-s9_compile" data-node-id="s9_compile" data-node-label="s9_compile" tabindex="0" role="button" aria-label="聚焦s9_compile，合成, 6 交付（3）" aria-pressed="false" data-node-kind="backend" data-node-sublabel="合成" data-node-tag="6.1" data-node-context="6 交付（3）">
-          <title>s9_compile · 合成 · 6 交付（3） · 6.1</title>
-          <rect x="900" y="46" width="142" height="52" rx="8" class="c-mask"/>
-          <rect x="900" y="46" width="142" height="52" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(906 52) scale(0.6875)">
+        <g id="node-audit" data-node-id="audit" data-node-label="audit" tabindex="0" role="button" aria-label="聚焦audit，0-FAIL 审计门, ③ 组装 · 交付 3" aria-pressed="false" data-node-kind="backend" data-node-sublabel="0-FAIL 审计门" data-node-tag="非人闸" data-node-context="③ 组装 · 交付 3">
+          <title>audit · 0-FAIL 审计门 · ③ 组装 · 交付 3 · 非人闸</title>
+          <rect x="1040" y="200" width="144" height="54" rx="8" class="c-mask"/>
+          <rect x="1040" y="200" width="144" height="54" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(1046 206) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="971" y="70" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">s9_compile</text>
-        <text data-detail="context" x="971" y="86" class="t-muted" font-size="9" text-anchor="middle">合成</text>
-        <text data-detail="fine" x="971" y="90" class="t-backend" font-size="7" text-anchor="middle">6.1</text>
-        </g>
-
-        <g id="node-s9_qc" data-node-id="s9_qc" data-node-label="s9_qc" tabindex="0" role="button" aria-label="聚焦s9_qc，质检, 6 交付（3）" aria-pressed="false" data-node-kind="backend" data-node-sublabel="质检" data-node-tag="6.2" data-node-context="6 交付（3）">
-          <title>s9_qc · 质检 · 6 交付（3） · 6.2</title>
-          <rect x="900" y="126" width="142" height="52" rx="8" class="c-mask"/>
-          <rect x="900" y="126" width="142" height="52" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(906 132) scale(0.6875)">
-            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
-          </g>
-          <text data-node-label="" data-detail-anchor="" x="971" y="150" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">s9_qc</text>
-        <text data-detail="context" x="971" y="166" class="t-muted" font-size="9" text-anchor="middle">质检</text>
-        <text data-detail="fine" x="971" y="170" class="t-backend" font-size="7" text-anchor="middle">6.2</text>
-        </g>
-
-        <g id="node-audit" data-node-id="audit" data-node-label="audit" tabindex="0" role="button" aria-label="聚焦audit，审计闸, 6 交付（3）" aria-pressed="false" data-node-kind="backend" data-node-sublabel="审计闸" data-node-tag="人闸" data-node-context="6 交付（3）">
-          <title>audit · 审计闸 · 6 交付（3） · 人闸</title>
-          <rect x="900" y="206" width="142" height="52" rx="8" class="c-mask"/>
-          <rect x="900" y="206" width="142" height="52" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(906 212) scale(0.6875)">
-            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
-          </g>
-          <text data-node-label="" data-detail-anchor="" x="971" y="230" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">audit</text>
-        <text data-detail="context" x="971" y="246" class="t-muted" font-size="9" text-anchor="middle">审计闸</text>
-        <text data-detail="fine" x="971" y="250" class="t-backend" font-size="7" text-anchor="middle">人闸</text>
+          <text data-node-label="" data-detail-anchor="" x="1112" y="225" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">audit</text>
+        <text data-detail="context" x="1112" y="241" class="t-muted" font-size="9" text-anchor="middle">0-FAIL 审计门</text>
+        <text data-detail="fine" x="1112" y="246" class="t-backend" font-size="7" text-anchor="middle">非人闸</text>
         </g>
 
         <!-- Connection labels -->
-        <g data-detail="context" data-edge-from="contract" data-edge-to="b0b1" data-edge-label="真源" data-edge-key="0" data-edge-id="contract__b0b1">
-          <rect x="161" y="345" width="30" height="14" rx="3" class="c-mask"/>
-          <text x="176" y="355" class="t-edge-emphasis" font-size="8" text-anchor="middle">真源</text>
+        <g data-detail="context" data-edge-from="contract" data-edge-to="b0b1" data-edge-label="真源" data-edge-key="0" data-edge-id="contract-to-b0b1">
+          <rect x="197" y="321" width="30" height="14" rx="3" class="c-mask"/>
+          <text x="212" y="331" class="t-edge-emphasis" font-size="8" text-anchor="middle">真源</text>
         </g>
-
-
-
-        <g data-detail="context" data-edge-from="s7_measure2" data-edge-to="b3" data-edge-label="需秒" data-edge-key="4" data-edge-id="s7_measure2__b3">
-          <rect x="573.5" y="102" width="30" height="14" rx="3" class="c-mask"/>
-          <text x="588.5" y="112" class="t-edge-emphasis" font-size="8" text-anchor="middle">需秒</text>
+        <g data-detail="context" data-edge-from="b2_convert" data-edge-to="s7_plan" data-edge-label="剧本" data-edge-key="1" data-edge-id="b2convert-to-s7plan">
+          <rect x="397" y="207" width="30" height="14" rx="3" class="c-mask"/>
+          <text x="412" y="217" class="t-edge-default" font-size="8" text-anchor="middle">剧本</text>
         </g>
-
-
-
-
-
-
-        <g data-detail="context" data-edge-from="g_upscale" data-edge-to="s9_plan" data-edge-label="镜头" data-edge-key="11" data-edge-id="g_upscale__s9_plan">
-          <rect x="707" y="517" width="30" height="14" rx="3" class="c-mask"/>
-          <text x="722" y="527" class="t-edge-emphasis" font-size="8" text-anchor="middle">镜头</text>
+        <g data-detail="context" data-edge-from="s7_measure2" data-edge-to="b3" data-edge-label="需秒" data-edge-key="2" data-edge-id="s7measure2-to-b3">
+          <rect x="597" y="321" width="30" height="14" rx="3" class="c-mask"/>
+          <text x="612" y="331" class="t-edge-emphasis" font-size="8" text-anchor="middle">需秒</text>
         </g>
-        <g data-detail="context" data-edge-from="s9_verify" data-edge-to="s9_compile" data-edge-label="闸门" data-edge-key="12" data-edge-id="s9_verify__s9_compile">
-          <rect x="870" y="252" width="30" height="14" rx="3" class="c-mask"/>
-          <text x="885" y="262" class="t-edge-emphasis" font-size="8" text-anchor="middle">闸门</text>
+        <g data-detail="context" data-edge-from="b3" data-edge-to="params_adapt" data-edge-label="入轨" data-edge-key="3" data-edge-id="b3-to-paramsadapt">
+          <rect x="797" y="55" width="30" height="14" rx="3" class="c-mask"/>
+          <text x="812" y="65" class="t-edge-default" font-size="8" text-anchor="middle">入轨</text>
+        </g>
+        <g data-detail="context" data-edge-from="s9_verify" data-edge-to="s9_compile" data-edge-label="过闸" data-edge-key="4" data-edge-id="s9verify-to-s9compile">
+          <rect x="997" y="245" width="30" height="14" rx="3" class="c-mask"/>
+          <text x="1012" y="255" class="t-edge-default" font-size="8" text-anchor="middle">过闸</text>
         </g>
 
         <!-- Boundary labels (foreground masks keep routes out of titles) -->
-        <g data-graph-role="structural-frame-label" data-composition-frame-id="0" data-composition-frame-kind="region" data-composition-frame-label="1 拆解（8）">
-          <rect data-graph-role="structural-frame-label-mask" x="24" y="26" width="69.4" height="16" rx="3" class="c-mask"/>
-          <text data-boundary-label="" x="28" y="39" class="t-cloud" font-size="9" font-weight="600">1 拆解（8）</text>
+        <g data-graph-role="structural-frame-label" data-composition-frame-id="0" data-composition-frame-kind="region" data-composition-frame-label="① 拆解 · 8 节点">
+          <rect data-graph-role="structural-frame-label-mask" x="28" y="28" width="91" height="16" rx="3" class="c-mask"/>
+          <text data-boundary-label="" x="32" y="41" class="t-cloud" font-size="9" font-weight="600">① 拆解 · 8 节点</text>
         </g>
 
-        <g data-graph-role="structural-frame-label" data-composition-frame-id="1" data-composition-frame-kind="region" data-composition-frame-label="2 重做（5）">
-          <rect data-graph-role="structural-frame-label-mask" x="186" y="26" width="69.4" height="16" rx="3" class="c-mask"/>
-          <text data-boundary-label="" x="190" y="39" class="t-cloud" font-size="9" font-weight="600">2 重做（5）</text>
+        <g data-graph-role="structural-frame-label" data-composition-frame-id="1" data-composition-frame-kind="region" data-composition-frame-label="② 重做 · 剧本 5">
+          <rect data-graph-role="structural-frame-label-mask" x="228" y="28" width="91" height="16" rx="3" class="c-mask"/>
+          <text data-boundary-label="" x="232" y="41" class="t-cloud" font-size="9" font-weight="600">② 重做 · 剧本 5</text>
         </g>
 
-        <g data-graph-role="structural-frame-label" data-composition-frame-id="2" data-composition-frame-kind="region" data-composition-frame-label="3 配音（8）">
-          <rect data-graph-role="structural-frame-label-mask" x="358" y="26" width="69.4" height="16" rx="3" class="c-mask"/>
-          <text data-boundary-label="" x="362" y="39" class="t-cloud" font-size="9" font-weight="600">3 配音（8）</text>
+        <g data-graph-role="structural-frame-label" data-composition-frame-id="2" data-composition-frame-kind="region" data-composition-frame-label="② 重做 · 配音 8">
+          <rect data-graph-role="structural-frame-label-mask" x="428" y="28" width="91" height="16" rx="3" class="c-mask"/>
+          <text data-boundary-label="" x="432" y="41" class="t-cloud" font-size="9" font-weight="600">② 重做 · 配音 8</text>
         </g>
 
-        <g data-graph-role="structural-frame-label" data-composition-frame-id="3" data-composition-frame-kind="region" data-composition-frame-label="4 视觉（11）">
-          <rect data-graph-role="structural-frame-label-mask" x="540" y="26" width="74.8" height="16" rx="3" class="c-mask"/>
-          <text data-boundary-label="" x="544" y="39" class="t-cloud" font-size="9" font-weight="600">4 视觉（11）</text>
+        <g data-graph-role="structural-frame-label" data-composition-frame-id="3" data-composition-frame-kind="region" data-composition-frame-label="② 重做 · 视觉 11">
+          <rect data-graph-role="structural-frame-label-mask" x="628" y="28" width="96.39999999999999" height="16" rx="3" class="c-mask"/>
+          <text data-boundary-label="" x="632" y="41" class="t-cloud" font-size="9" font-weight="600">② 重做 · 视觉 11</text>
         </g>
 
-        <g data-graph-role="structural-frame-label" data-composition-frame-id="4" data-composition-frame-kind="region" data-composition-frame-label="5 组装（6）">
-          <rect data-graph-role="structural-frame-label-mask" x="702" y="26" width="69.4" height="16" rx="3" class="c-mask"/>
-          <text data-boundary-label="" x="706" y="39" class="t-cloud" font-size="9" font-weight="600">5 组装（6）</text>
+        <g data-graph-role="structural-frame-label" data-composition-frame-id="4" data-composition-frame-kind="region" data-composition-frame-label="③ 组装 · 铺轨 6">
+          <rect data-graph-role="structural-frame-label-mask" x="828" y="28" width="91" height="16" rx="3" class="c-mask"/>
+          <text data-boundary-label="" x="832" y="41" class="t-cloud" font-size="9" font-weight="600">③ 组装 · 铺轨 6</text>
         </g>
 
-        <g data-graph-role="structural-frame-label" data-composition-frame-id="5" data-composition-frame-kind="region" data-composition-frame-label="6 交付（3）">
-          <rect data-graph-role="structural-frame-label-mask" x="874" y="26" width="69.4" height="16" rx="3" class="c-mask"/>
-          <text data-boundary-label="" x="878" y="39" class="t-cloud" font-size="9" font-weight="600">6 交付（3）</text>
+        <g data-graph-role="structural-frame-label" data-composition-frame-id="5" data-composition-frame-kind="region" data-composition-frame-label="③ 组装 · 交付 3">
+          <rect data-graph-role="structural-frame-label-mask" x="1028" y="28" width="91" height="16" rx="3" class="c-mask"/>
+          <text data-boundary-label="" x="1032" y="41" class="t-cloud" font-size="9" font-weight="600">③ 组装 · 交付 3</text>
         </g>
 
         <!-- Legend -->
         <g data-legend="" data-legend-bridge="">
-          <text x="40" y="950" class="t-primary" font-size="12" font-weight="650">图例</text>
-          <g data-legend-semantic-kind="backend" data-legend-kind="backend" data-legend-label="后端" data-legend-x="40" data-legend-baseline="970" data-legend-width="68">
-            <rect x="40" y="961" width="16" height="10" rx="2.5" class="c-backend" stroke-width="1"/>
-            <text x="62" y="970" class="t-muted" font-size="10" font-weight="500">后端</text>
+          <text x="40" y="914" class="t-primary" font-size="12" font-weight="650">图例</text>
+          <g data-legend-semantic-kind="backend" data-legend-kind="backend" data-legend-label="自动节点" data-legend-x="40" data-legend-baseline="934" data-legend-width="93">
+            <rect x="40" y="925" width="16" height="10" rx="2.5" class="c-backend" stroke-width="1"/>
+            <text x="62" y="934" class="t-muted" font-size="10" font-weight="500">自动节点</text>
           </g>
-          <g data-legend-semantic-kind="security" data-legend-kind="security" data-legend-label="安全" data-legend-x="130" data-legend-baseline="970" data-legend-width="68">
-            <rect x="130" y="961" width="16" height="10" rx="2.5" class="c-security" stroke-width="1"/>
-            <text x="152" y="970" class="t-muted" font-size="10" font-weight="500">安全</text>
+          <g data-legend-semantic-kind="security" data-legend-kind="security" data-legend-label="人闸" data-legend-x="155" data-legend-baseline="934" data-legend-width="68">
+            <rect x="155" y="925" width="16" height="10" rx="2.5" class="c-security" stroke-width="1"/>
+            <text x="177" y="934" class="t-muted" font-size="10" font-weight="500">人闸</text>
           </g>
         </g>
       </svg>
@@ -6065,36 +5991,38 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       <div class="card">
         <div class="card-header">
           <div class="card-dot cyan"></div>
-          <h3>41 节点计数</h3>
+          <h3>三动作带 = 41 节点</h3>
         </div>
         <ul>
-          <li>拆解 8 · 重做 5 · 配音 8 · 视觉 11</li>
-          <li>组装 6 · 交付 3 = 41（pipeline_manifest.py 实测）</li>
-          <li>阶段名按分组推断（UDSP 缺原文）</li>
-        </ul>
-      </div>
-
-      <div class="card">
-        <div class="card-header">
-          <div class="card-dot amber"></div>
-          <h3>三道人闸</h3>
-        </div>
-        <ul>
-          <li>s0_review：五轨齐 + contract 0 FAIL</li>
-          <li>g_select：双段抽卡，人选后不重抽</li>
-          <li>audit：0 FAIL 才允许交付</li>
+          <li>① 拆解 8：s0_video s0_audio s0_text s0_rms roots s0_assemble s0_review contract</li>
+          <li>② 重做 24：剧本 5（b0b1 b2_write b2_convert b2_profanity b2_deai）+ 配音 8 + 视觉 11</li>
+          <li>③ 组装 9：铺轨 6（params_adapt s9_plan s9_sfx s9_cards s9_bgm s9_verify）+ 交付 3（s9_compile s9_qc audit）</li>
+          <li>8 + 24 + 9 = 41，与 pipeline_manifest.py 登记的 41/41 节点逐个对齐</li>
         </ul>
       </div>
 
       <div class="card">
         <div class="card-header">
           <div class="card-dot rose"></div>
-          <h3>数据真源与契约</h3>
+          <h3>人闸与审计门</h3>
         </div>
         <ul>
-          <li>contract 产出 10 轨 / 9 文件契约快照</li>
-          <li>写回 revision 白名单；冲突 409</li>
-          <li>units=0 → RECUT-3005 失败，不生成空项目</li>
+          <li>人闸 = 全部 heavy 节点 + 5 个创作节点：roots、b0b1、b2_write、s0_review、g_select</li>
+          <li>其余 36 个自动节点不设人闸，跑完直接进下一节点</li>
+          <li>audit 是 0-FAIL 审计门，不是人闸：0 条 FAIL 才放行交付</li>
+          <li>图中以「人闸」标签标出这 5 个节点，audit 标「非人闸」以免误读</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-dot emerald"></div>
+          <h3>唯一判定与真源</h3>
+        </div>
+        <ul>
+          <li>pipeline_manifest.py 登记 41 个节点，41/41 全覆盖，缺一即 manifest 校验失败</li>
+          <li>runner.compute() 是状态与就绪的唯一判定，图不另立规则</li>
+          <li>同带内按列自上而下顺序执行；图只画 5 条跨带交接，其余顺序边省略以免歧义</li>
         </ul>
       </div>
     </div>
