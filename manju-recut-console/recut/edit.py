@@ -24,7 +24,7 @@ import time
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
-from . import schema, store
+from . import derive, schema, store
 
 V01 = "timeline/V01_cuts.json"
 B4 = "timeline/B4_events.json"
@@ -99,7 +99,13 @@ def eps_of(fps: float) -> float:
 # 读取 / revision
 # --------------------------------------------------------------------------- #
 def load_docs(base: Path) -> Dict[str, Any]:
-    """读 5 个白名单文档；缺失的给空壳（写回时可补齐）。"""
+    """读 5 个白名单文档；缺失的给空壳（写回时可补齐）。
+
+    十轨真实项目在这里走 ``derive`` 派生，控制台内核仍只看见 6 文件契约。
+    """
+    if derive.is_ten_track_project(base):
+        derived = derive.load_six_docs(base)
+        return {rel: derived.get(rel) for rel in EDITABLE}
     docs: Dict[str, Any] = {}
     for rel in EDITABLE:
         data = store.read_json(base / rel)
@@ -110,7 +116,13 @@ def load_docs(base: Path) -> Dict[str, Any]:
 
 
 def revision_of(base: Path) -> str:
-    """5 个文件按路径排序后的内容摘要；不存在按空算。"""
+    """5 个文件按路径排序后的内容摘要；不存在按空算。
+
+    十轨项目的 revision 覆盖真实源文件（含 B4 合订本与 project.json 的 time_unit），
+    这样写回投影的乐观锁与派生视图是同一份摘要。
+    """
+    if derive.is_ten_track_project(base):
+        return derive.revision_of_source(base)
     digest = hashlib.sha256()
     for rel in EDITABLE:
         digest.update(rel.encode("utf-8"))
@@ -1008,8 +1020,12 @@ def validate_v01(doc: Dict[str, Any], fps: float) -> None:
             raise EditError("E_BAD_DOC", f"{uid} 时长不足一帧")
         if src_in < -1e-9:
             raise EditError("E_BAD_DOC", f"{uid} 源入点为负")
-        if abs((src_out - src_in) - dur) > 0.05:
-            raise EditError("E_BAD_DOC", f"{uid} 的 dur 与 src_out-src_in 不一致")
+        speed = unit.get("speed", 1.0)
+        if not _is_num(speed) or float(speed) <= 0:
+            raise EditError("E_BAD_DOC", f"{uid} 的 speed 必须是正数")
+        expected_src = dur * float(speed)
+        if abs((src_out - src_in) - expected_src) > 0.05:
+            raise EditError("E_BAD_DOC", f"{uid} 的 dur×speed 与 src_out-src_in 不一致")
         spans.append((t0, _r(t0 + dur), uid))
     spans.sort()
     for (a_start, a_end, a_id), (b_start, _b_end, b_id) in zip(spans, spans[1:]):
@@ -1106,6 +1122,16 @@ def apply_command(docs: Dict[str, Any], command: Dict[str, Any], fps: float) -> 
         return work, {"op": "restore", "changed": sorted(candidate)}, []
 
     units = _units(work[V01])
+    # speed≠1 的素材在时间轴上的 dur 与源跨度不等；现有算子是 1x 语义，宁可明确拒绝，
+    # 也不要把源入点/出点算错。读取与时间轴聚合不受影响。
+    for unit in units:
+        speed = unit.get("speed") if isinstance(unit, dict) else None
+        if _is_num(speed) and abs(float(speed) - 1.0) > 1e-9:
+            raise EditError(
+                "E_SPEED_UNSUPPORTED",
+                f"{unit.get('unit_id')} 的 speed={speed}，现编辑内核只支持 1x；请先按 1x 归一后再编辑",
+                status=422,
+            )
     remap: Dict[str, list] = {}
     removals: List[Tuple[float, float]] = []
     summary: Dict[str, Any] = {"op": op}
@@ -1209,7 +1235,32 @@ def _match_number_types(old: Any, new: Any) -> Any:
 
 def write_docs(base: Path, docs: Dict[str, Any], *, expected_revision: Optional[str] = None,
                op: str = "edit", summary: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-    """按协议 §5 写回：revision 闸门 → .bak → 原子写 → 编辑日志。只写白名单文件。"""
+    """按协议 §5 写回：revision 闸门 → .bak → 原子写 → 编辑日志。只写白名单文件。
+
+    十轨项目走 ``derive.write_projection``：只改十轨白名单字段，原条目的 jitter/trimmed
+    等字段原样保留；``state.json`` / ``ledger.json`` / ``project.json`` 仍然永不写。
+    """
+    if derive.is_ten_track_project(base):
+        try:
+            # 只把这次真正变化的文档交给投影：避免一次 V01 编辑顺手把 B4 的
+            # type→kind / 属性→preset 规范化写回源文件。
+            baseline = derive.load_six_docs(base)
+            changed_docs = {
+                rel: doc for rel, doc in docs.items() if isinstance(rel, str) and doc != baseline.get(rel)
+            }
+            if not changed_docs:
+                return {"revision": revision_of(base), "changed": []}
+            written = derive.write_projection(
+                base,
+                changed_docs,
+                expected_revision=expected_revision,
+                op=op,
+                summary=summary,
+            )
+        except derive.ContractError as exc:
+            raise EditError(exc.code, exc.message, status=exc.status, **exc.extra) from exc
+        return {"revision": written["revision"], "changed": written["changed"]}
+
     current = revision_of(base)
     if expected_revision and expected_revision != current:
         raise EditError("E_REVISION", "数据已被别处修改（revision 不匹配），请刷新后重试", status=409, revision=current)

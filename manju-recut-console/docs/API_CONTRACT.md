@@ -15,7 +15,7 @@
 |---|---|---|---|---|---|
 | 1 | GET | `/api/health` | 只读 | - | `ok`, `service`, `version`, `data_root`, `read_only`, `deps{tela,mode}`, `tela_process` |
 | 2 | GET | `/api/projects` | 只读 | - | `projects[]`, `data_root` |
-| 3 | GET | `/api/timeline` | 只读 | `project` | `project_id`, `duration_s`, `tracks{v01,kfn,fx,trn,flt,narration,bgm,beat_sfx,slots}`, `counts`, `warnings[]`, `unresolved[]`, `state_colors`, `revision`, `edit{enabled,tracks,ops,writable,forbidden}`, `docs{5 个可编辑文件}` |
+| 3 | GET | `/api/timeline` | 只读 | `project` | `project_id`, `duration_s`, `tracks{v01,kfn,fx,trn,flt,narration,bgm,beat_sfx,slots,sub?}`, `counts`, `warnings[]`, `unresolved[]`, `state_colors`, `revision`, `edit{enabled,tracks,ops,writable,forbidden}`, `docs{5 个可编辑文件}`, `contract{mode,missing,files,has_sub}` |
 | 4 | GET | `/api/bgm/features` | 只读 | `project` | `feature_version`, `bucket_s`, `track_count`, `failed_count`, `tracks[]` |
 | 5 | GET | `/api/bgm/candidates` | 只读 | `project` | `acts[]`（幕级 top-3 + 无音乐基线），无特征时 `note` |
 | 6 | GET | `/api/sfx/place` | 只读 | `project` | `project_id`, `events[]`（A04），`read_only` |
