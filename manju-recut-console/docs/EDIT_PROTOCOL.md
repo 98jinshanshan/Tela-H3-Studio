@@ -38,7 +38,7 @@
 
 | op | 入参 | 语义 | 拒绝（400） |
 |---|---|---|---|
-| `trim` | `unit_id, edge(head/tail), to` | 拖边：head 改 `t0+dur+src_in_s`，tail 改 `dur+src_out_s` | unit 不存在；`to` 非有限数；head `to < 前一段 end - eps`；head `to < t0 - src_in_s`；`dur < min_dur`；tail `to > 后一段 t0 + eps`；已知 `src_dur_s` 时越源尾 |
+| `trim` | `unit_id, edge(head/tail), to` | 拖边：head 改 `t0+dur+src_in_s`，tail 改 `dur+src_out_s`。越界**夹到限位**（前段尾 / 后段头 / 素材余量 / 最短一帧），不报错 | unit 不存在；`to` 非有限数或非数字 |
 | `split` | `unit_id, at` | 在 `at` 切成两段；左段保 `unit_id`，右段用新 id；`src` 连续 | `at` 距两边 < `min_dur`；unit 不存在 |
 | `move` | `unit_id, to` | 改 `t0`，按"覆盖写"处理同轨重叠（被压住的段裁头/裁尾/一分为二） | `to < 0`；unit 不存在；移动后自身 `dur` 不变 |
 | `ripple_delete` | `unit_id` | 删除该段，后面所有段左移其 `dur`（整片抽时间） | V01 会变空；unit 不存在 |

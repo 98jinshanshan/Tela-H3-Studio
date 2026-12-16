@@ -110,8 +110,9 @@ manju-recut-console/
 ├── tests/              133 条 unittest + 31 条前端 node 测试（含只读 mtime、真实子进程、编辑写回、S6/S8 门禁自检）
 ├── data/demo/          演示项目（14 剪段 / 12 镜 / 7 幕 / 3 条 BGM 段）
 ├── third_party/tela_studio/  借用片段（含来源行号）
-└── docs/               ARCHITECTURE / UI_SPEC / S6_CRITERIA / API_CONTRACT / TRACEABILITY /
-                        MONITORING / DEFECT_BACKFLOW / BORROWED / AUDIO_TRACKS / S1_DECISIONS / REAL_ENGINE
+└── docs/               ARCHITECTURE / UI_SPEC / EDIT_PROTOCOL / S6_CRITERIA / API_CONTRACT /
+                        TRACEABILITY / MONITORING / DEFECT_BACKFLOW / BORROWED / AUDIO_TRACKS /
+                        S1_DECISIONS / REAL_ENGINE
 ```
 
 ## 已实现 / 未实现
