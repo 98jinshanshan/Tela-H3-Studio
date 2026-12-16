@@ -12,6 +12,7 @@ from typing import Any, Protocol
 from studio.compilers.media_grid import (
     PIKA_6STEP_KNOTS,
     VALID_SAMPLERS,
+    _infer_is_baked_fast_ckpt,
     _infer_is_fasth3_omni,
     compute_window_for_beats,
     count_h3_windows,
@@ -1418,18 +1419,19 @@ def _validate_l0_l2_l3_common(
                     fix_patch={"step_cache": "off"},
                 )
         elif lora_fam == "lightx2v":
-            if valid_knots or samp_low in ("lcm", "piflow") or (steps > 0 and steps != 8):
+            lx_target = 4 if "4step" in (effective_lora or "").lower() else 8
+            if valid_knots or samp_low in ("lcm", "piflow") or (steps > 0 and steps != lx_target):
                 _add_conflict(
                     conflicts,
                     cid="lightx2v_sampling_conflict",
                     layer="L3",
                     severity="error",
                     hard=False,
-                    message="LightX2V 8 步 LoRA 需配合 `euler + 8 步 + Shift 6/3`（残留手动 Sigmas 会吞掉 Shift 并错配步数）。",
-                    fix_label="一键对齐 LightX2V 8步",
+                    message=f"LightX2V {lx_target} 步 LoRA 需配合 `euler + {lx_target} 步 + Shift 6/3`（残留手动 Sigmas 会吞掉 Shift 并错配步数）。",
+                    fix_label=f"一键对齐 LightX2V {lx_target}步",
                     fix_patch={
                         "sampler": "euler",
-                        "steps": 8,
+                        "steps": lx_target,
                         "knots": "",
                         "shift": "6/3",
                         "cfg": 1.0,
@@ -1447,7 +1449,7 @@ def _validate_l0_l2_l3_common(
                     layer="L3",
                     severity="error",
                     hard=False,
-                    message="LightX2V 8 步蒸馏 LoRA 要求 CFG=1.0，拉高 CFG 会画质崩坏且耗时翻倍。",
+                    message=f"LightX2V {lx_target} 步蒸馏 LoRA 要求 CFG=1.0，拉高 CFG 会画质崩坏且耗时翻倍。",
                     fix_label="CFG 归 1.0",
                     fix_patch={"cfg": 1.0},
                     expert_override=expert_override,
@@ -1459,7 +1461,7 @@ def _validate_l0_l2_l3_common(
                     layer="L3",
                     severity="warn",
                     hard=False,
-                    message="8 步蒸馏流不建议叠加 TeaCache 跳步，易产生闪烁残影。",
+                    message=f"{lx_target} 步蒸馏流不建议叠加 TeaCache 跳步，易产生闪烁残影。",
                     fix_label="关闭 TeaCache",
                     fix_patch={"step_cache": "off"},
                 )
@@ -1488,7 +1490,10 @@ def _validate_l0_l2_l3_common(
                     expert_override=expert_override,
                 )
         elif lora_fam == "none":
-            if samp_low in ("lcm", "piflow"):
+            is_baked_fast = _infer_is_baked_fast_ckpt(effective_ckpt)
+            if samp_low in ("lcm", "piflow") and not (
+                is_baked_fast and samp_low == "lcm" and "pika" in (effective_ckpt or "").lower()
+            ):
                 _add_conflict(
                     conflicts,
                     cid="native_wrong_sampler",
@@ -1500,7 +1505,7 @@ def _validate_l0_l2_l3_common(
                     fix_patch={"sampler": "euler"},
                     expert_override=expert_override,
                 )
-            if not is_omni and ((valid_knots and knot_steps <= 8) or (not valid_knots and 0 < steps < 10)):
+            if not is_omni and not is_baked_fast and ((valid_knots and knot_steps <= 8) or (not valid_knots and 0 < steps < 10)):
                 _add_conflict(
                     conflicts,
                     cid="native_too_few_steps",

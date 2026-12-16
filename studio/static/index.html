@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
 <link rel="alternate icon" href="/favicon.ico" />
-<title>Tela Studio v0.5.2</title>
+<title>Tela Studio v0.5.3</title>
 <script data-theme-init>
 (() => {
   try {
@@ -15,10 +15,10 @@
   } catch {}
 })();
 </script>
-<link rel="stylesheet" href="/static/css/base-layout.css?v=0.5.2" />
-<link rel="stylesheet" href="/static/css/components.css?v=0.5.2" />
-<link rel="stylesheet" href="/static/css/modals-workspaces.css?v=0.5.2" />
-<link rel="stylesheet" href="/static/i18n.css?v=0.5.2" />
+<link rel="stylesheet" href="/static/css/base-layout.css?v=0.5.3" />
+<link rel="stylesheet" href="/static/css/components.css?v=0.5.3" />
+<link rel="stylesheet" href="/static/css/modals-workspaces.css?v=0.5.3" />
+<link rel="stylesheet" href="/static/i18n.css?v=0.5.3" />
 <script data-compat-init>
 (() => {
   if (typeof Object.hasOwn !== 'function') {
@@ -72,7 +72,7 @@
   }
 })();
 </script>
-<script src="/static/i18n.js?v=0.5.2"></script>
+<script src="/static/i18n.js?v=0.5.3"></script>
 </head>
 <body>
 
@@ -80,9 +80,9 @@
 <header class="topbar">
   <div class="top-l">
     <div class="logo">T</div>
-    <span class="brand">Tela Studio <button type="button" class="ver-tag mono" id="verTag" title="检查版本更新与最佳兼容 Tela 引擎" onclick="openModal('updateModal')">v0.5.2</button></span>
+    <span class="brand">Tela Studio <button type="button" class="ver-tag mono" id="verTag" title="检查版本更新与最佳兼容 Tela 引擎" onclick="openModal('updateModal')">v0.5.3</button></span>
     <button type="button" class="upd-pill hidden" id="topUpdPill" title="查看新版本更新详情" onclick="openModal('updateModal')"></button>
-    <button type="button" class="ver-tag official-pill" id="topOfficialBadge" title="查看原作者正版免费声明与防倒卖退款说明" onclick="openOfficialNoticeModal()"><img src="/static/assets/author_avatar.png?v=0.5.2" alt="" class="official-pill-avatar" id="topOfficialAvatar" /><span id="topOfficialBadgeText">免费正版 · panxxpan</span></button>
+    <button type="button" class="ver-tag official-pill" id="topOfficialBadge" title="查看原作者正版免费声明与防倒卖退款说明" onclick="openOfficialNoticeModal()"><img src="/static/assets/author_avatar.png?v=0.5.3" alt="" class="official-pill-avatar" id="topOfficialAvatar" /><span id="topOfficialBadgeText">免费正版 · panxxpan</span></button>
     <div class="language-switch" role="group" aria-label="Language / 语言" data-i18n-skip>
       <button type="button" data-language="zh-CN" lang="zh-CN" title="简体中文" aria-pressed="true" onclick="I18n.setLanguage('zh-CN')">简体</button>
       <span aria-hidden="true">|</span>
@@ -364,15 +364,15 @@
           </div>
           <div id="bSwapLoraWrap">
             <div class="lbl">切换 LoRA（加速 / 风格）</div>
-            <div style="display:flex;gap:8px;align-items:center;">
-              <select id="bSwapLora" onchange="syncSwapField('lora', this.value)" style="flex:1;"></select>
-              <input type="number" id="bSwapLoraStr" class="mono" value="1.0" step="0.1" min="0" max="2.0" style="width:66px;" title="LoRA 强度" oninput="syncSwapField('loraStr', this.value)" />
+            <div style="display:flex;gap:8px;align-items:center;min-width:0;">
+              <select id="bSwapLora" onchange="syncSwapField('lora', this.value)" style="flex:1 1 0%;min-width:0;"></select>
+              <input type="number" id="bSwapLoraStr" class="mono" value="1.0" step="0.1" min="0" max="2.0" style="width:66px;flex-shrink:0;" title="LoRA 强度" oninput="syncSwapField('loraStr', this.value)" />
             </div>
           </div>
         </div>
         <div>
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:5px;">
-            <div class="lbl" style="margin:0;">潜空间二采 (<code class="mono">SelfLift</code> · 默认关闭)</div>
+            <div class="lbl" style="margin:0;"><span>潜空间二采 (<code class="mono">SelfLift</code> · 默认关闭)</span></div>
             <span class="badge b-blue mono" id="bSwapLuRes"></span>
           </div>
           <select id="bSwapLatentUpscaler" onchange="syncLatentUpscale('swap', 'latentUpscaler', this.value)">
@@ -384,7 +384,7 @@
         </div>
         <div>
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:5px;">
-            <div class="lbl" style="margin:0;">生成后像素超分 (<code class="mono">--upscaler</code>)</div>
+            <div class="lbl" style="margin:0;"><span>生成后像素超分 (<code class="mono">--upscaler</code>)</span></div>
             <span class="badge b-blue mono" id="bSwapUpRes"></span>
           </div>
           <select id="bSwapUpscaler" onchange="syncChainedUpscale('swap', 'upscaler', this.value)">
@@ -508,14 +508,20 @@
       <div class="card" id="bVidPromptCard">
         <div class="step-hd">
           <div class="step-t"><span class="step-n">2</span>描述画面与声音</div>
-          <div style="display:flex;gap:5px;">
+          <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
             <button type="button" class="btn btn-sm" onclick="openPromptGuideModal('video')">提示词参考</button>
+            <button type="button" class="btn btn-sm" onclick="insertDialogueTemplate('bVidPrompt')" title="插入说话人台词模板：支持 (S1) says: &lt;d&gt;[Chinese] ...&lt;/d&gt;">+ 台词</button>
             <button class="btn btn-sm" onclick="insertCutSymbol()" title="插入 || 分窗符：仅在需要分段接力生成时使用；不加 || 默认整段一次直出">+ ||</button>
+            <label class="dh-toggle" title="高亮说话人与 &lt;d&gt;...&lt;/d&gt; 台词块"><input type="checkbox" id="bVidDhToggle" checked onchange="toggleDialogueHighlight(this.checked)" /> 台词高亮</label>
             <button type="button" class="btn btn-sm prompt-exp-btn" onclick="openPromptExpand('bVidPrompt','视频分镜提示词')">⤢ 放大</button>
             <button class="btn btn-sm btn-blue" onclick="aiVideoPrompt(this)">AI 帮我写</button>
           </div>
         </div>
-        <textarea id="bVidPrompt" rows="3" placeholder="描述镜头运动、主体动作、环境氛围与想要的声音或台词..." oninput="syncVidField('prompt', this.value)" onblur="captureDraftPrompt('video', this.value)"></textarea>
+        <div class="prompt-highlight-wrap" id="bVidPromptHighlightWrap">
+          <textarea id="bVidPrompt" rows="3" placeholder="描述镜头运动、主体动作、环境氛围与想要的声音或台词（如 (S1) says: &lt;d&gt;[Chinese] 台词&lt;/d&gt;）..." oninput="syncVidField('prompt', this.value)" onblur="captureDraftPrompt('video', this.value)"></textarea>
+          <div class="prompt-highlight" data-i18n-skip aria-hidden="true"><div class="prompt-highlight-inner"></div></div>
+        </div>
+        <div class="dh hidden" id="bVidDialogueHint"></div>
         <details class="ph-fold" data-prompt-kind="video">
           <summary><span class="ph-sum-l">提示词复用 <span class="sub mono ph-cnt"></span></span><button type="button" class="btn btn-sm" style="padding:2px 8px;font-size:11px;" onclick="event.preventDefault();event.stopPropagation();saveCurrentPrompt('video', this)">+ 保存当前</button></summary>
           <div class="ph-body"></div>
@@ -606,14 +612,14 @@
         </div>
         <div>
           <div class="lbl">切换 LoRA（加速 / 自定义风格）</div>
-          <div style="display:flex;gap:8px;align-items:center;">
-            <select id="bVidLora" onchange="syncVidField('lora', this.value)" style="flex:1;"></select>
-            <input type="number" id="bVidLoraStr" class="mono" value="1.0" step="0.1" min="0" max="2.0" style="width:66px;" title="LoRA 强度" oninput="syncVidField('loraStr', this.value)" />
+          <div style="display:flex;gap:8px;align-items:center;min-width:0;">
+            <select id="bVidLora" onchange="syncVidField('lora', this.value)" style="flex:1 1 0%;min-width:0;"></select>
+            <input type="number" id="bVidLoraStr" class="mono" value="1.0" step="0.1" min="0" max="2.0" style="width:66px;flex-shrink:0;" title="LoRA 强度" oninput="syncVidField('loraStr', this.value)" />
           </div>
         </div>
         <div>
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:5px;">
-            <div class="lbl" style="margin:0;">潜空间二采 (<code class="mono">SelfLift</code> · 默认关闭)</div>
+            <div class="lbl" style="margin:0;"><span>潜空间二采 (<code class="mono">SelfLift</code> · 默认关闭)</span></div>
             <span class="badge b-blue mono" id="bVidLuRes"></span>
           </div>
           <select id="bVidLatentUpscaler" onchange="syncLatentUpscale('video', 'latentUpscaler', this.value)">
@@ -625,7 +631,7 @@
         </div>
         <div>
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:5px;">
-            <div class="lbl" style="margin:0;">生成后像素超分 (<code class="mono">--upscaler</code>)</div>
+            <div class="lbl" style="margin:0;"><span>生成后像素超分 (<code class="mono">--upscaler</code>)</span></div>
             <span class="badge b-blue mono" id="bVidUpRes"></span>
           </div>
           <select id="bVidUpscaler" onchange="syncChainedUpscale('video', 'upscaler', this.value)">
@@ -704,26 +710,32 @@
           <span class="sub mono" id="bImgSizePill">1536×2720</span>
         </div>
         <div class="g2">
-          <div>
-            <div class="lbl">画面比例</div>
-            <select id="bImgAspect" onchange="syncImgField('aspect', this.value)">
-              <option value="9:16">9:16 竖屏全身</option>
-              <option value="3:4">3:4 杂志写真</option>
-              <option value="4:3">4:3 复古横版</option>
-              <option value="16:9">16:9 宽幅电影</option>
-              <option value="21:9">21:9 超宽电影</option>
-              <option value="1:1">1:1 方形构图</option>
-              <option value="custom">自定义分辨率 (W×H)...</option>
-            </select>
-          </div>
-          <div>
-            <div class="lbl">清晰度</div>
-            <select id="bImgMp" onchange="syncImgField('mp', this.value)">
-              <option value="4mp">4MP · 2K 超清</option>
-              <option value="8mp">8MP · 4K 精细</option>
-              <option value="16mp">16MP · 5K 海报</option>
-            </select>
-          </div>
+            <div>
+              <div class="lbl">画面比例</div>
+              <select id="bImgAspect" onchange="syncImgField('aspect', this.value)">
+                <option value="9:16">9:16 竖屏全身</option>
+                <option value="3:4">3:4 杂志写真</option>
+                <option value="4:3">4:3 复古横版</option>
+                <option value="16:9">16:9 宽幅电影</option>
+                <option value="21:9">21:9 超宽电影</option>
+                <option value="1:1">1:1 方形构图</option>
+                <option value="source">原图比例（跟随参考图）</option>
+                <option value="custom">自定义分辨率 (W×H)...</option>
+              </select>
+            </div>
+            <div>
+              <div class="lbl">清晰度</div>
+              <select id="bImgMp" onchange="syncImgField('mp', this.value)">
+                <option value="1mp">1MP · 极速草稿</option>
+                <option value="2mp">2MP · 1080p轻量</option>
+                <option value="4mp" selected>4MP · 2K商业精图 (推荐)</option>
+                <option value="6mp">6MP · 3K细腻</option>
+                <option value="8mp">8MP · 4K超清</option>
+                <option value="12mp">12MP · 4.5K精印</option>
+                <option value="16mp">16MP · 5K极限</option>
+                <option value="source">原图像素（跟随参考图）</option>
+              </select>
+            </div>
         </div>
         <div class="g2 hidden" id="bImgCustomSizeRow">
           <div>
@@ -741,13 +753,13 @@
         </div>
         <div>
           <div class="lbl">风格 LoRA（可选）</div>
-          <div style="display:flex;gap:8px;align-items:center;">
-            <select id="bImgLora" onchange="syncImgField('lora', this.value)" style="flex:1;"></select>
-            <input type="number" id="bImgLoraStr" class="mono" value="0.8" step="0.1" min="0" max="2.0" style="width:66px;" title="LoRA 强度" oninput="syncImgField('loraStr', this.value)" />
+          <div style="display:flex;gap:8px;align-items:center;min-width:0;">
+            <select id="bImgLora" onchange="syncImgField('lora', this.value)" style="flex:1 1 0%;min-width:0;"></select>
+            <input type="number" id="bImgLoraStr" class="mono" value="0.8" step="0.1" min="0" max="2.0" style="width:66px;flex-shrink:0;" title="LoRA 强度" oninput="syncImgField('loraStr', this.value)" />
           </div>
         </div>
         <div>
-          <div class="lbl">参考图色彩匹配 (<code class="mono">--color-match</code>)</div>
+          <div class="lbl"><span>参考图色彩匹配 (<code class="mono">--color-match</code>)</span></div>
           <select id="bImgColorMatch" onchange="syncImgField('colorMatch', this.value)">
             <option value="off">关闭（默认原生色彩）</option>
             <option value="reinhard">Reinhard 色彩迁移（对齐首张参考图色调）</option>
@@ -755,7 +767,7 @@
         </div>
         <div>
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:5px;">
-            <div class="lbl" style="margin:0;">生成后直出超分 (<code class="mono">--upscaler</code>)</div>
+            <div class="lbl" style="margin:0;"><span>生成后直出超分 (<code class="mono">--upscaler</code>)</span></div>
             <span class="badge b-blue mono" id="bImgUpRes"></span>
           </div>
           <select id="bImgUpscaler" onchange="syncChainedUpscale('image', 'upscaler', this.value)">
@@ -789,7 +801,7 @@
         </div>
         <div class="g2">
           <div>
-            <div class="lbl">超分引擎 (<code class="mono">--upscaler</code>)</div>
+            <div class="lbl"><span>超分引擎 (<code class="mono">--upscaler</code>)</span></div>
             <select id="bUpEngine" onchange="syncUpscaleField('upscaler', this.value)">
               <option value="relayvsr">RelayVSR ×2 (极速 ~3s · 低显存)</option>
               <option value="relayvsr-x4">RelayVSR ×4 (4倍极速 · v0.5.20+)</option>
@@ -922,7 +934,7 @@
             <div class="recipe-hover-tip" id="recipeHoverTip">💡 鼠标移到上方流派按钮可查看完整参数说明与适用场景；不选流派时可直接在下方手动调参，防呆引擎将自动拦截冲突组合。</div>
             <div class="custom-recipe-row hidden" id="customRecipeWrap">
               <span class="sub" style="white-space:nowrap;color:#1E40AF;font-weight:600;">自定义/导入配方：</span>
-              <select id="customRecipeSel" style="flex:1;padding:5px 8px;font-size:12px;" onchange="if(this.value)applyRecipe(this.value)"></select>
+              <select id="customRecipeSel" style="flex:1 1 0%;min-width:0;padding:5px 8px;font-size:12px;" onchange="if(this.value)applyRecipe(this.value)"></select>
               <button class="btn btn-sm btn-red" onclick="deleteSelectedCustomRecipe()">删除</button>
             </div>
           </div>
@@ -933,8 +945,8 @@
             </div>
             <div>
               <div class="lbl">DiT 精度 &amp; 注意力精度</div>
-              <div style="display:flex;gap:6px;">
-                <select id="pvDitQuant" onchange="markProCustom();schedulePreview()" style="flex:1;">
+              <div style="display:flex;gap:6px;min-width:0;">
+                <select id="pvDitQuant" onchange="markProCustom();schedulePreview()" style="flex:1 1 0%;min-width:0;">
                   <option value="auto">DiT 自动</option>
                   <option value="nvfp4">nvfp4 (50系)</option>
                   <option value="nvfp4a8">nvfp4a8</option>
@@ -942,7 +954,7 @@
                   <option value="int8">int8</option>
                   <option value="bf16">bf16</option>
                 </select>
-                <select id="pvAttnQuant" onchange="markProCustom();schedulePreview()" style="width:104px;">
+                <select id="pvAttnQuant" onchange="markProCustom();schedulePreview()" style="width:104px;flex-shrink:0;">
                   <option value="auto">Attn 自动</option>
                   <option value="fp4">attn=fp4 (50系)</option>
                   <option value="fp8">attn=fp8</option>
@@ -958,9 +970,9 @@
             </div>
             <div>
               <div class="lbl">主 LoRA + 强度</div>
-              <div style="display:flex;gap:6px;">
-                <select id="pvLora" onchange="syncVidField('lora', this.value)" style="flex:1;"></select>
-                <input type="number" id="pvLoraStr" class="mono" value="1.0" step="0.1" min="0" max="2.0" style="width:62px;" oninput="syncVidField('loraStr', this.value)" />
+              <div style="display:flex;gap:6px;min-width:0;">
+                <select id="pvLora" onchange="syncVidField('lora', this.value)" style="flex:1 1 0%;min-width:0;"></select>
+                <input type="number" id="pvLoraStr" class="mono" value="1.0" step="0.1" min="0" max="2.0" style="width:62px;flex-shrink:0;" oninput="syncVidField('loraStr', this.value)" />
               </div>
             </div>
           </div>
@@ -969,9 +981,9 @@
             <div class="g2" style="margin-top:9px;">
               <div>
                 <div class="lbl">副 LoRA + 强度</div>
-                <div style="display:flex;gap:6px;">
-                  <select id="pvLora2" onchange="markProCustom();schedulePreview()" style="flex:1;"></select>
-                  <input type="number" id="pvLora2Str" class="mono" value="0.8" step="0.1" min="0" max="2.0" style="width:58px;" oninput="markProCustom();schedulePreview()" />
+                <div style="display:flex;gap:6px;min-width:0;">
+                  <select id="pvLora2" onchange="markProCustom();schedulePreview()" style="flex:1 1 0%;min-width:0;"></select>
+                  <input type="number" id="pvLora2Str" class="mono" value="0.8" step="0.1" min="0" max="2.0" style="width:58px;flex-shrink:0;" oninput="markProCustom();schedulePreview()" />
                 </div>
               </div>
               <div>
@@ -1163,8 +1175,12 @@
             </div>
           </details>
           <div id="pVidPromptWrap">
-            <div class="lbl" style="gap:8px;flex-wrap:wrap;"><span>正向提示词</span><div style="display:flex;gap:8px;align-items:center;"><button type="button" class="btn btn-sm prompt-exp-btn" onclick="openPromptExpand('pVidPrompt','正向提示词（专业工作台）')">⤢ 放大</button><label style="font-weight:400;display:flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="pvKeepRaw" checked /> 保持原剧本纯净（不自动拼接英文前缀）</label></div></div>
-            <textarea id="pVidPrompt" rows="4" placeholder="支持中文精细分镜脚本、|| 切镜符或官方 H3 英文三段/六段式..." oninput="syncVidField('prompt', this.value)" onblur="captureDraftPrompt('video', this.value)"></textarea>
+            <div class="lbl" style="gap:8px;flex-wrap:wrap;"><span>正向提示词</span><div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;"><button type="button" class="btn btn-sm" onclick="insertDialogueTemplate('pVidPrompt')" title="插入说话人台词模板：支持 (S1) says: &lt;d&gt;[Chinese] ...&lt;/d&gt;">+ 台词</button><label class="dh-toggle" title="高亮说话人与 &lt;d&gt;...&lt;/d&gt; 台词块"><input type="checkbox" id="pVidDhToggle" checked onchange="toggleDialogueHighlight(this.checked)" /> 台词高亮</label><button type="button" class="btn btn-sm prompt-exp-btn" onclick="openPromptExpand('pVidPrompt','正向提示词（专业工作台）')">⤢ 放大</button><label style="font-weight:400;display:flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="pvKeepRaw" checked /> 保持原剧本纯净（不自动拼接英文前缀）</label></div></div>
+            <div class="prompt-highlight-wrap" id="pVidPromptHighlightWrap">
+              <textarea id="pVidPrompt" rows="4" placeholder="支持中文精细分镜脚本、|| 切镜符、台词 (S1) says: &lt;d&gt;[Chinese] ...&lt;/d&gt; 或官方 H3 英文三段/六段式..." oninput="syncVidField('prompt', this.value)" onblur="captureDraftPrompt('video', this.value)"></textarea>
+              <div class="prompt-highlight" data-i18n-skip aria-hidden="true"><div class="prompt-highlight-inner"></div></div>
+            </div>
+            <div class="dh hidden" id="pVidDialogueHint"></div>
             <details class="ph-fold" data-prompt-kind="video">
               <summary><span class="ph-sum-l">提示词复用 <span class="sub mono ph-cnt"></span></span><button type="button" class="btn btn-sm" style="padding:2px 8px;font-size:11px;" onclick="event.preventDefault();event.stopPropagation();saveCurrentPrompt('video', this)">+ 保存当前</button></summary>
               <div class="ph-body"></div>
@@ -1275,8 +1291,8 @@
             </div>
             <div>
               <div class="lbl">窗口融合 / RoPE</div>
-              <div style="display:flex;gap:6px;">
-                <select id="pvWinBlend" onchange="updateCli()" style="flex:1;">
+              <div style="display:flex;gap:6px;min-width:0;">
+                <select id="pvWinBlend" onchange="updateCli()" style="flex:1 1 0%;min-width:0;">
                   <option value="auto">blend: auto</option>
                   <option value="warmup">warmup (无缝预热·首推)</option>
                   <option value="warmup:4:5">warmup:4:5 (4步预热)</option>
@@ -1284,7 +1300,7 @@
                   <option value="pin:full">pin:full</option>
                   <option value="average">average (金字塔平均)</option>
                 </select>
-                <select id="pvWinRope" onchange="updateCli()" style="width:94px;">
+                <select id="pvWinRope" onchange="updateCli()" style="width:94px;flex-shrink:0;">
                   <option value="local">local</option>
                   <option value="global">global</option>
                 </select>
@@ -1637,9 +1653,9 @@
             </div>
             <div id="psLoraWrap">
               <div class="lbl">加速 / 风格 LoRA + 强度</div>
-              <div style="display:flex;gap:6px;">
-                <select id="psLora" onchange="syncSwapField('lora', this.value)" style="flex:1;"></select>
-                <input type="number" id="psLoraStr" class="mono" value="1.0" step="0.1" min="0" max="2.0" style="width:62px;" oninput="syncSwapField('loraStr', this.value)" />
+              <div style="display:flex;gap:6px;min-width:0;">
+                <select id="psLora" onchange="syncSwapField('lora', this.value)" style="flex:1 1 0%;min-width:0;"></select>
+                <input type="number" id="psLoraStr" class="mono" value="1.0" step="0.1" min="0" max="2.0" style="width:62px;flex-shrink:0;" oninput="syncSwapField('loraStr', this.value)" />
               </div>
               <div style="margin-top:6px;">
                 <div class="lbl"><span>附加 LoRA (不限数量)</span><button type="button" class="btn btn-sm" onclick="addExtraLora('swap')">+ 添加 LoRA</button></div>
@@ -2193,9 +2209,9 @@
             </div>
             <div>
               <div class="lbl">风格 LoRA + 强度</div>
-              <div style="display:flex;gap:6px;">
-                <select id="piLora" onchange="syncImgField('lora', this.value)" style="flex:1;"></select>
-                <input type="number" id="piLoraStr" class="mono" value="0.8" step="0.1" min="0" max="2.0" style="width:62px;" oninput="syncImgField('loraStr', this.value)" />
+              <div style="display:flex;gap:6px;min-width:0;">
+                <select id="piLora" onchange="syncImgField('lora', this.value)" style="flex:1 1 0%;min-width:0;"></select>
+                <input type="number" id="piLoraStr" class="mono" value="0.8" step="0.1" min="0" max="2.0" style="width:62px;flex-shrink:0;" oninput="syncImgField('loraStr', this.value)" />
               </div>
             </div>
           </div>
@@ -2285,15 +2301,21 @@
                 <option value="16:9">16:9 宽幅</option>
                 <option value="21:9">21:9 超宽</option>
                 <option value="1:1">1:1 方形</option>
+                <option value="source">原图比例（跟随参考图）</option>
                 <option value="custom">自定义分辨率 (W×H)...</option>
               </select>
             </div>
             <div>
               <div class="lbl">像素级别</div>
               <select id="pImgMp" onchange="syncImgField('mp', this.value)">
-                <option value="4mp">4MP · 2K</option>
-                <option value="8mp">8MP · 4K</option>
-                <option value="16mp">16MP · 5K</option>
+                <option value="1mp">1MP · 极速草稿</option>
+                <option value="2mp">2MP · 1080p轻量</option>
+                <option value="4mp" selected>4MP · 2K商业精图 (推荐)</option>
+                <option value="6mp">6MP · 3K细腻</option>
+                <option value="8mp">8MP · 4K超清</option>
+                <option value="12mp">12MP · 4.5K精印</option>
+                <option value="16mp">16MP · 5K极限</option>
+                <option value="source">原图像素（跟随参考图）</option>
               </select>
             </div>
             <div>
@@ -2353,7 +2375,7 @@
             <div><div class="lbl">附加 CLI 参数</div><input type="text" class="mono" id="piExtra" placeholder="可选" oninput="updateCli()" /></div>
           </div>
           <div>
-            <div class="lbl">参考图色彩匹配 (<code class="mono">--color-match</code>)</div>
+            <div class="lbl"><span>参考图色彩匹配 (<code class="mono">--color-match</code>)</span></div>
             <select id="piColorMatch" onchange="syncImgField('colorMatch', this.value)">
               <option value="off">关闭（默认原生色彩）</option>
               <option value="reinhard">Reinhard 色彩迁移（对齐首张参考图色调）</option>
@@ -2445,7 +2467,7 @@
           </div>
           <div class="g3">
             <div>
-              <div class="lbl">超分模型 (<code class="mono">--upscaler</code>)</div>
+              <div class="lbl"><span>超分模型 (<code class="mono">--upscaler</code>)</span></div>
               <select id="puEngine" onchange="syncUpscaleField('upscaler', this.value)">
                 <option value="relayvsr">RelayVSR ×2 (极速 ~3s)</option>
                 <option value="relayvsr-x4">RelayVSR ×4 (4倍极速 · v0.5.20+)</option>
@@ -2766,8 +2788,85 @@
         <div class="sub">支持独立超分任何本地视频/照片，或从画廊一键发送成片继续 2×/4× 放大</div>
       </div>
       <div id="stUpMedia" class="stage-media-wrap hidden" style="background:var(--soft);padding:12px;">
-        <img id="imgUpOut" class="hidden" style="cursor:zoom-in;border-radius:8px;" onclick="window.open(this.src,'_blank')" />
+        <img id="imgUpOut" class="hidden" style="cursor:zoom-in;border-radius:8px;" onclick="previewBySrc(this.src, document.getElementById('stUpMeta')?.textContent || '高清超分成片')" />
         <video id="vidUpOut" class="hidden" controls playsinline></video>
+        <div id="up-cmp-box" class="hidden" style="width:100%;">
+          <div style="display:flex;justify-content:center;margin-bottom:8px;">
+            <div class="seg" style="padding:2px;">
+              <button type="button" class="seg-item active" id="upm-side" style="padding:3px 9px;font-size:12px;" onclick="setUpscaleStage('side')">并排对比</button>
+              <button type="button" class="seg-item" id="upm-curt" style="padding:3px 9px;font-size:12px;" onclick="setUpscaleStage('curtain')">拖拽卷帘</button>
+              <button type="button" class="seg-item" id="upm-xray" style="padding:3px 9px;font-size:12px;" onclick="setUpscaleStage('xray')">透视对比</button>
+            </div>
+          </div>
+          <div class="compare-split" id="up-side-box">
+            <div class="compare-pane">
+              <span class="cap-pill">超分前</span>
+              <img id="imgUpSideOrig" class="hidden" alt="超分前原图" style="cursor:zoom-in;" onclick="previewBySrc(this.src, '超分前原图')" />
+              <video id="vidUpSideOrig" class="hidden" controls loop playsinline></video>
+            </div>
+            <div class="compare-pane">
+              <span class="cap-pill" style="background:rgba(37,99,235,0.85);">超分后</span>
+              <img id="imgUpSideOut" class="hidden" alt="超分后成片" style="cursor:zoom-in;" onclick="previewBySrc(this.src, '超分后成片')" />
+              <video id="vidUpSideOut" class="hidden" controls loop playsinline></video>
+            </div>
+          </div>
+          <div class="curtain-box hidden" id="up-curt-box" onmousemove="dragUpCurt(event)" ontouchmove="dragUpCurt(event)">
+            <div class="curtain-layer">
+              <span class="cap-pill">超分前</span>
+              <img id="imgUpCurtOrig" class="hidden" alt="超分前原图" />
+              <video id="vidUpCurtOrig" class="hidden" muted loop playsinline></video>
+            </div>
+            <div class="curtain-layer curtain-top" id="upCurtTop">
+              <span class="cap-pill" style="left:auto;right:10px;background:rgba(37,99,235,0.85);">超分后</span>
+              <img id="imgUpCurtOut" class="hidden" alt="超分后成片" />
+              <video id="vidUpCurtOut" class="hidden" controls disablePictureInPicture loop playsinline></video>
+            </div>
+            <div class="curtain-line" id="upCurtLine"><div class="curtain-knob">↔</div></div>
+            <div class="swap-native-overlay-btns" onmousemove="event.stopPropagation()">
+              <button type="button" class="swap-ctrl-ico" onclick="toggleUpscaleFullscreen()" title="全屏 / 退出全屏">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="hidden" id="up-xray-box">
+            <div class="xray-box">
+              <span class="cap-pill">超分前 <span class="mono" data-i18n-skip id="upXrayOrigCap">100%</span></span>
+              <span class="cap-pill" style="left:auto;right:10px;background:rgba(37,99,235,0.85);">超分后 <span class="mono" data-i18n-skip id="upXrayOutCap">50%</span></span>
+              <div class="xray-layer">
+                <img id="imgUpXrayOrig" class="hidden" alt="超分前原图" style="opacity:1;" />
+                <video id="vidUpXrayOrig" class="hidden" muted loop playsinline style="opacity:1;"></video>
+              </div>
+              <div class="xray-layer">
+                <img id="imgUpXrayOut" class="hidden" alt="超分后成片" style="opacity:0.5;" />
+                <video id="vidUpXrayOut" class="hidden" controls disablePictureInPicture loop playsinline style="opacity:0.5;pointer-events:auto;"></video>
+              </div>
+              <div class="swap-native-overlay-btns">
+                <button type="button" class="swap-ctrl-ico" onclick="toggleUpscaleFullscreen()" title="全屏 / 退出全屏">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="xray-ctrls">
+              <div class="xray-slider-row">
+                <span style="font-weight:600;white-space:nowrap;">超分前透明度</span>
+                <input type="range" id="upXrayOrigRange" min="0" max="100" value="100" oninput="updateUpXrayOpacity(this)" onchange="updateUpXrayOpacity(this)" />
+                <span class="mono" data-i18n-skip id="upXrayOrigVal" style="width:36px;text-align:right;">100%</span>
+                <button type="button" class="btn btn-sm" style="padding:2px 7px;font-size:11px;" onclick="resetUpXrayOpacity('orig', this)">重置</button>
+              </div>
+              <div class="xray-slider-row">
+                <span style="font-weight:600;color:var(--blue);white-space:nowrap;">超分后透明度</span>
+                <input type="range" id="upXrayOutRange" min="0" max="100" value="50" oninput="updateUpXrayOpacity(this)" onchange="updateUpXrayOpacity(this)" />
+                <span class="mono" data-i18n-skip id="upXrayOutVal" style="width:36px;text-align:right;color:var(--blue);">50%</span>
+                <button type="button" class="btn btn-sm" style="padding:2px 7px;font-size:11px;" onclick="resetUpXrayOpacity('out', this)">重置</button>
+              </div>
+            </div>
+          </div>
+          <div id="upSyncVidBtns" class="hidden" style="display:flex;justify-content:center;gap:8px;margin-top:8px;">
+            <button type="button" class="btn btn-sm" onclick="syncPlayUpscale(true)">同步播放</button>
+            <button type="button" class="btn btn-sm" onclick="syncPlayUpscale(false)">同步暂停</button>
+            <button type="button" class="btn btn-sm" onclick="syncResetUpscale()">归零对齐</button>
+          </div>
+        </div>
       </div>
       <details class="fold stage-params-fold hidden" id="stParamsFold-upscale">
         <summary><span>生成参数</span><span class="sub mono" id="stParamsBrief-upscale"></span></summary>
@@ -2910,13 +3009,13 @@
           <!-- Local Quantizer -->
           <div style="border-top:1px solid var(--line);padding-top:11px;display:flex;flex-direction:column;gap:8px;">
             <div class="lbl" style="margin:0;"><span>本机 INT4 / NVFP4 压制（支持 DiT 主模型与 27G 文本编码器）</span></div>
-            <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center;">
-              <select id="quantSrcSel" style="flex:2;min-width:200px;background:var(--surface);"></select>
-              <select id="quantFmtSel" style="width:110px;background:var(--surface);">
+            <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center;min-width:0;">
+              <select id="quantSrcSel" style="flex:2 1 180px;min-width:0;background:var(--surface);"></select>
+              <select id="quantFmtSel" style="width:110px;flex-shrink:0;background:var(--surface);">
                 <option value="int4">INT4 (通用)</option>
                 <option value="nvfp4">NVFP4 (50系)</option>
               </select>
-              <button class="btn btn-sm btn-blue" onclick="runLocalQuantize()">开始本机压制</button>
+              <button class="btn btn-sm btn-blue" style="flex-shrink:0;" onclick="runLocalQuantize()">开始本机压制</button>
             </div>
           </div>
         </div>
@@ -3280,14 +3379,14 @@
       <!-- Tab 5: About Tela Studio -->
       <div class="cfg-pane hidden" id="cfgPane-about">
         <div class="official-profile-card">
-          <img src="/static/assets/author_avatar.png?v=0.5.2" alt="Shawll (panxxpan)" class="official-avatar" id="aboutAuthorAvatar" data-i18n-skip />
+          <img src="/static/assets/author_avatar.png?v=0.5.3" alt="Shawll (panxxpan)" class="official-avatar" id="aboutAuthorAvatar" data-i18n-skip />
           <div class="official-profile-main">
             <div class="official-profile-head">
               <strong class="mono official-author-name" id="aboutAuthorName" data-i18n-skip>Shawll (panxxpan)</strong>
               <span class="badge b-blue">原作者 · 永久免费开源</span>
             </div>
             <div class="about-ver-row">
-              <span class="mono sub" id="aboutVerLine" data-i18n-skip>Tela Studio v0.5.2 · Best Engine: tela v0.5.22</span>
+              <span class="mono sub" id="aboutVerLine" data-i18n-skip>Tela Studio v0.5.3 · Best Engine: tela v0.5.22</span>
               <span class="badge b-green" id="aboutIntegrityBadge">✓ 校验通过</span>
             </div>
             <div class="official-social-links">
@@ -3456,7 +3555,7 @@
           <button type="button" class="btn btn-sm" id="btnCheckUpdate" onclick="checkStudioUpdate(true)">立即检查</button>
         </div>
         <div class="upd-ver-row">
-          <span>当前版本 <code class="mono" id="updCurVer" data-i18n-skip>v0.5.2</code></span>
+          <span>当前版本 <code class="mono" id="updCurVer" data-i18n-skip>v0.5.3</code></span>
           <span>最新版本 <code class="mono" id="updLatVer" data-i18n-skip>--</code></span>
           <span class="sub mono" id="updCheckTime"></span>
         </div>
@@ -3780,7 +3879,7 @@
     </div>
     <div class="modal-b" style="gap:12px;">
       <div class="official-profile-card">
-        <img src="/static/assets/author_avatar.png?v=0.5.2" alt="Shawll (panxxpan)" class="official-avatar" id="officialAuthorAvatar" data-i18n-skip />
+        <img src="/static/assets/author_avatar.png?v=0.5.3" alt="Shawll (panxxpan)" class="official-avatar" id="officialAuthorAvatar" data-i18n-skip />
         <div class="official-profile-main">
           <div class="official-profile-head">
             <strong class="mono official-author-name" id="officialAuthorName" data-i18n-skip>Shawll (panxxpan)</strong>
@@ -3849,7 +3948,7 @@
 
       <div class="alarm-refund-card">
         <div class="alarm-author-row">
-          <img src="/static/assets/author_avatar.png?v=0.5.2" alt="Shawll (panxxpan)" class="alarm-avatar" id="alarmAuthorAvatar" data-i18n-skip />
+          <img src="/static/assets/author_avatar.png?v=0.5.3" alt="Shawll (panxxpan)" class="alarm-avatar" id="alarmAuthorAvatar" data-i18n-skip />
           <div class="alarm-author-meta">
             <div>本软件 Tela Studio 由原作者 <strong class="mono" data-i18n-skip>Shawll (panxxpan)</strong> 永久免费开源发布</div>
             <div class="official-social-links">
@@ -3897,10 +3996,17 @@
 <!-- Reference Image Lightbox -->
 <div class="lightbox" id="imgLightbox" onclick="closePreview()">
   <div class="lb-inner" onclick="event.stopPropagation()">
-    <img id="imgLightboxImg" alt="" />
+    <div class="lb-stage" id="imgLightboxStage" title="滚轮缩放 · 左键拖拽平移 · 双击 1:1 / 2× 切换">
+      <img id="imgLightboxImg" alt="" />
+    </div>
     <div class="lb-bar">
-      <span class="mono" id="imgLightboxName" data-i18n-skip style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
-      <button type="button" class="btn btn-sm" onclick="closePreview()" data-i18n-key="action.close">关闭</button>
+      <span class="mono" id="imgLightboxName" data-i18n-skip style="min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
+      <div class="lb-ops">
+        <button type="button" class="btn btn-sm" onclick="lbZoomBy(1/1.25)" title="缩小">-</button>
+        <button type="button" class="btn btn-sm mono" id="imgLightboxZoomLbl" data-i18n-skip onclick="lbResetZoom()" title="重置 1:1 居中">1:1</button>
+        <button type="button" class="btn btn-sm" onclick="lbZoomBy(1.25)" title="放大">+</button>
+        <button type="button" class="btn btn-sm" onclick="closePreview()" data-i18n-key="action.close">关闭</button>
+      </div>
     </div>
   </div>
 </div>
@@ -3923,6 +4029,6 @@
   }
 }
 </script>
-<script type="module" src="/static/js/main.js?v=0.5.2"></script>
+<script type="module" src="/static/js/main.js?v=0.5.3"></script>
 </body>
 </html>

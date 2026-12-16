@@ -26,6 +26,7 @@ from studio.services.comfy_llm import (
     _execute_h3_skill_chat,
     _extract_llm_content,
     _frame_label_font,
+    _image_caption_language_rule,
     _image_to_data_uri,
     _inline_phrase,
     _is_within,
@@ -114,6 +115,7 @@ from studio.services.media_gallery import (
     _THUMB_KEY_LOCKS,
     _THUMB_LOCKS_GUARD,
     _UPLOAD_INDEX_LOCK,
+    _UPSCALE_SOURCE_EXTS,
     _collect_active_queue_paths,
     _color_match_image,
     _cpu_percent,
@@ -153,6 +155,7 @@ from studio.services.media_gallery import (
     list_gallery_items,
     toggle_gallery_star_service,
     upload_media_file,
+    upscale_source_file,
 )
 from studio.services.model_env_ops import (
     FFMPEG_FULL_WINDOWS_SOURCES,
@@ -226,6 +229,7 @@ __all__ = [
     "_THUMB_KEY_LOCKS",
     "_THUMB_LOCKS_GUARD",
     "_UPLOAD_INDEX_LOCK",
+    "_UPSCALE_SOURCE_EXTS",
     "_VISION_MODEL_HINT",
     "_auto_quant_dst_name",
     "_broadcast_queue_change",
@@ -261,6 +265,7 @@ __all__ = [
     "_get_doc_for_enqueue",
     "_gpu_live",
     "_history_elapsed_lookup",
+    "_image_caption_language_rule",
     "_image_to_data_uri",
     "_inline_phrase",
     "_is_complete_prompt",
@@ -373,4 +378,5 @@ __all__ = [
     "start_quantize_service",
     "toggle_gallery_star_service",
     "upload_media_file",
+    "upscale_source_file",
 ]

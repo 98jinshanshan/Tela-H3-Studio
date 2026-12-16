@@ -6,6 +6,26 @@ All notable changes to **Tela Studio** are documented in this file.
 
 ---
 
+## v0.5.3 (2026-12-16)
+
+### Prompt `@` Autocomplete, Global Layout Hardening & Community PR/Issue Integrations
+- **Prompt `@` Autocomplete Overhaul & Lightbox Layering**:
+  - Fixed active-focus `<Picture N>` insertion failures when clicking autocomplete entries, and raised `.ref-pop` (`z-index: 115`) and lightbox (`z-index: 125`) stacking levels.
+  - Added `@` autocomplete to the Expand Prompt modal (`#promptExpandModal`) and Storyboard per-shot cards (`data-shot-idx`), enabled full-width `＠` trigger detection, and added context labels for `inpaint` canvas, `extend` video, `dub`, and Swap references.
+- **Long LoRA Name Flex Overflow Fix & Global Grid Hardening**:
+  - Fixed long filenames in extra/main LoRA selectors squeezing adjacent strength inputs and delete buttons out of bounds, and hardened `.ss-wrap` and `.g2/.g3/.g4` grid containers against horizontal overflow.
+- **`1MP–16MP` Image Resolution Ladder + Source Aspect / Pixels Follow-Reference ([PR #56](https://github.com/panxxpan/Tela-H3-Studio/pull/56), thanks [@fivemz](https://github.com/fivemz))**:
+  - Added full `1mp` / `2mp` / `4mp` / `6mp` / `8mp` / `12mp` / `16mp` presets (42 32px-aligned tiers) plus `source` aspect/pixel follow-reference with exact output downscaling to source dimensions (with L1 preflight guard when no reference image is uploaded).
+- **Hybrid Base & `ref2v_turbo` LoRA Detection + Built-in Turbo 6-Step Direct Run ([PR #63](https://github.com/panxxpan/Tela-H3-Studio/pull/63) / [Issue #61](https://github.com/panxxpan/Tela-H3-Studio/issues/61), [Issue #64](https://github.com/panxxpan/Tela-H3-Studio/issues/64), thanks [@jqiris](https://github.com/jqiris), [@kumo-31](https://github.com/kumo-31))**:
+  - Fixed `hybrid (fl2va+ref2va)` checkpoints with `lora=auto` falling back to 25 steps and `ref2v_turbo_8step/4step` accelerator LoRA recognition.
+  - Allowed built-in `Turbo` / `6step` / `4step` / `distill` checkpoints to run low-step passes without external LoRAs without being blocked by L3 guards.
+- **Upscale Source/Result Compare & Lightbox Zoom, Dialogue Highlighting, Image Caption Language Sync, Steps/Elapsed Readout & Model Manager Highlight ([PR #54](https://github.com/panxxpan/Tela-H3-Studio/pull/54), [#55](https://github.com/panxxpan/Tela-H3-Studio/pull/55), [#57](https://github.com/panxxpan/Tela-H3-Studio/pull/57), [#58](https://github.com/panxxpan/Tela-H3-Studio/pull/58), [#59](https://github.com/panxxpan/Tela-H3-Studio/pull/59), thanks [@fivemz](https://github.com/fivemz))**:
+  - Added Side-by-Side / Curtain / Onion-Skin before/after comparison on the Upscale stage plus scroll-to-zoom, drag-to-pan, and double-click `1:1 / 2×` lightbox controls.
+  - Added `+ Dialogue` template insertion, `(S1) says: <d>` syntax highlighting, and unclosed-tag / language-tag / character-budget hints in Video prompts.
+  - Aligned H3-Image AI caption/polish output language with the active UI locale, exposed steps and elapsed duration in stage metadata, and added click-to-highlight dependency navigation into Model Manager.
+
+---
+
 ## v0.5.2 (2026-12-16)
 
 ### Full `sfumato-ai/tela v0.5.22` Engine Adaptation (`BEST_TELA_VERSION = "0.5.22"`)

@@ -159,6 +159,7 @@ export function _applyPromptExpandValue(val) {
     if (tid === 'bVidPrompt' || tid === 'pVidPrompt') globalThis.syncVidField?.('prompt', val);
     else if (tid === 'bImgPrompt' || tid === 'pImgPrompt') globalThis.syncImgField?.('prompt', val);
     else if (tid === 'bSwapEditPrompt' || tid === 'pSwapCustomPrompt') globalThis.syncSwapField?.('customPrompt', val);
+    else if (tid === 'bSwapSceneNote' || tid === 'pSwapSceneNote') globalThis.syncSwapField?.('sceneNote', val);
     else {
       try {
         if (typeof store._promptExpandTarget.dispatchEvent === 'function' && typeof Event === 'function') {
@@ -275,6 +276,25 @@ export function onSettingsGpuChange(rawVal) {
 }
 
 export function openModelsModal() { openModal('modelsModal'); }
+export function openModelsHighlight(pkgId = '') {
+  if (pkgId && store.mgrPkgs && typeof store.mgrPkgs.add === 'function') {
+    store.mgrPkgs.add(pkgId);
+  }
+  openModal('modelsModal');
+  if (!pkgId) return;
+  const flash = () => {
+    const card = document.querySelector?.(`#mgrPkgGrid .pkg[data-pkg="${pkgId}"]`);
+    if (!card) return;
+    try { card.scrollIntoView?.({ behavior: 'smooth', block: 'center' }); } catch {}
+    card.classList?.remove?.('pkg-hl');
+    try { void card.offsetWidth; } catch {}
+    card.classList?.add?.('pkg-hl');
+    const t = setTimeout(() => { card.classList?.remove?.('pkg-hl'); }, 2600);
+    t?.unref?.();
+  };
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => setTimeout(flash, 30));
+  else flash();
+}
 export function closeModelsModal() { closeModal('modelsModal'); }
 export function openComfyModal() { openModal('comfyModal'); }
 
@@ -462,7 +482,7 @@ export function renderModelManager() {
     const allInst = pkgIds.every(id => catById[id]?.installed);
     const missGb = pkgIds.reduce((a, id) => a + (catById[id]?.installed ? 0 : (catById[id]?.size_gb || 0)), 0);
     return `
-      <div class="pkg ${on ? 'on' : ''}" onclick="togglePkg('${p.id}')">
+      <div class="pkg ${on ? 'on' : ''}" data-pkg="${p.id}" onclick="togglePkg('${p.id}')">
         <div style="display:flex;justify-content:space-between;align-items:center;">
           <strong style="font-size:13.5px;">${p.title}</strong>
           <span class="badge ${allInst ? 'b-green' : (on ? 'b-blue' : '')}">${allInst ? '文件已齐' : (on ? '已选' : '未选')}</span>
@@ -976,7 +996,7 @@ export function fillSettingsModal() {
   if (mirrorEl) mirrorEl.value = c.update_mirror || '';
   const aboutVerEl = document.getElementById('aboutVerLine');
   if (aboutVerEl) {
-    const stVer = store.appStatus?.version || '0.5.2';
+    const stVer = store.appStatus?.version || '0.5.3';
     const bestTela = store.appStatus?.update?.tela_compat?.best_version || store.updateInfo?.tela_compat?.best_version || '0.5.22';
     aboutVerEl.textContent = `Tela Studio v${stVer} · Best Engine: tela v${bestTela}`;
   }
@@ -1203,7 +1223,7 @@ export function syncUpdateMetaFromStatus() {
     store.updateInfo = {
       ok: null,
       status: 'idle',
-      current_version: u.current_version || store.appStatus.version || '0.5.2',
+      current_version: u.current_version || store.appStatus.version || '0.5.3',
       latest_version: '',
       update_available: false,
       git_managed: !!u.git_managed,
@@ -1255,7 +1275,7 @@ export function openUpdateModal() { openModal('updateModal'); }
 export function renderUpdateModal() {
   const info = store.updateInfo || {};
   const localMeta = store.appStatus?.update || {};
-  const curVer = info.current_version || localMeta.current_version || store.appStatus?.version || '0.5.2';
+  const curVer = info.current_version || localMeta.current_version || store.appStatus?.version || '0.5.3';
   const latVer = info.latest_version || '';
   const avail = !!info.update_available;
   const skipped = !!info.skipped;
@@ -1520,6 +1540,7 @@ registerActions({
   onSwitchGpuDevice,
   onSettingsGpuChange,
   openModelsModal,
+  openModelsHighlight,
   closeModelsModal,
   openComfyModal,
   renderModelManager,

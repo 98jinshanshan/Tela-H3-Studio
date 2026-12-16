@@ -335,7 +335,7 @@ class LicenseAndIntegrityGuardTests(unittest.TestCase):
     def test_status_endpoints_403_task_gate_and_worker_abort(self):
         client = TestClient(studio_app.app)
         st = client.get("/api/status").json()
-        self.assertEqual(st["version"], "0.5.2")
+        self.assertEqual(st["version"], "0.5.3")
         self.assertEqual(st["boot_id"], integrity_guard.BOOT_ID)
         self.assertEqual(st["official_notice"]["repo"], "panxxpan/Tela-H3-Studio")
         self.assertIn("sponsor_qr_url", st)
@@ -448,7 +448,7 @@ class LicenseAndIntegrityGuardTests(unittest.TestCase):
 
 class Tela0522EngineAdaptationTests(unittest.TestCase):
     def test_v0522_capabilities_and_cli_probe(self):
-        self.assertEqual(studio_app.STUDIO_VERSION, "0.5.2")
+        self.assertEqual(studio_app.STUDIO_VERSION, "0.5.3")
         self.assertEqual(studio_app.BEST_TELA_VERSION, "0.5.22")
 
         caps_21 = studio_app.compute_tela_capabilities("0.5.21", probe_cli=False)

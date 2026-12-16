@@ -33,10 +33,12 @@ from studio.compilers.media_grid import (
     seconds_to_h3_frames,
 )
 from studio.compilers.pipelines import (
+    _step_desc_from_cmd,
     compile_image_plan,
     compile_swap_plan,
     compile_upscale_plan,
     compile_video_plan,
+    resolve_image_render_size,
 )
 from studio.compilers.specs_features import (
     _format_ref_spec_with_modifiers,
@@ -587,7 +589,7 @@ def _worker_gen_image(
     _enforce_worker_integrity()
     doc = app_attr("_refresh_doc_if_queued_stale", _refresh_doc_if_queued_stale)(cfg, doc)
     run_req, actual_seed, orig_seed = _prepare_worker_seed(req, requested_seed)
-    size = resolve_image_size(req.aspect, req.megapixels, req.size)
+    size, _, _ = app_attr("resolve_image_render_size", resolve_image_render_size)(run_req)
     ts = datetime.datetime.now().strftime("%m%d_%H%M%S")
     auto_name = f"img_{ts}_{size}.png"
     out_path, out_rel, out_url = _resolve_worker_output_target("images", req.out_name, auto_name, ".png")
@@ -628,6 +630,7 @@ def _worker_gen_image(
 
     tasks = app_attr("TASKS", None)
     eff = plan["effective"]
+    size = str(eff.get("size") or size)
     final_ckpt = eff["checkpoint"]
     final_lora = eff["lora"]
     is_h3_img = "image" in final_ckpt.lower()
@@ -652,9 +655,34 @@ def _worker_gen_image(
             if tasks is not None:
                 tasks.log(f"已应用源图色彩还原 ({cm_mode})。")
 
+    resized_to_source = False
+    src_sz_str = str(eff.get("source_size") or "")
+    if eff.get("resize_back_to_source") and src_sz_str and out_path.is_file():
+        try:
+            sw, sh = [int(x) for x in src_sz_str.lower().split("x", 1)]
+            if sw > 0 and sh > 0:
+                from PIL import Image
+
+                resampling = getattr(getattr(Image, "Resampling", Image), "LANCZOS", Image.LANCZOS)
+                with Image.open(out_path) as im:
+                    if im.size != (sw, sh):
+                        tmp_resized = out_path.with_name(f"{out_path.stem}_src_{uuid.uuid4().hex[:6]}{out_path.suffix}")
+                        try:
+                            out_im = im.resize((sw, sh), resampling)
+                            out_im.save(tmp_resized)
+                            os.replace(str(tmp_resized), str(out_path))
+                        finally:
+                            tmp_resized.unlink(missing_ok=True)
+                resized_to_source = True
+                if tasks is not None:
+                    tasks.log(f"已按原图像素输出：{sw}x{sh} (网格渲染 {size})。")
+        except Exception as exc:
+            if tasks is not None:
+                tasks.log(f"⚠ 回缩至原图像素 ({src_sz_str}) 失败，保留网格输出 {size}：{exc}")
+
     actual_size = app_attr("_resolve_actual_output_size", _resolve_actual_output_size)(
         out_path,
-        size,
+        src_sz_str if resized_to_source else size,
         str(eff.get("upscaler") or ""),
         float(getattr(req, "upscaler_scale", 2.0) or 2.0),
         str(eff.get("upscaler_family") or ""),
@@ -670,6 +698,8 @@ def _worker_gen_image(
         "used_h3_image_dit": is_h3_img,
         "size": actual_size,
         "base_size": size,
+        "source_size": src_sz_str,
+        "resized_to_source": resized_to_source,
         "upscaler": str(eff.get("upscaler") or ""),
         "upscaler_family": str(eff.get("upscaler_family") or ""),
         "dials": list(eff.get("dials") or []),
@@ -931,10 +961,14 @@ def _worker_gen_video(
         eff = plan["effective"]
         effective_ckpt = eff["checkpoint"]
         effective_lora = eff["lora"]
+        _step_desc = str(eff.get("step_desc") or _step_desc_from_cmd(plan.get("cmd") or []))
         if tasks is not None:
             if eff["use_window"]:
                 tasks.log(f"▶ 启用长视频 Context Window 分窗渲染 (窗口={eff['window_frames']}帧, 重叠={eff['window_overlap']}帧)")
-            tasks.log(f"执行视频渲染 (子模式={submode}, 底座={effective_ckpt}, 尺寸={target_size}, 目标={req.seconds:g}秒 → 对齐 {frames}帧/{frames/24.0:.2f}秒) ...")
+            tasks.log(
+                f"执行视频渲染 (子模式={submode}, 底座={effective_ckpt}, 尺寸={target_size}, "
+                f"目标={req.seconds:g}秒 → 对齐 {frames}帧/{frames/24.0:.2f}秒 · {_step_desc}) ..."
+            )
             tasks.log(f"实际随机种子：{actual_seed}" if orig_seed < 0 else f"固定种子：{actual_seed}")
 
         rc = _execute_planned_tela_cmds(
@@ -1602,7 +1636,7 @@ def _get_doc_for_enqueue(cfg: dict[str, Any]) -> dict[str, Any]:
     return app_attr("run_tela_doctor", run_tela_doctor)(mdir)
 
 
-def _render_task_base_title(kind: str, req: Any) -> str:
+def _render_task_base_title(kind: str, req: Any, *, step_desc: str = "") -> str:
     if kind == "image":
         if (getattr(req, "image_submode", "standard") or "standard").strip().lower() == "inpaint":
             return "局部重绘 / FaceFix 图像"
@@ -1612,18 +1646,19 @@ def _render_task_base_title(kind: str, req: Any) -> str:
         sc = float(getattr(req, "scale", 2.0) or 2.0)
         return f"高清超分 ({eng} {sc:g}×)"
     if kind == "video":
+        step_tag = f" · {step_desc}" if step_desc and step_desc != "自动步" else ""
         vsub = (getattr(req, "video_submode", "standard") or "standard").strip().lower()
         if vsub == "shots":
-            return f"多镜头故事板连拍 ({len(getattr(req, 'shots', None) or [])}镜)"
+            return f"多镜头故事板连拍 ({len(getattr(req, 'shots', None) or [])}镜{step_tag})"
         if vsub == "inpaint":
-            return f"视频局部重绘 ({req.seconds:g}秒)"
+            return f"视频局部重绘 ({req.seconds:g}秒{step_tag})"
         if vsub == "dub" or (getattr(req, "dub_video", "") or "").strip():
             return "无损音频配音 (Dub)"
         if vsub == "extend" or (getattr(req, "extend_clip", "") or "").strip():
             frames = seconds_to_h3_frames(req.seconds)
-            return f"视频无缝续写 ({req.seconds:g}秒 · {frames}帧)"
+            return f"视频无缝续写 ({req.seconds:g}秒 · {frames}帧{step_tag})"
         frames = seconds_to_h3_frames(req.seconds)
-        return f"生成 {req.seconds:g} 秒 ({frames}帧) 有声视频"
+        return f"生成 {req.seconds:g} 秒 ({frames}帧{step_tag}) 有声视频"
     eng = (getattr(req, "swap_engine", "ref2va") or "ref2va").strip().lower()
     prefix = "Viggle 视频编辑" if eng == "viggle_edit" else ("Viggle 换人" if eng == "viggle_swap" else "视频换人")
     return f"{prefix} (5秒试片)" if getattr(req, "duration_mode", "preview_5s") == "preview_5s" else f"{prefix} (全长输出)"
@@ -1639,16 +1674,27 @@ def _enqueue_render_batch(
     app_attr("enforce_task_integrity_or_raise", enforce_task_integrity_or_raise)("task")
     spec = TASK_REGISTRY[kind]
     worker_fn = app_attr(spec.worker.__name__, spec.worker)
+    preview_plan: dict[str, Any] | None = None
     if source == "webui":
         preview_fn = app_attr("_preview_render_plan", _preview_render_plan)
-        readiness = preview_fn(PreviewCmdReq(task=kind, params=req.model_dump()), cfg, doc)["readiness"]
+        preview_plan = preview_fn(PreviewCmdReq(task=kind, params=req.model_dump()), cfg, doc)
+        readiness = preview_plan["readiness"]
         if not readiness["ready"]:
             raise HTTPException(status_code=400, detail="；".join(readiness["reasons"]))
     orig_requested_seed = int(req.seed if req.seed is not None else -1)
     seeds = expand_batch_seeds(orig_requested_seed, int(req.batch_count or 1), str(req.batch_seed_mode or "random"))
     total = len(seeds)
     batch_group = uuid.uuid4().hex[:8] if total > 1 else ""
-    base_title = _render_task_base_title(kind, req)
+    step_desc = str(((preview_plan or {}).get("effective") or {}).get("step_desc") or "").strip()
+    if not step_desc and kind == "video":
+        knots_raw = str(getattr(req, "knots", "") or "").strip()
+        if knots_raw:
+            parts = [p for p in knots_raw.split(",") if p.strip()]
+            if len(parts) >= 2:
+                step_desc = f"{len(parts) - 1}步(Sigmas)"
+        elif int(getattr(req, "steps", 0) or 0) > 0:
+            step_desc = f"{int(req.steps)}步"
+    base_title = _render_task_base_title(kind, req, step_desc=step_desc)
     prompt_preview = (
         getattr(req, "prompt", "")
         or getattr(req, "custom_prompt", "")
