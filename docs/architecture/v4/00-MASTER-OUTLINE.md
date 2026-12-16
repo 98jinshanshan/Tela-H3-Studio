@@ -4,6 +4,7 @@
 > 适用代码基线：`manju-recut-console`（`origin/feature/manju-recut-console`）；规格基线：[LOCAL_APP_SPEC.md](../../../manju-recut-console/docs/LOCAL_APP_SPEC.md)
 > 证据基线：原版审计分支 `98jinshanshan/manju-recut@audit/original-project-gaps`（`29872fa`，34 文件、EP01 真实十轨）
 > **本文是 v4 的唯一总入口**：所有图、决策、追溯都从这里索引；与旧 v3 图无继承关系（v3 未改名、未覆盖）。
+> **2026-12-17 治理复核警告**：本文 §2/§3/§4/§5/§6/§7 有 8 处与原文冲突（六阶段、9 轨、9 文件、8 屏命名、人闸、九态、桌面端、端口）。**先读 [GOVERNANCE_READ_REPORT.md](GOVERNANCE_READ_REPORT.md)**，施工以原文 + 差异报告为准，本文仅作分支快照。
 
 ---
 
@@ -158,3 +159,46 @@
 3. **不伪造**：生成缺失就阻塞或显式纯剪辑；空轴（`units=0`）直接 `RECUT-3005` 失败。
 
 违反任一条，视为 v4 基线破坏，需走 [DECISIONS.md](DECISIONS.md) 变更流程。
+
+---
+
+## 10. 原文依据（2026-12-17 补，`239bc6d6`）
+
+> 本节只登记「v4 依据哪份原文、哪段被推翻」，**不改上图与旧章节**。完整对账见 [GOVERNANCE_READ_REPORT.md](GOVERNANCE_READ_REPORT.md)。
+
+### 10.1 原文入口（按 README 阅读顺序）
+
+| 序 | 文件 | 作用 | 本文引用位置 |
+|---|---|---|---|
+| 1 | `.trae/skills/manju-recut/references/v6.0_full.md`（自署 v7.0） | 产品总纲 / 三动作 / 十轨 / 门禁 | §1、§3、§4、§9 |
+| 2 | `specs/UDSP-v1.5-开发八阶段节点提示词.md:13-18` | 阶段指针（S8-②） | §3 的阶段口径 |
+| 3 | `.trae/skills/manju-recut/SKILL.md` | Agent 技能范围（仅 2b） | §1 边界 |
+| 4 | `specs/manju-recut-ui/S1_需求.md` v1.4 | 23 条验收（12 UI + 1 DISP + 1 STORE + 4 TELA + 2 LEDGER + 3 AI） | §5 屏、§6 路由、§7 端口 |
+| 5 | `specs/manju-recut-ui/S1_节点裁决.md`（54 轮） | 不回改裁决（人闸/41 节点/8 屏/9 态/生成面暂停） | §3、§7 |
+| 6 | `specs/manju-recut-ui/S2_设计.md:16-34` | M1–M7 与依赖 | §2 |
+
+### 10.2 被推翻的 8 处（施工以右列为准）
+
+| # | 本文原写法 | 原文事实 | 依据 |
+|---|---|---|---|
+| 1 | §3 六阶段 | **三动作 ①拆解 ②重做 ③组装**；分组 **8/24/9**；「八阶段」是 UDSP 开发阶段，非管线 | `v6.0_full.md:68-91`；`S1_节点裁决.md:529` |
+| 2 | §4 9 轨 | **十轨**（V01/V02/BGM/SFX/SUB/TXT/TRN/FX/KFN/FLT；EP01 实况用 A01–A04/CARD） | `v6.0_full.md:269-274` |
+| 3 | §1/§4 9 文件 | **6 文件 + SUB（7）**；TXT/C01 未获裁 | `feat/contract-adapter:CONTRACT_ADAPTER.md:13-27` |
+| 4 | §5 屏2/5/6 名称 | 屏2 **改编**、屏5 **铺轨成片**（时间轴主场）、屏6 **作品库**、屏7 治理台 | `README.md:72`；`S1_节点裁决.md:574` |
+| 5 | §3 三道人闸 | 人闸 = **全部 heavy + 5 创作节点**；audit 是 0-FAIL 审计门 | `S1_需求.md:26`、`:147` |
+| 6 | §6 九态 probe | 「九态」是**节点徽标**（○◷◐⏸●✕⊘⟳⛔）；probe 状态须另起名 | `S1_节点裁决.md:521` |
+| 7 | §1/§7 桌面应用 | 原文是 **Web 控制台 17891**；桌面壳是 `feat/desktop-shell` 分支，待裁 | `S1_需求.md:87`；`S2_设计.md:17` |
+| 8 | §7 端口 17920 | BR-6 定值 **17891**；Tela 固定 17860/17890 | `S1_需求.md:159`；`S2_设计.md:18` |
+
+### 10.3 仍是推断（原文缺失）
+
+- **M8**：S2 只有 M1–M7，「8 模块」中的第 8 个是本次新增候选；
+- 六阶段细分 8/5/8/11/6/3：仅展示用；
+- 能力注册表 / HF provision / 磁盘·VRAM 预检：原文只有 M3 的 `local|cloud` 与 M5 映射表；
+- 页面四态 `loading/empty/error/ready`：原文是 9 态徽标 + 六值状态；
+- 写回 revision/409：分支实现，非原文；
+- `S8_交付自查记录.md`、十轨统一 JSON Schema、`LICENSE`、EP02、「21 条需求」版本：**MISSING**。
+
+### 10.4 当前阶段（不得自行改）
+
+`UDSP-v1.5:16-18`：**S8 交付/上线 · ② 开干后纠偏校正 · 已锁定（2026-12-14 第五十四轮）**；下一批 = 卡级动作收敛口径 + 时间轴/曲库深化（待人令）；生成面按第 37 轮**暂停**。
