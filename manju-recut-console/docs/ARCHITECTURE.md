@@ -79,7 +79,7 @@ manju-recut-console（本目录，只读）
 2. **写回受控**：只有 V01 剪段与 A02/KFN/TRN 事件可写（`POST /api/timeline/apply`，revision 闸门 + 白名单 + `.bak`），
    `state.json` / `ledger.json` 仍是生成链独占真源，控制台只读；协议见 `EDIT_PROTOCOL.md`；
 3. **可降级**：Tela 不在线仍能跑（`DEGRADE_PASS`）；
-4. **口径可验**：`in_s/out_s` 必填、落点解析不出就 warning、编辑后锚点迁移与写回边界，都有测试锁住（181 条）。
+4. **口径可验**：`in_s/out_s` 必填、落点解析不出就 warning、编辑后锚点迁移与写回边界，都有测试锁住（187 条）。
 
 ## 6. 与根目录工程的对照
 
@@ -89,5 +89,5 @@ manju-recut-console（本目录，只读）
 | 后端 | FastAPI + uvicorn，542KB 单文件 | 标准库 ThreadingHTTPServer，10 GET + 5 POST |
 | 前端 | 578KB 单页 + 三语词典 + i18n 审计 | 14 个 ES 模块 + 4 层 CSS（v0.3），中文单语 |
 | 状态 | 队列落盘 + SSE | 无队列，只读聚合 + V01 编辑写回 |
-| 测试 | 12 个 Python 测试 + i18n.test.cjs | 14 个测试文件 181 条 + 38 条前端 node 测试 |
+| 测试 | 12 个 Python 测试 + i18n.test.cjs | 14 个测试文件 187 条 + 38 条前端 node 测试 |
 | 共享 | 仅 `run_tela.py` 两个纯函数 + HTTP 队列契约 | 见 BORROWED.md |

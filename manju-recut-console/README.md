@@ -108,7 +108,7 @@ manju-recut-console/
 │   └── config.py       config.json + 环境变量配置
 ├── web/                屏 6 前端（14 个 ES 模块 + 4 层 CSS，零构建）
 ├── tools/              make_demo_project / gen_bgm_features / make_package / s8_audit / s6_audit / watchdog
-├── tests/              181 条 unittest + 38 条前端 node 测试（含只读 mtime、真实子进程、编辑写回、契约适配、S6/S8 门禁自检）
+├── tests/              187 条 unittest + 38 条前端 node 测试（含只读 mtime、真实子进程、编辑写回、契约适配、S6/S8 门禁自检）
 ├── data/demo/          演示项目（14 剪段 / 12 镜 / 7 幕 / 3 条 BGM 段）
 ├── third_party/tela_studio/  借用片段（含来源行号）
 └── docs/               ARCHITECTURE / UI_SPEC / EDIT_PROTOCOL / S6_CRITERIA / API_CONTRACT /

@@ -95,6 +95,11 @@ def eps_of(fps: float) -> float:
     return 0.5 / (fps if fps > 0 else DEFAULT_FPS)
 
 
+def subframe_of(fps: float) -> float:
+    """亚帧判定阈值：时间轴时长或源窗口小于一帧即视为亚帧。"""
+    return min_dur(fps)
+
+
 # --------------------------------------------------------------------------- #
 # 读取 / revision
 # --------------------------------------------------------------------------- #
@@ -155,6 +160,62 @@ def _units(doc: Dict[str, Any]) -> List[Dict[str, Any]]:
     return units
 
 
+def _speed(unit: Dict[str, Any]) -> float:
+    """单位速度；缺省 1x。合成同构 EP01 样本全部 1.03–1.31。"""
+    value = unit.get("speed", 1.0)
+    if not _is_num(value) or float(value) <= 0:
+        raise EditError("E_BAD_DOC", f"{unit.get('unit_id', '?')} 的 speed 必须是正数")
+    return float(value)
+
+
+def _source_span(unit: Dict[str, Any]) -> float:
+    return _r(_num(unit.get("src_out_s", 0), "src_out_s") - _num(unit.get("src_in_s", 0), "src_in_s"))
+
+
+def _is_subframe(unit: Dict[str, Any], fps: float) -> bool:
+    threshold = subframe_of(fps)
+    return _num(unit.get("dur", 0), "dur") < threshold - 1e-9 or _source_span(unit) < threshold - 1e-9
+
+
+def _time_arg(unit: Optional[Dict[str, Any]], value: Any, fps: float) -> float:
+    """编辑命令里的时间参数。
+
+    普通剪段仍按帧量化；亚帧剪段直接用精确秒，避免把 0.027s 悄悄吸附到 0.033s。
+    """
+    number = _num(value, "time")
+    if unit is not None and _is_subframe(unit, fps):
+        return _r(number)
+    return quantize(number, fps)
+
+
+def _mark_review(unit: Dict[str, Any], fps: float) -> bool:
+    """亚帧剪段只打标，不改 dur / 源窗口。返回是否新打标。"""
+    if not _is_subframe(unit, fps):
+        return False
+    if unit.get("needs_review") is True:
+        return False
+    unit["needs_review"] = True
+    return True
+
+
+def _review_warnings(units: Sequence[Dict[str, Any]], fps: float) -> List[Dict[str, str]]:
+    """标记所有亚帧剪段，并给出可回传给前端的检查项。"""
+    warnings: List[Dict[str, str]] = []
+    for unit in units:
+        if _mark_review(unit, fps):
+            warnings.append(
+                {
+                    "code": "SUBFRAME_NEEDS_REVIEW",
+                    "ref": str(unit.get("unit_id", "")),
+                    "detail": (
+                        f"{unit.get('unit_id')} 的 dur={unit.get('dur')}s / "
+                        f"源窗口={_source_span(unit)}s 小于一帧，已保留精确秒并标 needs_review"
+                    ),
+                }
+            )
+    return warnings
+
+
 def _find(units: Sequence[Dict[str, Any]], unit_id: str) -> Dict[str, Any]:
     for unit in units:
         if unit.get("unit_id") == unit_id:
@@ -209,10 +270,12 @@ def _seg(unit_id: str, origin_t0: float, old_lo: float, old_hi: float, t0: float
 
 
 def _set_unit(unit: Dict[str, Any], *, t0: float, dur: float, src_in: float) -> None:
+    """按时间轴设值，源出点按当前 speed 反算：src_out = src_in + dur / speed。"""
+    speed = _speed(unit)
     unit["t0"] = _r(t0)
     unit["dur"] = _r(dur)
     unit["src_in_s"] = _r(src_in)
-    unit["src_out_s"] = _r(src_in + dur)
+    unit["src_out_s"] = _r(src_in + dur / speed)
 
 
 # --------------------------------------------------------------------------- #
@@ -223,19 +286,22 @@ def _trim(units: List[Dict[str, Any]], cmd: Dict[str, Any], fps: float, remap: D
     edge = cmd.get("edge")
     if edge not in ("head", "tail"):
         raise EditError("E_BAD_EDGE", "edge 只能是 head 或 tail")
-    to = quantize(cmd.get("to"), fps)
+    to = _time_arg(unit, cmd.get("to"), fps)
     t0 = _num(unit["t0"], "t0")
     dur = _num(unit["dur"], "dur")
     src_in = _num(unit.get("src_in_s", 0), "src_in_s")
+    speed = _speed(unit)
     end = _r(t0 + dur)
-    md = min_dur(fps)
+    # 亚帧剪段允许精确秒；普通剪段仍守一帧下限，避免误拖出细屑。
+    md = 1e-6 if _is_subframe(unit, fps) else min_dur(fps)
 
     if edge == "head":
-        lo = max(_prev_end(units, unit, fps), _r(t0 - src_in))
+        # src_in 对应的源时间只能往前退 src_in/speed 秒。
+        lo = max(_prev_end(units, unit, fps), _r(t0 - src_in / speed))
         hi = _r(end - md)
         new_t0 = min(max(to, lo), hi)
         delta = _r(new_t0 - t0)
-        _set_unit(unit, t0=new_t0, dur=_r(dur - delta), src_in=_r(src_in + delta))
+        _set_unit(unit, t0=new_t0, dur=_r(dur - delta), src_in=_r(src_in + delta * speed))
         remap.setdefault(str(unit["unit_id"]), []).append(
             _seg(str(unit["unit_id"]), t0, new_t0, end, new_t0, _r(end - new_t0))
         )
@@ -243,7 +309,7 @@ def _trim(units: List[Dict[str, Any]], cmd: Dict[str, Any], fps: float, remap: D
         hi = _next_start(units, unit, fps)
         src_dur = unit.get("src_dur_s")
         if isinstance(src_dur, (int, float)) and not isinstance(src_dur, bool):
-            hi = min(hi, _r(t0 + max(0.0, float(src_dur) - src_in)))
+            hi = min(hi, _r(t0 + max(0.0, float(src_dur) - src_in) / speed))
         new_end = max(min(to, hi), _r(t0 + md))
         _set_unit(unit, t0=t0, dur=_r(new_end - t0), src_in=src_in)
         remap.setdefault(str(unit["unit_id"]), []).append(
@@ -257,6 +323,7 @@ def _split_unit(units: List[Dict[str, Any]], unit: Dict[str, Any], at: float, fp
     t0 = _num(unit["t0"], "t0")
     dur = _num(unit["dur"], "dur")
     src_in = _num(unit.get("src_in_s", 0), "src_in_s")
+    speed = _speed(unit)
     end = _r(t0 + dur)
     md = min_dur(fps) if strict else 1e-6
     if at <= t0 + md - 1e-9 or at >= end - md + 1e-9:
@@ -265,7 +332,7 @@ def _split_unit(units: List[Dict[str, Any]], unit: Dict[str, Any], at: float, fp
     right_id = next_unit_id(units)
     right = copy.deepcopy(unit)
     right["unit_id"] = right_id
-    _set_unit(right, t0=at, dur=_r(end - at), src_in=_r(src_in + (at - t0)))
+    _set_unit(right, t0=at, dur=_r(end - at), src_in=_r(src_in + (at - t0) * speed))
     _set_unit(unit, t0=t0, dur=_r(at - t0), src_in=src_in)
     units.append(right)
     remap.setdefault(str(unit["unit_id"]), []).extend(
@@ -279,7 +346,7 @@ def _split_unit(units: List[Dict[str, Any]], unit: Dict[str, Any], at: float, fp
 
 def _split(units: List[Dict[str, Any]], cmd: Dict[str, Any], fps: float, remap: Dict[str, list]) -> None:
     unit = _find(units, str(cmd.get("unit_id")))
-    _split_unit(units, unit, quantize(cmd.get("at"), fps), fps, remap)
+    _split_unit(units, unit, _time_arg(unit, cmd.get("at"), fps), fps, remap, strict=not _is_subframe(unit, fps))
 
 
 def _overlap(units: List[Dict[str, Any]], keep: Dict[str, Any], fps: float, remap: Dict[str, list]) -> None:
@@ -298,11 +365,13 @@ def _overlap(units: List[Dict[str, Any]], keep: Dict[str, Any], fps: float, rema
             continue
         head = o_start < start - eps
         tail = o_end > end + eps
+        speed = _speed(other)
         if head and tail:
             right_id = next_unit_id(units)
             right = copy.deepcopy(other)
             right["unit_id"] = right_id
-            _set_unit(right, t0=end, dur=_r(o_end - end), src_in=_r(_num(other.get("src_in_s", 0), "src_in_s") + (end - o_start)))
+            _set_unit(right, t0=end, dur=_r(o_end - end),
+                      src_in=_r(_num(other.get("src_in_s", 0), "src_in_s") + (end - o_start) * speed))
             _set_unit(other, t0=o_start, dur=_r(start - o_start), src_in=_num(other.get("src_in_s", 0), "src_in_s"))
             result.extend([other, right])
             remap.setdefault(str(other["unit_id"]), []).extend(
@@ -319,7 +388,7 @@ def _overlap(units: List[Dict[str, Any]], keep: Dict[str, Any], fps: float, rema
             )
         elif tail:
             old_src = _num(other.get("src_in_s", 0), "src_in_s")
-            _set_unit(other, t0=end, dur=_r(o_end - end), src_in=_r(old_src + (end - o_start)))
+            _set_unit(other, t0=end, dur=_r(o_end - end), src_in=_r(old_src + (end - o_start) * speed))
             result.append(other)
             remap.setdefault(str(other["unit_id"]), []).append(
                 _seg(str(other["unit_id"]), o_start, end, o_end, end, _r(o_end - end))
@@ -332,7 +401,7 @@ def _overlap(units: List[Dict[str, Any]], keep: Dict[str, Any], fps: float, rema
 
 def _move(units: List[Dict[str, Any]], cmd: Dict[str, Any], fps: float, remap: Dict[str, list]) -> None:
     unit = _find(units, str(cmd.get("unit_id")))
-    to = quantize(cmd.get("to"), fps)
+    to = _time_arg(unit, cmd.get("to"), fps)
     if to < -1e-9:
         raise EditError("E_NEGATIVE_TIME", "起点不能为负")
     t0 = _num(unit["t0"], "t0")
@@ -370,9 +439,18 @@ def _ripple_delete(units: List[Dict[str, Any]], cmd: Dict[str, Any], fps: float,
 
 def _remove_range(units: List[Dict[str, Any]], cmd: Dict[str, Any], fps: float,
                   remap: Dict[str, list], removals: List[Tuple[float, float]]) -> None:
-    a = quantize(cmd.get("start"), fps)
-    b = quantize(cmd.get("end"), fps)
-    if b - a < min_dur(fps) - 1e-9:
+    a_raw = _num(cmd.get("start"), "start")
+    b_raw = _num(cmd.get("end"), "end")
+    # 如果抽掉的区间完全落在一个亚帧剪段内，保留精确秒；否则仍按帧量化。
+    subframe_range = any(
+        _is_subframe(unit, fps)
+        and a_raw >= _num(unit["t0"], "t0") - 1e-9
+        and b_raw <= _end(unit) + 1e-9
+        for unit in units
+    )
+    a = _r(a_raw) if subframe_range else quantize(a_raw, fps)
+    b = _r(b_raw) if subframe_range else quantize(b_raw, fps)
+    if b - a < (1e-6 if subframe_range else min_dur(fps)) - 1e-9:
         raise EditError("E_BAD_RANGE", "要抽掉的时间区间太短")
     # 先切 a，再切 b：切完 a 之后右半段才可能跨过 b，所以两轮都基于当前列表。
     for unit in list(units):
@@ -1016,8 +1094,9 @@ def validate_v01(doc: Dict[str, Any], fps: float) -> None:
         src_out = _num(unit.get("src_out_s"), f"{uid}.src_out_s")
         if t0 < -1e-9:
             raise EditError("E_BAD_DOC", f"{uid} 起点为负")
-        if dur < min_dur(fps) - 1e-9:
-            raise EditError("E_BAD_DOC", f"{uid} 时长不足一帧")
+        if dur <= 1e-9:
+            raise EditError("E_BAD_DOC", f"{uid} 时长必须为正")
+        # 亚帧剪段合法：合成同构 EP01 样本有 0.027s / 0.029s，编辑时保留精确秒并标 needs_review。
         if src_in < -1e-9:
             raise EditError("E_BAD_DOC", f"{uid} 源入点为负")
         speed = unit.get("speed", 1.0)
@@ -1122,16 +1201,6 @@ def apply_command(docs: Dict[str, Any], command: Dict[str, Any], fps: float) -> 
         return work, {"op": "restore", "changed": sorted(candidate)}, []
 
     units = _units(work[V01])
-    # speed≠1 的素材在时间轴上的 dur 与源跨度不等；现有算子是 1x 语义，宁可明确拒绝，
-    # 也不要把源入点/出点算错。读取与时间轴聚合不受影响。
-    for unit in units:
-        speed = unit.get("speed") if isinstance(unit, dict) else None
-        if _is_num(speed) and abs(float(speed) - 1.0) > 1e-9:
-            raise EditError(
-                "E_SPEED_UNSUPPORTED",
-                f"{unit.get('unit_id')} 的 speed={speed}，现编辑内核只支持 1x；请先按 1x 归一后再编辑",
-                status=422,
-            )
     remap: Dict[str, list] = {}
     removals: List[Tuple[float, float]] = []
     summary: Dict[str, Any] = {"op": op}
@@ -1142,7 +1211,8 @@ def apply_command(docs: Dict[str, Any], command: Dict[str, Any], fps: float) -> 
     elif op == "split":
         unit = _find(units, str(command.get("unit_id")))
         remap.setdefault(str(unit["unit_id"]), [])
-        right = _split_unit(units, unit, quantize(command.get("at"), fps), fps, remap)
+        at = _time_arg(unit, command.get("at"), fps)
+        right = _split_unit(units, unit, at, fps, remap, strict=not _is_subframe(unit, fps))
         summary["right"] = right
     elif op == "move":
         _move(units, command, fps, remap)
@@ -1180,6 +1250,8 @@ def apply_command(docs: Dict[str, Any], command: Dict[str, Any], fps: float) -> 
     units.sort(key=lambda u: (float(u.get("t0", 0)), str(u.get("unit_id", ""))))
     validate_docs(work, fps)
     warnings = reconcile(work, remap, removals, fps) if (remap or removals) else []
+    warnings.extend(_review_warnings(units, fps))
+    summary["needs_review"] = [str(u.get("unit_id")) for u in units if u.get("needs_review") is True]
     summary["units"] = len(units)
     return work, summary, warnings
 

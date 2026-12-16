@@ -37,6 +37,16 @@ def sha(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def _unit(docs, unit_id: str):
+    return next(u for u in docs[edit.V01]["units"] if u["unit_id"] == unit_id)
+
+
+def _assert_speed_invariant(case: unittest.TestCase, unit) -> None:
+    expected = unit["dur"] / unit["speed"]
+    actual = unit["src_out_s"] - unit["src_in_s"]
+    case.assertLess(abs(actual - expected), 1.5e-3, msg=f"{unit['unit_id']} 源窗口 {actual} != dur/speed {expected}")
+
+
 class SyntheticSampleMappingCase(unittest.TestCase):
     """只读派生：合成同构 13 个 JSON 的逐轨映射。"""
 
@@ -277,19 +287,192 @@ class SyntheticTimelineCase(unittest.TestCase):
         self.assertEqual(self.before_state, sha(self.base / STATE_NAME))
         self.assertEqual(self.before_ledger, sha(self.base / LEDGER_NAME))
 
-    def test_edit_kernel_fixture_gaps(self) -> None:
+    def test_edit_kernel_accepts_synthetic_speeds_and_subframes(self) -> None:
         docs = edit.load_docs(self.base)
         self.assertEqual(set(docs), set(edit.EDITABLE))
         self.assertEqual(len(docs[edit.V01]["units"]), 187)
-        # 合成样本 V01 全部 speed≠1；现有 1x 算子明确拒绝，避免算错源入点。
-        with self.assertRaises(edit.EditError) as speed_ctx:
-            edit.apply_command(docs, {"op": "move", "unit_id": "V001", "to": 1.0}, 30.0)
-        self.assertEqual(speed_ctx.exception.code, "E_SPEED_UNSUPPORTED")
-        # 即使绕过 speed 闸门，合成 V045=0.027s / V111=0.029s 仍小于 1/30s。
-        with self.assertRaises(edit.EditError) as ctx:
-            edit.validate_docs(docs, 30.0)
-        self.assertEqual(ctx.exception.code, "E_BAD_DOC")
-        self.assertIn("V045", ctx.exception.message)
+        # 合成样本 V01 全部 speed≠1；speed-aware 内核不再拒绝。
+        moved, summary, warnings = edit.apply_command(
+            docs, {"op": "move", "unit_id": "V001", "to": 0.1}, 30.0
+        )
+        first = _unit(moved, "V001")
+        self.assertAlmostEqual(first["t0"], 0.1)
+        self.assertEqual(first["speed"], 1.0425)
+        self.assertIn("V045", summary["needs_review"])
+        self.assertTrue(any(w["code"] == "SUBFRAME_NEEDS_REVIEW" for w in warnings))
+        # 0.027s / 0.029s 亚帧剪段通过校验，不再 E_BAD_DOC。
+        edit.validate_docs(docs, 30.0)
+
+    def test_speed_trim_head_tail_uses_source_rate_and_keeps_invariant(self) -> None:
+        docs = edit.load_docs(self.base)
+        unit = _unit(docs, "V063")  # speed=1.3116
+        self.assertEqual(unit["speed"], 1.3116)
+        old = dict(unit)
+        delta = 0.2
+
+        trimmed, _, _ = edit.apply_command(
+            docs, {"op": "trim", "unit_id": "V063", "edge": "head", "to": old["t0"] + delta}, 30.0
+        )
+        head = _unit(trimmed, "V063")
+        actual_delta = head["t0"] - old["t0"]
+        self.assertAlmostEqual(head["dur"], old["dur"] - actual_delta, places=3)
+        # 源入点按时间轴位移 × speed 换算。
+        self.assertAlmostEqual(head["src_in_s"], old["src_in_s"] + actual_delta * old["speed"], places=4)
+        _assert_speed_invariant(self, head)
+        self.assertEqual(head["speed"], old["speed"])
+
+        tail_docs, _, _ = edit.apply_command(
+            docs,
+            {"op": "trim", "unit_id": "V063", "edge": "tail", "to": old["t0"] + 1.0},
+            30.0,
+        )
+        tail = _unit(tail_docs, "V063")
+        self.assertGreater(tail["dur"], 0.9)
+        self.assertLess(tail["dur"], 1.1)
+        self.assertAlmostEqual(tail["src_in_s"], old["src_in_s"], places=6)
+        _assert_speed_invariant(self, tail)
+        self.assertEqual(tail["speed"], old["speed"])
+
+    def test_speed_split_move_ripple_keep_invariant(self) -> None:
+        docs = edit.load_docs(self.base)
+        old = dict(_unit(docs, "V063"))
+        at = old["t0"] + 0.743
+
+        split_docs, summary, _ = edit.apply_command(
+            docs, {"op": "split", "unit_id": "V063", "at": at}, 30.0
+        )
+        left = _unit(split_docs, "V063")
+        right = _unit(split_docs, summary["right"])
+        at_actual = left["t0"] + left["dur"]
+        self.assertAlmostEqual(right["src_in_s"], old["src_in_s"] + (at_actual - old["t0"]) * old["speed"], places=4)
+        self.assertEqual(left["speed"], old["speed"])
+        self.assertEqual(right["speed"], old["speed"])
+        _assert_speed_invariant(self, left)
+        _assert_speed_invariant(self, right)
+
+        move_docs, _, _ = edit.apply_command(
+            docs, {"op": "move", "unit_id": "V063", "to": old["t0"] + 0.1}, 30.0
+        )
+        moved = _unit(move_docs, "V063")
+        self.assertEqual(moved["speed"], old["speed"])
+        self.assertAlmostEqual(moved["dur"], old["dur"], places=6)
+        self.assertAlmostEqual(moved["src_in_s"], old["src_in_s"], places=6)
+        _assert_speed_invariant(self, moved)
+
+        ripple_docs, _, _ = edit.apply_command(
+            docs, {"op": "ripple_delete", "unit_id": "V063"}, 30.0
+        )
+        self.assertNotIn("V063", {u["unit_id"] for u in ripple_docs[edit.V01]["units"]})
+        for item in ripple_docs[edit.V01]["units"]:
+            _assert_speed_invariant(self, item)
+
+    def test_speed_remove_range_keeps_invariant(self) -> None:
+        docs = edit.load_docs(self.base)
+        unit = _unit(docs, "V063")
+        a = unit["t0"] + 0.3
+        b = unit["t0"] + 0.8
+        result, summary, _ = edit.apply_command(
+            docs, {"op": "remove_range", "start": a, "end": b}, 30.0
+        )
+        self.assertEqual(len(summary["removed"]), 1)
+        self.assertGreater(summary["removed"][0][1] - summary["removed"][0][0], 0.4)
+        for item in result[edit.V01]["units"]:
+            _assert_speed_invariant(self, item)
+
+    def test_subframe_v045_v111_keep_exact_seconds(self) -> None:
+        docs = edit.load_docs(self.base)
+        v045 = dict(_unit(docs, "V045"))
+        v111 = dict(_unit(docs, "V111"))
+        self.assertLess(v045["dur"], 1 / 30)
+        self.assertLess(v111["dur"], 1 / 30)
+
+        # 不吸附到 1/30：0.027 → 0.015 仍是精确的 0.015。
+        trimmed, summary, warnings = edit.apply_command(
+            docs, {"op": "trim", "unit_id": "V045", "edge": "tail", "to": v045["t0"] + 0.015}, 30.0
+        )
+        out = _unit(trimmed, "V045")
+        self.assertAlmostEqual(out["dur"], 0.015, places=6)
+        self.assertEqual(out["speed"], v045["speed"])
+        self.assertTrue(out["needs_review"])
+        self.assertIn("V045", summary["needs_review"])
+        _assert_speed_invariant(self, out)
+
+        # 亚帧切分同样保留精确秒。
+        split_docs, split_summary, _ = edit.apply_command(
+            docs, {"op": "split", "unit_id": "V045", "at": v045["t0"] + 0.01}, 30.0
+        )
+        left = _unit(split_docs, "V045")
+        right = _unit(split_docs, split_summary["right"])
+        self.assertAlmostEqual(left["dur"], 0.01, places=6)
+        self.assertAlmostEqual(right["dur"], 0.017, places=6)
+        self.assertTrue(left["needs_review"] and right["needs_review"])
+        _assert_speed_invariant(self, left)
+        _assert_speed_invariant(self, right)
+        self.assertIn("V111", split_summary["needs_review"])
+        self.assertTrue(any(w["code"] == "SUBFRAME_NEEDS_REVIEW" for w in warnings))
+
+        # 整段抽掉 V045 也不撞 1/30 下限，且不改 V111 原值。
+        removed, _, _ = edit.apply_command(
+            docs, {"op": "remove_range", "start": v045["t0"], "end": v045["t0"] + v045["dur"]}, 30.0
+        )
+        self.assertNotIn("V045", {u["unit_id"] for u in removed[edit.V01]["units"]})
+        kept = _unit(removed, "V111")
+        self.assertEqual(kept["dur"], v111["dur"])
+        self.assertEqual(kept["src_in_s"], v111["src_in_s"])
+        self.assertAlmostEqual(kept["src_out_s"], v111["src_out_s"], places=3)
+
+    def test_speed_103_and_131_all_ops(self) -> None:
+        # 覆盖合成样本 speed 区间两端：V133=1.0303，V063=1.3116。
+        for uid in ("V133", "V063"):
+            base = edit.load_docs(self.base)
+            old = dict(_unit(base, uid))
+            commands = [
+                {"op": "trim", "unit_id": uid, "edge": "head", "to": old["t0"] + 0.1},
+                {"op": "split", "unit_id": uid, "at": old["t0"] + old["dur"] / 2},
+                {"op": "move", "unit_id": uid, "to": old["t0"] + 0.1},
+            ]
+            for command in commands:
+                changed, _, _ = edit.apply_command(base, command, 30.0)
+                self.assertEqual(_unit(changed, uid)["speed"], old["speed"])
+                for item in changed[edit.V01]["units"]:
+                    _assert_speed_invariant(self, item)
+            rippled, _, _ = edit.apply_command(base, {"op": "ripple_delete", "unit_id": uid}, 30.0)
+            self.assertNotIn(uid, {u["unit_id"] for u in rippled[edit.V01]["units"]})
+            for item in rippled[edit.V01]["units"]:
+                _assert_speed_invariant(self, item)
+
+    def test_speed_edit_writeback_roundtrip_and_readonly_sources(self) -> None:
+        docs = edit.load_docs(self.base)
+        before_rev = edit.revision_of(self.base)
+        unit = _unit(docs, "V063")
+        edited, summary, _ = edit.apply_command(
+            docs, {"op": "trim", "unit_id": "V063", "edge": "head", "to": unit["t0"] + 0.2}, 30.0
+        )
+        result = edit.write_docs(self.base, edited, expected_revision=before_rev, op="trim", summary=summary)
+        self.assertEqual(result["changed"], [V01_NAME])
+        self.assertTrue((self.base / (V01_NAME + ".bak")).is_file())
+        self.assertEqual(self.before_state, sha(self.base / STATE_NAME))
+        self.assertEqual(self.before_ledger, sha(self.base / LEDGER_NAME))
+
+        source = json.loads((self.base / V01_NAME).read_text(encoding="utf-8"))["events"]
+        written = next(e for e in source if e["id"] == "V063")
+        expected = _unit(edited, "V063")
+        self.assertEqual(written["speed"], unit["speed"])
+        self.assertAlmostEqual(written["dur"], expected["dur"], places=3)
+        self.assertAlmostEqual(written["src_t0"], expected["src_in_s"], places=4)
+        self.assertIn("jitter", written)
+        self.assertIn("trimmed", written)
+
+        # 写回后再派生一次，数值/形状幂等（不新增平行 units 数组）。
+        again = derive.to_six_files(self.base)["docs"][derive.V01]["units"]
+        reloaded = next(u for u in again if u["unit_id"] == "V063")
+        self.assertAlmostEqual(reloaded["dur"], written["dur"], places=6)
+        self.assertAlmostEqual(reloaded["src_in_s"], written["src_t0"], places=6)
+        _assert_speed_invariant(self, reloaded)
+
+        noop = edit.write_docs(self.base, edit.load_docs(self.base), expected_revision=edit.revision_of(self.base))
+        self.assertEqual(noop["changed"], [])
+        self.assertEqual(self.before_ledger, sha(self.base / LEDGER_NAME))
 
     def test_edit_noop_does_not_write(self) -> None:
         docs = edit.load_docs(self.base)

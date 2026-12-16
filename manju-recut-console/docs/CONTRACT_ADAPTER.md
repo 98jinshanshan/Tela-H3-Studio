@@ -253,9 +253,12 @@ derive.write_projection(base, six_docs, expected_revision=rev)
 
 ### 6.3 编辑内核边界
 
-- `edit.apply_command` 仍是原 1x 算子；遇到 `speed != 1` 的剪段返回
-  `E_SPEED_UNSUPPORTED`（422），避免把源入点/出点算错；
-- 读取、时间轴聚合、`restore` 校验不受影响（`validate_v01` 支持 `speed` 不变式）。
+- `edit.apply_command` 已 speed-aware：`trim/split/move/ripple_delete/remove_range` 全部按成片
+  时间轴计算，源时间用 `src_in_s + (t - t0) * speed`，并保持 `src_out_s - src_in_s ≈ dur / speed`；
+- `speed` 原样保留，不归一；合成同构 EP01 样本的 187 条 V01（1.03–1.3116）可直接编辑；
+- 亚帧剪段（`V045=0.027s`、`V111=0.029s`）不吸附、不报错，保留精确秒并标
+  `needs_review` / `SUBFRAME_NEEDS_REVIEW`；
+- 读取、时间轴聚合、`restore` 校验同样支持 `speed` 不变式；`E_SPEED_UNSUPPORTED` 已移除。
 
 ## 7. 十轨项目接入
 
@@ -347,12 +350,12 @@ python3 -m recut.derive write "<十轨项目目录>" --out /tmp/six/docs.json --
    `preset` 并保留原属性；需要引擎侧按 preset 解释，或人工补曲线。
 2. **2 条 KFN `alpha` 无落点**：合成同构 EP01 样本的 K002/K004 是 opacity 淡入淡出，三种预设没有
    对应项，进 `_unmapped`，写回保留原事件。
-3. **`speed != 1` 不可编辑**：只读派生、写回投影、时间轴聚合支持；现有编辑算子只支持 1x，
-   遇到 speed 单位明确拒绝（`E_SPEED_UNSUPPORTED`），不做隐式归一。合成样本的 187 条 V01
-   speed 全部非 1（1.03–1.31），所以**当前编辑内核不能直接编辑该样本**，会先在 speed 闸门拒绝。
-4. **合成 V01 有 2 条亚帧剪段**：V045=0.027s、V111=0.029s < 1/30s；即使绕过 speed 闸门，
-   `edit.validate_docs` 仍报 `E_BAD_DOC`。需要人裁是否允许亚帧剪段/吸附到 1 帧，适配层不擅自
-   改真实时长。结论：合成样本 **时间轴可读、写回投影可用，现有编辑算子不可直接落地**。
+3. **`speed` 语义已接入编辑**：`trim/split/move/ripple_delete/remove_range` 按
+   `src_t = src_in_s + (t - t0) * speed` 换算，并保持 `src_out_s - src_in_s ≈ dur / speed`；
+   `speed` 原样保留、不归一。`E_SPEED_UNSUPPORTED` 已移除。
+4. **亚帧剪段已放行**：合成 V045=0.027s、V111=0.029s 不再触发 `E_BAD_DOC`；编辑保留精确秒，
+   打 `needs_review` + `SUBFRAME_NEEDS_REVIEW`，写回不吸附到 1 帧。是否需要成片阶段吸附/补帧
+   仍属引擎侧决策，适配层不擅自改真实时长。
 5. **A02 缺源入点**：合成样本的 A02 是整轨 BGM，没有 `in_s/out_s`；时间轴给
    `BGM_NO_IN_POINT`，适配层不猜 0。
 6. **A03 不在 5 文件编辑白名单**：`A03_sfx.json` 会被派生/读取，但不参与
@@ -365,7 +368,7 @@ python3 -m recut.derive write "<十轨项目目录>" --out /tmp/six/docs.json --
 
 ## 11. 测试证据
 
-`tests/test_derive_contract.py`（15 条，全部基于 `tests/fixtures/demo_EP01/`）：
+`tests/test_derive_contract.py`（21 条，全部基于 `tests/fixtures/demo_EP01/`）：
 
 - 合成 V01 187 条 / 154 镜字段、speed 不变式、`_unknown`；
 - 合成 A01/A02/A03/A04/CARD/KFN/FX/TRN/FLT/SUB/TXT 逐轨计数与字段；
@@ -377,6 +380,10 @@ python3 -m recut.derive write "<十轨项目目录>" --out /tmp/six/docs.json --
 - 只读派生 mtime 不变；
 - 合成 V01/B4 写回白名单、`.bak`、revision 闸门、state/ledger sha256 不变；
 - 合成项目 `timeline.build_timeline()` V01 非空、154 槽、`sub` 轨；
-- 编辑内核亚帧缺口（`E_BAD_DOC`）与 no-op 不写盘；
+- 编辑内核 speed-aware：1.3116 与 1.03 剪段的 trim/split/move/ripple/remove_range，
+  `src_in` 按 `Δt*speed`、`src_out-src_in ≈ dur/speed`；
+- 亚帧 V045/V111：trim/split/remove_range 保留精确秒、`needs_review`、不吸附 1/30s；
+- speed 编辑写回：`.bak`/revision/白名单、`jitter/trimmed` 保留、state/ledger sha256 不变、
+  再派生幂等；no-op 不写盘；
 - 合成审计样本形状：13 JSON / 187 cuts / 154 lens / B3.shots=154 / ledger 537 行 /
   PUSH_REPORT 5 项人裁。

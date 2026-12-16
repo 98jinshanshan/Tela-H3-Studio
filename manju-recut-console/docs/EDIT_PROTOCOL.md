@@ -19,15 +19,16 @@
 
 - 统一用**秒（float）**；`fps` 取 `project.json.fps`（demo = 24）。
 - 帧量化：`quantize(t) = floor(t * fps + 0.5) / fps`（Py/JS 同一实现，避免银行家舍入差异）。
-- 最小片段：`min_dur = 1 / fps`（24fps = 0.0417s）。
+- 最小片段：普通剪段 `min_dur = 1 / fps`（24fps = 0.0417s）；亚帧剪段允许 `< min_dur`，保留精确秒并标 `needs_review`。
 - 比较容差：`eps = 0.5 / fps`。所有"贴着/越过"的判断都用 `eps`。
-- 剪段不变式：`dur == src_out_s - src_in_s`（1x 速度），`t0 >= 0`，同轨不重叠。
+- 剪段不变式：`dur ≈ (src_out_s - src_in_s) * speed`，即 `src_out_s - src_in_s ≈ dur / speed`；`speed` 缺省 1，原样保留，不归一。`t0 >= 0`，同轨不重叠。
+- 源时间换算：`src_t = src_in_s + (t - t0) * speed`。`speed=1.03–1.31` 的变速素材也按此换算，不做 1x 归一。
 
 ## 2. 可编辑字段白名单
 
 | 文件 | 可改字段 | 说明 |
 |---|---|---|
-| `timeline/V01_cuts.json` | `units[].unit_id / lens_id / src / src_in_s / src_out_s / t0 / dur / src_dur_s(可选)` | 真源；`unit_id` 仅在 split 时新增，不回收 |
+| `timeline/V01_cuts.json` | `units[].unit_id / lens_id / src / src_in_s / src_out_s / t0 / dur / speed(可选) / crop(可选) / src_dur_s(可选)` | 真源；`unit_id` 仅在 split 时新增，不回收；`needs_review` 仅为视图标记，不写入十轨源 |
 | `timeline/B4_events.json` | `kfn[]` 的 `kind / t / at / target / offset_s / dur`；`trn[]` 的 `kind / dur`；`fx[]/flt[]` 仅 `at / target / offset_s / t / dur / needs_review / anchor_lost` | KFN/TRN 见 §2.1；FX/FLT 只迁移锚点，不改 `card/name` |
 | `timeline/A01_narration.json` | `events[]` 的 `at / offset_s / t / needs_review / anchor_lost` | 不改 `text/dur` |
 | `timeline/A02_bgm.json` | `events[]` 的 `t0 / dur / in_s / out_s / gain / fade_in_s / fade_out_s / hard_cut / needs_review` | 绝对时间式；`dur` 永远由 `out_s - in_s` 派生 |
@@ -57,11 +58,11 @@
 
 | op | 入参 | 语义 | 拒绝（400） |
 |---|---|---|---|
-| `trim` | `unit_id, edge(head/tail), to` | 拖边：head 改 `t0+dur+src_in_s`，tail 改 `dur+src_out_s`。越界**夹到限位**（前段尾 / 后段头 / 素材余量 / 最短一帧），不报错 | unit 不存在；`to` 非有限数或非数字 |
-| `split` | `unit_id, at` | 在 `at` 切成两段；左段保 `unit_id`，右段用新 id；`src` 连续 | `at` 距两边 < `min_dur`；unit 不存在 |
-| `move` | `unit_id, to` | 改 `t0`，按"覆盖写"处理同轨重叠（被压住的段裁头/裁尾/一分为二） | `to < 0`；unit 不存在；移动后自身 `dur` 不变 |
+| `trim` | `unit_id, edge(head/tail), to` | 拖边：head 改 `t0+dur+src_in_s`，tail 改 `dur+src_out_s`；源入点按 `src_in += Δt * speed`，源出点按 `src_out = src_in + dur / speed` 反算。越界**夹到限位**（前段尾 / 后段头 / 素材余量 / 普通段最短一帧；亚帧段最短 1e-6s），不报错 | unit 不存在；`to` 非有限数或非数字 |
+| `split` | `unit_id, at` | 在 `at` 切成两段；左段保 `unit_id`，右段用新 id；右段 `src_in = 旧 src_in + (at - t0) * speed`，两段都保持 `dur/speed` 不变式 | 普通段 `at` 距两边 < `min_dur`；亚帧段只拒绝贴边（< 1e-6s）；unit 不存在 |
+| `move` | `unit_id, to` | 改 `t0`，`dur/src_in/src_out/speed` 不变；按"覆盖写"处理同轨重叠（被压住的段裁头/裁尾/一分为二，裁剪同样按 speed 换算源点） | `to < 0`；unit 不存在；移动后自身 `dur` 不变 |
 | `ripple_delete` | `unit_id` | 删除该段，后面所有段左移其 `dur`（整片抽时间） | V01 会变空；unit 不存在 |
-| `remove_range` | `start, end` | 抽掉 `[start,end)`：跨界的段切齐、区间内的段删除、后面整体左移 `gap` | `end - start < min_dur`；区间外无内容且区间覆盖全片 |
+| `remove_range` | `start, end` | 抽掉 `[start,end)`：跨界的段切齐、区间内的段删除、后面整体左移 `gap`。普通区间仍守 `min_dur`；完全落在亚帧剪段内的区间允许精确秒 | 普通区间 `end - start < min_dur`；区间外无内容且区间覆盖全片 |
 | `restore` | `documents{5 个文件: doc}` | 前端 undo/redo 写回；逐文件做白名单 + 结构校验 | 非白名单文件；缺关键字段；unit/事件 id 重复；同轨重叠；`dur` 与源长不符 |
 | `trim_bgm` | `event_id, edge(head/tail), to` | 拖 A02 段边：head 同时改 `t0/dur/in_s/out_s`（入点随听感走），tail 只改 `dur/out_s`。越界**夹到限位**（前段尾 / 后段头 / 源 `in_s=0` / 最短一帧） | 事件不存在（404）；`to` 非有限数；`in_s` 会被夹到负数（由限位保证不会发生） |
 | `move_bgm` | `event_id, to` | 整段平移：只改 `t0`，`in_s/out_s/dur` 不变；夹在前后 BGM 段之间 | `to < 0`（`E_NEGATIVE_TIME`）；事件不存在；前后没有空位（`E_NO_ROOM`） |
@@ -80,6 +81,19 @@
 2. **门禁**：补齐后用 `recut/schema.py::validate_a02_events` + 段间重叠检查（`check_segments` 的 `E_OVERLAP`）复验。
 3. **拒绝口径**：被编辑事件自身仍有 error，或这次操作**新引入** error（相对编辑前的基线集合）→ `422 E_A02_GATE`，`issues[]` 原样回传。历史数据里既有的、与本次编辑无关的 error 不阻断（否则 demo 里 `EP01.A02-003` 会让所有 BGM 编辑都写不进去）。
 4. **效果**：只要事件补上了 `in_s/out_s`，`GET /api/timeline` 的 `BGM_NO_IN_POINT` 警告就会随下一次聚合消失（`recut/timeline.py` 按字段是否存在判断，不做缓存）。
+
+### 3.2 speed-aware 与亚帧（合成同构 EP01 样本）
+
+合成同构 `V01` 的 187 条剪段全部 `speed ∈ [1.03, 1.3116]`（`speed = dur / src_dur`）。编辑器不再以 `E_SPEED_UNSUPPORTED` 拒绝，而是：
+
+1. **时间轴优先**：`trim/split/move/ripple_delete/remove_range` 的入参 `to / at / start / end` 都是成片时间轴秒；
+2. **源时间换算**：`src_t = src_in_s + (t - t0) * speed`，trim head / split 右段 / 覆盖写裁头都用这个式子；
+3. **不变式**：每次写 `src_in_s` 后按 `src_out_s = src_in_s + dur / speed` 反算，`speed` 原样保留；
+4. **亚帧**：`dur < 1/fps` 或源窗口 `< 1/fps` 的剪段（合成样本 `V045=0.027s`、`V111=0.029s`）不吸附、不归一，`dur` 与源窗口保留精确秒；
+5. **检查标记**：亚帧剪段在编辑结果里带 `needs_review: true`，`summary.needs_review[]` 列出 id，`warnings[]` 给 `SUBFRAME_NEEDS_REVIEW`；
+6. **写回**：只写白名单字段；`needs_review` 是视图标记，不写入十轨源；`dur/t0/src_*` 按精确秒投影，revision/`.bak`/原子写不变。
+
+`E_SPEED_UNSUPPORTED` 已移除；`E_BAD_DOC: 时长不足一帧` 改为 `dur <= 0` 才拒绝。亚帧不是错误，是待人工确认的状态。
 
 ## 4. 锚点迁移（核心）
 
