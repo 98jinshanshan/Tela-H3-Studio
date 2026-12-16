@@ -1588,6 +1588,9 @@ def apply_git_safe_update(
     merged_set = set(merged)
     updated_only = [rel for rel, _ in updates if rel not in merged_set]
     changed = set(updated_only) | merged_set | set(deletes)
+    integrity_resigned = False
+    if changed:
+        integrity_resigned = _resign_integrity_manifest_if_needed(root_dir, changed, log)
     base_result.update({
         "updated": updated_only,
         "merged": merged,
@@ -1601,8 +1604,62 @@ def apply_git_safe_update(
         "app_updated": "studio/app.py" in changed,
         "requirements_changed": "requirements.txt" in changed,
         "changed_count": len(changed),
+        "integrity_resigned": integrity_resigned,
     })
     return base_result
+
+
+def _resign_integrity_manifest_if_needed(
+    root_dir: Path,
+    changed: set[str],
+    log: Callable[[str], None] | None = None,
+) -> bool:
+    """Re-signs integrity_manifest.json when local custom builds touch protected files.
+
+    Only runs when the repo carries a local signing key (.keys/studio_integrity_private.json)
+    and tools/sign_integrity.py, so stock installs keep the official manifest untouched.
+    """
+    signer = root_dir / "tools" / "sign_integrity.py"
+    key_file = root_dir / ".keys" / "studio_integrity_private.json"
+    if not signer.is_file() or not key_file.is_file():
+        return False
+    watched = {
+        "studio/integrity_manifest.json",
+        "studio/core/integrity_guard.py",
+        "tools/sign_integrity.py",
+    }
+    try:
+        from studio.core.integrity_guard import PROTECTED_RELATIVE_PATHS
+
+        watched.update(PROTECTED_RELATIVE_PATHS)
+    except Exception:
+        pass
+    if not (changed & watched):
+        return False
+    if log:
+        log("→ 检测到核心受保护文件变更，正在重新签署完整性校验清单...")
+    try:
+        proc = subprocess.run(
+            [sys.executable, str(signer)],
+            cwd=str(root_dir),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=120,
+        )
+    except Exception as exc:
+        if log:
+            log(f"  ! 重新签名失败（不影响文件更新）：{exc}")
+        return False
+    if proc.returncode != 0:
+        detail = (proc.stderr or proc.stdout or "").strip().splitlines()
+        if log:
+            log(f"  ! 重新签名失败（代码 {proc.returncode}）：{detail[-1] if detail else ''}")
+        return False
+    if log:
+        log("  ✓ 完整性校验清单已用本地密钥重新签署")
+    return True
 
 
 def write_git_update_result(root_dir: Path, result: dict[str, Any]) -> None:
