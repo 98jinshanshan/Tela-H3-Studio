@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "architecture",
+  "quality": "showcase",
+  "specification": {
+    "path": "/workspace/Tela-H3-Studio-hi7wgu1e/.archify/architecture-v4-contract3-20261217-074910/candidate.json",
+    "sha256": "b3e1f00602e41d53bf8070a4b371409597d57203c2fbe1073d13b2ce03fd53c3",
+    "bytes": 8066
+  },
+  "artifact": {
+    "path": "/workspace/Tela-H3-Studio-hi7wgu1e/docs/architecture/v4/04-contract-ten-track-six-file.html",
+    "sha256": "b33b7d90fa44ff9840e8dc1a26cc8c6ac6bb1d4cb30ff3c59eee48c5a15fb4d4",
+    "bytes": 854747
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "/workspace/Tela-H3-Studio-hi7wgu1e/.archify/architecture-v4-contract3-20261217-074910/review-2/04-contract-ten-track-six-file.finalize.json",
+    "summaryReceipt": "/workspace/Tela-H3-Studio-hi7wgu1e/.archify/architecture-v4-contract3-20261217-074910/review-2/04-contract-ten-track-six-file.finalize-summary.json",
+    "browserCheckReceipt": "/workspace/Tela-H3-Studio-hi7wgu1e/.archify/architecture-v4-contract3-20261217-074910/review-2/04-contract-ten-track-six-file.browser-check.json"
+  },
+  "visualReview": "not-requested",
+  "durationMs": 4692,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}

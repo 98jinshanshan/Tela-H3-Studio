@@ -1,0 +1,111 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "v4 管线：41 节点 · 三动作 DAG（拆解 8 · 重做 24 · 组装 9）",
+    "locale": "zh-CN",
+    "output": "docs/architecture/v4/03-pipeline-41-dag.html",
+    "quality_profile": "showcase",
+    "legend": {
+      "mode": "auto",
+      "entries": {
+        "backend": { "label": "自动节点" },
+        "security": { "label": "人闸" }
+      }
+    }
+  },
+  "components": [
+    { "id": "s0_video", "type": "backend", "label": "s0_video", "sublabel": "场景切分", "pos": [40, 48], "size": [144, 54] },
+    { "id": "s0_audio", "type": "backend", "label": "s0_audio", "sublabel": "音频四层", "pos": [40, 124], "size": [144, 54] },
+    { "id": "s0_text", "type": "backend", "label": "s0_text", "sublabel": "词级转写", "pos": [40, 200], "size": [144, 54] },
+    { "id": "s0_rms", "type": "backend", "label": "s0_rms", "sublabel": "能量曲线", "pos": [40, 276], "size": [144, 54] },
+    { "id": "roots", "type": "security", "label": "roots", "sublabel": "根基层", "tag": "人闸", "pos": [40, 352], "size": [144, 54] },
+    { "id": "s0_assemble", "type": "backend", "label": "s0_assemble", "sublabel": "五轨组装", "pos": [40, 428], "size": [144, 54] },
+    { "id": "s0_review", "type": "security", "label": "s0_review", "sublabel": "人审①", "tag": "人闸", "pos": [40, 504], "size": [144, 54] },
+    { "id": "contract", "type": "backend", "label": "contract", "sublabel": "契约校验", "pos": [40, 580], "size": [144, 54] },
+
+    { "id": "b0b1", "type": "security", "label": "b0b1", "sublabel": "选题六拍", "tag": "人闸", "pos": [240, 48], "size": [144, 54] },
+    { "id": "b2_write", "type": "security", "label": "b2_write", "sublabel": "双轨剧本", "tag": "人闸", "pos": [240, 124], "size": [144, 54] },
+    { "id": "b2_convert", "type": "backend", "label": "b2_convert", "sublabel": "结构化", "pos": [240, 200], "size": [144, 54] },
+    { "id": "b2_profanity", "type": "backend", "label": "b2_profanity", "sublabel": "禁词过滤", "pos": [240, 276], "size": [144, 54] },
+    { "id": "b2_deai", "type": "backend", "label": "b2_deai", "sublabel": "去 AI 味", "pos": [240, 352], "size": [144, 54] },
+
+    { "id": "s7_calibrate", "type": "backend", "label": "s7_calibrate", "sublabel": "语速校准", "pos": [440, 48], "size": [144, 54] },
+    { "id": "s7_voices", "type": "backend", "label": "s7_voices", "sublabel": "音色分配", "pos": [440, 124], "size": [144, 54] },
+    { "id": "s7_plan", "type": "backend", "label": "s7_plan", "sublabel": "配音计划", "pos": [440, 200], "size": [144, 54] },
+    { "id": "s7_synth", "type": "backend", "label": "s7_synth", "sublabel": "逐句合成", "pos": [440, 276], "size": [144, 54] },
+    { "id": "s7_measure", "type": "backend", "label": "s7_measure", "sublabel": "实测时长", "pos": [440, 352], "size": [144, 54] },
+    { "id": "s7_atempo", "type": "backend", "label": "s7_atempo", "sublabel": "变速贴合", "pos": [440, 428], "size": [144, 54] },
+    { "id": "s9_voice", "type": "backend", "label": "s9_voice", "sublabel": "配音落轨", "pos": [440, 504], "size": [144, 54] },
+    { "id": "s7_measure2", "type": "backend", "label": "s7_measure2", "sublabel": "二次校准", "pos": [440, 580], "size": [144, 54] },
+
+    { "id": "b3", "type": "backend", "label": "b3", "sublabel": "分镜", "pos": [640, 48], "size": [144, 54] },
+    { "id": "b4", "type": "backend", "label": "b4", "sublabel": "特效设计", "pos": [640, 124], "size": [144, 54] },
+    { "id": "g_frame", "type": "backend", "label": "g_frame", "sublabel": "首帧", "pos": [640, 200], "size": [144, 54] },
+    { "id": "b4_anchor", "type": "backend", "label": "b4_anchor", "sublabel": "锚点", "pos": [640, 276], "size": [144, 54] },
+    { "id": "g_prompt", "type": "backend", "label": "g_prompt", "sublabel": "提示词", "pos": [640, 352], "size": [144, 54] },
+    { "id": "g_img", "type": "backend", "label": "g_img", "sublabel": "生图", "pos": [640, 428], "size": [144, 54] },
+    { "id": "g_select", "type": "security", "label": "g_select", "sublabel": "人审②", "tag": "人闸", "pos": [640, 504], "size": [144, 54] },
+    { "id": "g_video", "type": "backend", "label": "g_video", "sublabel": "生视频", "pos": [640, 580], "size": [144, 54] },
+    { "id": "g_probe", "type": "backend", "label": "g_probe", "sublabel": "探测回写", "pos": [640, 656], "size": [144, 54] },
+    { "id": "g_framerate", "type": "backend", "label": "g_framerate", "sublabel": "补帧", "pos": [640, 732], "size": [144, 54] },
+    { "id": "g_upscale", "type": "backend", "label": "g_upscale", "sublabel": "超分", "pos": [640, 808], "size": [144, 54] },
+
+    { "id": "params_adapt", "type": "backend", "label": "params_adapt", "sublabel": "平台参数", "pos": [840, 48], "size": [144, 54] },
+    { "id": "s9_plan", "type": "backend", "label": "s9_plan", "sublabel": "铺轨计划", "pos": [840, 124], "size": [144, 54] },
+    { "id": "s9_sfx", "type": "backend", "label": "s9_sfx", "sublabel": "音效", "pos": [840, 200], "size": [144, 54] },
+    { "id": "s9_cards", "type": "backend", "label": "s9_cards", "sublabel": "卡片", "pos": [840, 276], "size": [144, 54] },
+    { "id": "s9_bgm", "type": "backend", "label": "s9_bgm", "sublabel": "BGM", "pos": [840, 352], "size": [144, 54] },
+    { "id": "s9_verify", "type": "backend", "label": "s9_verify", "sublabel": "时长闸", "pos": [840, 428], "size": [144, 54] },
+
+    { "id": "s9_compile", "type": "backend", "label": "s9_compile", "sublabel": "合成", "pos": [1040, 48], "size": [144, 54] },
+    { "id": "s9_qc", "type": "backend", "label": "s9_qc", "sublabel": "质检", "pos": [1040, 124], "size": [144, 54] },
+    { "id": "audit", "type": "backend", "label": "audit", "sublabel": "0-FAIL 审计门", "tag": "非人闸", "pos": [1040, 200], "size": [144, 54] }
+  ],
+  "boundaries": [
+    { "kind": "region", "label": "① 拆解 · 8 节点", "wraps": ["s0_video", "s0_audio", "s0_text", "s0_rms", "roots", "s0_assemble", "s0_review", "contract"], "pad": 16 },
+    { "kind": "region", "label": "② 重做 · 剧本 5", "wraps": ["b0b1", "b2_write", "b2_convert", "b2_profanity", "b2_deai"], "pad": 16 },
+    { "kind": "region", "label": "② 重做 · 配音 8", "wraps": ["s7_calibrate", "s7_voices", "s7_plan", "s7_synth", "s7_measure", "s7_atempo", "s9_voice", "s7_measure2"], "pad": 16 },
+    { "kind": "region", "label": "② 重做 · 视觉 11", "wraps": ["b3", "b4", "g_frame", "b4_anchor", "g_prompt", "g_img", "g_select", "g_video", "g_probe", "g_framerate", "g_upscale"], "pad": 16 },
+    { "kind": "region", "label": "③ 组装 · 铺轨 6", "wraps": ["params_adapt", "s9_plan", "s9_sfx", "s9_cards", "s9_bgm", "s9_verify"], "pad": 16 },
+    { "kind": "region", "label": "③ 组装 · 交付 3", "wraps": ["s9_compile", "s9_qc", "audit"], "pad": 16 }
+  ],
+  "connections": [
+    { "id": "contract-to-b0b1", "from": "contract", "to": "b0b1", "label": "真源", "variant": "emphasis" },
+    { "id": "b2convert-to-s7plan", "from": "b2_convert", "to": "s7_plan", "label": "剧本" },
+    { "id": "s7measure2-to-b3", "from": "s7_measure2", "to": "b3", "label": "需秒", "variant": "emphasis" },
+    { "id": "b3-to-paramsadapt", "from": "b3", "to": "params_adapt", "label": "入轨" },
+    { "id": "s9verify-to-s9compile", "from": "s9_verify", "to": "s9_compile", "label": "过闸" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "三动作带 = 41 节点",
+      "items": [
+        "① 拆解 8：s0_video s0_audio s0_text s0_rms roots s0_assemble s0_review contract",
+        "② 重做 24：剧本 5（b0b1 b2_write b2_convert b2_profanity b2_deai）+ 配音 8 + 视觉 11",
+        "③ 组装 9：铺轨 6（params_adapt s9_plan s9_sfx s9_cards s9_bgm s9_verify）+ 交付 3（s9_compile s9_qc audit）",
+        "8 + 24 + 9 = 41，与 pipeline_manifest.py 登记的 41/41 节点逐个对齐"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "人闸与审计门",
+      "items": [
+        "人闸 = 全部 heavy 节点 + 5 个创作节点：roots、b0b1、b2_write、s0_review、g_select",
+        "其余 36 个自动节点不设人闸，跑完直接进下一节点",
+        "audit 是 0-FAIL 审计门，不是人闸：0 条 FAIL 才放行交付",
+        "图中以「人闸」标签标出这 5 个节点，audit 标「非人闸」以免误读"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "唯一判定与真源",
+      "items": [
+        "pipeline_manifest.py 登记 41 个节点，41/41 全覆盖，缺一即 manifest 校验失败",
+        "runner.compute() 是状态与就绪的唯一判定，图不另立规则",
+        "同带内按列自上而下顺序执行；图只画 5 条跨带交接，其余顺序边省略以免歧义"
+      ]
+    }
+  ]
+}

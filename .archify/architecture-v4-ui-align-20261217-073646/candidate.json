@@ -16,9 +16,9 @@
     { "id": "topbar", "type": "frontend", "label": "顶栏", "sublabel": "项目切换 · 阶段指针 · 健康条", "pos": [40, 196], "size": [240, 72] },
     { "id": "nav", "type": "frontend", "label": "导航（8 屏）", "sublabel": "屏0 总览 … 屏7 治理台", "pos": [40, 316], "size": [240, 72] },
     { "id": "inspector", "type": "frontend", "label": "检查器", "sublabel": "选中项 · 属性 / 依赖 / 影响面", "pos": [320, 316], "size": [230, 72] },
-    { "id": "capability", "type": "frontend", "label": "能力中心 / 配置向导", "sublabel": "九态卡片 · 三级源 · 许可", "pos": [590, 316], "size": [250, 72] },
+    { "id": "capability", "type": "frontend", "label": "能力中心 / 配置向导", "sublabel": "能力卡片 · 三级源 · 许可", "pos": [590, 316], "size": [250, 72] },
 
-    { "id": "s0", "type": "frontend", "label": "屏0 总览", "sublabel": "41 节点 DAG · 状态", "pos": [60, 452], "size": [200, 78] },
+    { "id": "s0", "type": "frontend", "label": "屏0 总览", "sublabel": "41 节点 DAG · 九态徽标", "pos": [60, 452], "size": [200, 78] },
     { "id": "s1", "type": "frontend", "label": "屏1 拆解", "sublabel": "S1 五轨 · 合同快照", "pos": [320, 452], "size": [200, 78] },
     { "id": "s2", "type": "frontend", "label": "屏2 改编", "sublabel": "B2 剧本 · 禁词与去 AI 味", "pos": [580, 452], "size": [200, 78] },
     { "id": "s3", "type": "frontend", "label": "屏3 配音", "sublabel": "A01 旁白 · 逐句试听", "pos": [840, 452], "size": [200, 78] },
@@ -55,6 +55,8 @@
   "cards": [
     { "dot": "cyan", "title": "桌面壳层", "items": ["pywebview 承载 web/ 单页，Windows 走 WebView2", "单实例 Global\\ManjuRecut：二次启动只前置已有窗口", "窗口 1440×900，最小 1180×720，关闭时有任务先确认", "默认不打开系统浏览器，--browser 仅调试"] },
     { "dot": "emerald", "title": "每屏四态契约", "items": ["loading：骨架屏 + 进度，不展示旧数据", "empty：一句原因 + 主按钮（跑节点 / 导入 / 看依赖）", "error：RECUT-* 错误码 + 摘要，可重试 / 看日志 / 复制诊断", "ready：内容 + 降级徽标；data-state 由统一 store 写入，各屏不自维护"] },
-    { "dot": "violet", "title": "服务与数据层", "items": ["console_server 绑定 127.0.0.1:17920，仅本机可访问", "每屏通过 /api/* 取数与写入，写接口校验 X-Recut-Token", "revision 写回冲突返回 409，前端回滚乐观更新", "ledger 记账，contract_snapshot 保存五轨合同快照"] }
+    { "dot": "violet", "title": "服务与数据层", "items": ["console_server 绑定 127.0.0.1:17920，仅本机可访问", "每屏通过 /api/* 取数与写入，写接口校验 X-Recut-Token", "revision 写回冲突返回 409，前端回滚乐观更新", "ledger 记账，contract_snapshot 保存五轨合同快照"] },
+    { "dot": "amber", "title": "人闸：全部 heavy + 5 创作节点", "items": ["人闸 = 全部 heavy 节点 + 5 个创作节点：roots、b0b1、b2_write、s0_review、g_select", "这 5 个节点在各屏与屏0 总览都用 ⏸ 人闸徽标显式标出，不靠文案暗示", "其余 36 个自动节点不等人工，跑完直接进下一个节点", "audit 是 0-FAIL 审计门，不是人闸；它只按 0 条 FAIL 放行"] },
+    { "dot": "rose", "title": "九态是节点徽标", "items": ["九态：○ 未跑 · ◷ 排队 · ◐ 在跑 · ⏸ 人闸 · ● 已过 · ✕ 失败 · ⊘ 豁免 · ⟳ 陈旧 · ⛔ blocked", "九态描述节点运行态，是节点徽标，不是 probe 能力态", "probe 能力态在能力中心单独表达，两者不用同一套图标", "每屏四态 loading / empty / error / ready 是页面态，也不是九态"] }
   ]
 }

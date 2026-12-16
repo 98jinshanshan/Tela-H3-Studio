@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "architecture",
+  "quality": "showcase",
+  "specification": {
+    "path": "/workspace/Tela-H3-Studio-hi7wgu1e/.archify/architecture-v4-dag3-20261217-074910/candidate.json",
+    "sha256": "d8b14ba3a25bb4fa0a2aeb465bdd9f5d2c9caf53f762388a6714b5aa1bfcf98f",
+    "bytes": 8832
+  },
+  "artifact": {
+    "path": "/workspace/Tela-H3-Studio-hi7wgu1e/docs/architecture/v4/03-pipeline-41-dag.html",
+    "sha256": "47ccb4e085893ca309876f049b68e15be662b59316f3272c228fc03e9de91633",
+    "bytes": 859511
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "/workspace/Tela-H3-Studio-hi7wgu1e/.archify/architecture-v4-dag3-20261217-074910/review-1/03-pipeline-41-dag.finalize.json",
+    "summaryReceipt": "/workspace/Tela-H3-Studio-hi7wgu1e/.archify/architecture-v4-dag3-20261217-074910/review-1/03-pipeline-41-dag.finalize-summary.json",
+    "browserCheckReceipt": "/workspace/Tela-H3-Studio-hi7wgu1e/.archify/architecture-v4-dag3-20261217-074910/review-1/03-pipeline-41-dag.browser-check.json"
+  },
+  "visualReview": "not-requested",
+  "durationMs": 4292,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}

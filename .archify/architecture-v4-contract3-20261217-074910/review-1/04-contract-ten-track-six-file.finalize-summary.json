@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "architecture",
+  "quality": "showcase",
+  "specification": {
+    "path": "/workspace/Tela-H3-Studio-hi7wgu1e/.archify/architecture-v4-contract3-20261217-074910/candidate.json",
+    "sha256": "a25c3b1f27b62ea9a4ae0b2ffb730cfc2c42915e7abb17f19114e346d6643aad",
+    "bytes": 8066
+  },
+  "artifact": {
+    "path": "/workspace/Tela-H3-Studio-hi7wgu1e/docs/architecture/v4/04-contract-ten-track-six-file.html",
+    "sha256": "6f6c284440cae64c411d6debbadf3be4977279412aaf254fa18f331b60248b74",
+    "bytes": 854994
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "/workspace/Tela-H3-Studio-hi7wgu1e/.archify/architecture-v4-contract3-20261217-074910/review-1/04-contract-ten-track-six-file.finalize.json",
+    "summaryReceipt": "/workspace/Tela-H3-Studio-hi7wgu1e/.archify/architecture-v4-contract3-20261217-074910/review-1/04-contract-ten-track-six-file.finalize-summary.json",
+    "browserCheckReceipt": "/workspace/Tela-H3-Studio-hi7wgu1e/.archify/architecture-v4-contract3-20261217-074910/review-1/04-contract-ten-track-six-file.browser-check.json"
+  },
+  "visualReview": "not-requested",
+  "durationMs": 4789,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  },
+  "visualReviewRecommendation": {
+    "action": "inspect-route-readability",
+    "signals": {
+      "resolvedCrossovers": 1,
+      "routesOverSuggestedBends": 1
+    },
+    "reason": "Automated gates passed, but crossings or detours still need perceptual review before claiming visual quality.",
+    "affectedRoutes": {
+      "crossings": [
+        {
+          "left": {
+            "id": "sub-to-editor",
+            "from": "f_sub",
+            "to": "editor",
+            "label": "SUB",
+            "collectionIndex": 19,
+            "artifactIndex": 20
+          },
+          "right": {
+            "id": "a02-to-export",
+            "from": "f_a02",
+            "to": "export",
+            "label": "BGM",
+            "collectionIndex": 20,
+            "artifactIndex": 21
+          },
+          "point": [
+            840,
+            258
+          ]
+        }
+      ],
+      "detours": [
+        {
+          "relationship": {
+            "id": "sub-to-editor",
+            "from": "f_sub",
+            "to": "editor",
+            "label": "SUB",
+            "collectionIndex": 19,
+            "artifactIndex": 20
+          },
+          "bends": 3,
+          "stretch": 1
+        }
+      ],
+      "truncated": false
+    },
+    "hints": [
+      "f_sub → editor crosses f_a02 → export: move the node of whichever is a branch, return, or second entrance to the other side of the main path, so that relationship runs through an empty corridor.",
+      "f_sub → editor needs 3 bends: move node f_sub or editor so they share a row or column with matching centers, or sit diagonally with a clear corner."
+    ],
+    "repair": "Trace these relationships at the desktop viewport. For Architecture, use references/architecture-layout-repair.md: reflow a blocked main path or tangled connected scene, and repair an isolated defect locally only when the surrounding composition is accepted. Preserve all semantic content and user-fixed geometry. Rerun finalize once after the edit."
+  }
+}

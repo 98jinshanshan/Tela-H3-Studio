@@ -1,0 +1,120 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "v4 契约：十轨 → 6 文件 + SUB（6 + SUB = 7）",
+    "locale": "zh-CN",
+    "output": "docs/architecture/v4/04-contract-ten-track-six-file.html",
+    "quality_profile": "showcase"
+  },
+  "components": [
+    { "id": "t_v01", "type": "database", "label": "V01", "sublabel": "视频", "pos": [30, 36], "size": [150, 46] },
+    { "id": "t_v02", "type": "database", "label": "V02", "sublabel": "画中画", "pos": [30, 100], "size": [150, 46] },
+    { "id": "t_bgm", "type": "database", "label": "BGM", "sublabel": "音乐", "pos": [30, 164], "size": [150, 46] },
+    { "id": "t_sfx", "type": "database", "label": "SFX", "sublabel": "音效", "pos": [30, 228], "size": [150, 46] },
+    { "id": "t_sub", "type": "database", "label": "SUB", "sublabel": "字幕", "pos": [30, 292], "size": [150, 46] },
+    { "id": "t_txt", "type": "database", "label": "TXT", "sublabel": "花字", "pos": [30, 356], "size": [150, 46] },
+    { "id": "t_trn", "type": "database", "label": "TRN", "sublabel": "转场", "pos": [30, 420], "size": [150, 46] },
+    { "id": "t_fx", "type": "database", "label": "FX", "sublabel": "特效", "pos": [30, 484], "size": [150, 46] },
+    { "id": "t_kfn", "type": "database", "label": "KFN", "sublabel": "关键帧", "pos": [30, 548], "size": [150, 46] },
+    { "id": "t_flt", "type": "database", "label": "FLT", "sublabel": "滤镜", "pos": [30, 612], "size": [150, 46] },
+
+    { "id": "derive", "type": "backend", "label": "derive", "sublabel": "字段映射 + _unknown", "pos": [300, 36], "size": [160, 626] },
+    { "id": "write", "type": "security", "label": "写回协议", "sublabel": "revision / 白名单 / .bak", "pos": [300, 700], "size": [160, 58] },
+
+    { "id": "f_v01cuts", "type": "database", "label": "V01_cuts.json", "sublabel": "units[]", "pos": [600, 36], "size": [180, 46] },
+    { "id": "f_b4events", "type": "database", "label": "B4_events.json", "sublabel": "kfn / trn / fx / flt", "pos": [600, 100], "size": [180, 46] },
+    { "id": "f_a01", "type": "database", "label": "A01_narration.json", "sublabel": "events[]", "pos": [600, 164], "size": [180, 46] },
+    { "id": "f_a02", "type": "database", "label": "A02_bgm.json", "sublabel": "in/out/gain/duck", "pos": [600, 228], "size": [180, 46] },
+    { "id": "f_a03", "type": "database", "label": "A03_sfx.json", "sublabel": "events[]", "pos": [600, 292], "size": [180, 46] },
+    { "id": "f_a04", "type": "database", "label": "A04_beat_sfx.json", "sublabel": "beats[]", "pos": [600, 356], "size": [180, 46] },
+    { "id": "f_sub", "type": "database", "label": "SUB_subtitles.json", "sublabel": "cues[]", "pos": [600, 420], "size": [180, 46] },
+
+    { "id": "p_txt", "type": "external", "label": "TXT_titles.json", "sublabel": "pending（未裁）", "tag": "pending", "pos": [600, 520], "size": [180, 46] },
+    { "id": "p_cards", "type": "external", "label": "C01_cards.json", "sublabel": "pending（未裁）", "tag": "pending", "pos": [600, 584], "size": [180, 46] },
+
+    { "id": "editor", "type": "frontend", "label": "编辑器 UI", "sublabel": "7 文件 + 检查器", "pos": [1020, 36], "size": [150, 52] },
+    { "id": "export", "type": "backend", "label": "出片 / QA", "sublabel": "manifest + QC", "pos": [840, 228], "size": [150, 52] },
+    { "id": "skill", "type": "external", "label": "Agent Skill", "sublabel": "8 入口", "pos": [840, 330], "size": [150, 52] }
+  ],
+  "boundaries": [
+    { "kind": "region", "label": "① 十轨原版（只读）", "wraps": ["t_v01", "t_v02", "t_bgm", "t_sfx", "t_sub", "t_txt", "t_trn", "t_fx", "t_kfn", "t_flt"], "pad": 18 },
+    { "kind": "region", "label": "② 适配与写回", "wraps": ["derive", "write"], "pad": 18 },
+    { "kind": "region", "label": "③ v4 真源：6 + SUB = 7", "wraps": ["f_v01cuts", "f_b4events", "f_a01", "f_a02", "f_a03", "f_a04", "f_sub"], "pad": 18 },
+    { "kind": "region", "label": "④ pending（未裁，不计入 7）", "wraps": ["p_txt", "p_cards"], "pad": 18 },
+    { "kind": "region", "label": "⑤ 消费方", "wraps": ["editor", "export", "skill"], "pad": 18 }
+  ],
+  "connections": [
+    { "id": "v01-to-derive", "from": "t_v01", "to": "derive", "variant": "dashed" },
+    { "id": "v02-to-derive", "from": "t_v02", "to": "derive", "variant": "dashed" },
+    { "id": "bgm-to-derive", "from": "t_bgm", "to": "derive", "variant": "dashed" },
+    { "id": "sfx-to-derive", "from": "t_sfx", "to": "derive", "variant": "dashed" },
+    { "id": "sub-to-derive", "from": "t_sub", "to": "derive", "variant": "dashed" },
+    { "id": "txt-to-derive", "from": "t_txt", "to": "derive", "variant": "dashed" },
+    { "id": "trn-to-derive", "from": "t_trn", "to": "derive", "variant": "dashed" },
+    { "id": "fx-to-derive", "from": "t_fx", "to": "derive", "variant": "dashed" },
+    { "id": "kfn-to-derive", "from": "t_kfn", "to": "derive", "variant": "dashed" },
+    { "id": "flt-to-derive", "from": "t_flt", "to": "derive", "variant": "dashed" },
+    { "id": "derive-to-v01cuts", "from": "derive", "to": "f_v01cuts", "variant": "dashed" },
+    { "id": "derive-to-b4events", "from": "derive", "to": "f_b4events", "variant": "dashed" },
+    { "id": "derive-to-a01", "from": "derive", "to": "f_a01", "variant": "dashed" },
+    { "id": "derive-to-a02", "from": "derive", "to": "f_a02", "variant": "dashed" },
+    { "id": "derive-to-a03", "from": "derive", "to": "f_a03", "variant": "dashed" },
+    { "id": "derive-to-a04", "from": "derive", "to": "f_a04", "variant": "dashed" },
+    { "id": "derive-to-sub", "from": "derive", "to": "f_sub", "variant": "dashed" },
+    { "id": "write-to-derive", "from": "write", "to": "derive", "label": "原子写", "variant": "security" },
+    { "id": "v01cuts-to-editor", "from": "f_v01cuts", "to": "editor", "label": "V01" },
+    { "id": "sub-to-editor", "from": "f_sub", "to": "editor", "label": "SUB" },
+    { "id": "a02-to-export", "from": "f_a02", "to": "export", "label": "BGM" },
+    { "id": "export-to-skill", "from": "export", "to": "skill", "label": "交付" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "口径：十轨是合同口径，EP01 是实况",
+      "items": [
+        "左区十轨：V01 视频、V02 画中画、BGM 音乐、SFX 音效、SUB 字幕、TXT 花字、TRN 转场、FX 特效、KFN 关键帧、FLT 滤镜",
+        "EP01 实况命名：A01 旁白 / A02 BGM / A03 SFX / A04 卡点，落点文件同名",
+        "另有 CARD 未计入 master，因此 C01_cards 与 TXT_titles 一样停在 pending"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "字段映射",
+      "items": [
+        "id→unit_id；src_t0→src_in_s；src_dur→src_out_s，src_out = src_t0 + src_dur",
+        "t0 / dur 原样透传；speed 可选（src_dur = dur / speed）；crop 可选",
+        "A02 双写兼容：in_s / out_s / gain / duck.depth_db ↔ t0 / dur / volume / duck.threshold / ratio / attack / release",
+        "KFN 事件形状：{target, prop, keys[{t, v, ease}]}"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "写回协议",
+      "items": [
+        "revision = sha256[:16]，来自读到的文件；写回必须原样带回",
+        "revision 不匹配即 409 陈旧写回，整笔拒绝，需重读后再改",
+        "字段白名单：白名单以外的键不落盘",
+        "写前留 .bak 备份，每次写回追加一行 .edit_log.jsonl"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "错误码",
+      "items": [
+        "RECUT-3005：空轴失败，没有任何 unit 时不产出空文件",
+        "409：陈旧写回，revision 已过期，先重读再改",
+        "RECUT-6001：生成缺失，只有显式降级才放行"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "EP01 实况差异",
+      "items": [
+        "CARD 的 track 写成 FX_特效轨，属于轨道字段写错",
+        "TXT 为空且 needs_review，因此 TXT_titles.json 仍 pending（未裁）",
+        "A04 未计入 _master.event_counts，A04_beat_sfx.json 单独落盘"
+      ]
+    }
+  ]
+}
