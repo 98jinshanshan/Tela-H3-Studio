@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "v4 UI 信息架构：pywebview 桌面壳 · 8 屏 · 本机服务层",
+    "locale": "zh-CN",
+    "output": "design/v4/05-ui-information-architecture.html",
+    "quality_profile": "showcase"
+  },
+  "components": [
+    { "id": "shell", "type": "frontend", "label": "pywebview 原生窗口", "sublabel": "Windows WebView2 · 默认不开浏览器", "pos": [40, 60], "size": [240, 76] },
+    { "id": "single", "type": "security", "label": "单实例", "sublabel": "Global\\ManjuRecut + app.lock", "pos": [300, 60], "size": [200, 76] },
+    { "id": "win", "type": "frontend", "label": "窗口 1440×900", "sublabel": "最小 1180×720 · 记忆位置", "pos": [520, 60], "size": [190, 76] },
+    { "id": "close", "type": "frontend", "label": "关窗确认", "sublabel": "取消 / 最小化 / 强制退出", "pos": [730, 60], "size": [210, 76] },
+
+    { "id": "topbar", "type": "frontend", "label": "顶栏", "sublabel": "项目切换 · 阶段指针 · 健康条", "pos": [40, 196], "size": [240, 72] },
+    { "id": "nav", "type": "frontend", "label": "导航（8 屏）", "sublabel": "屏0 总览 … 屏7 治理台", "pos": [40, 316], "size": [240, 72] },
+    { "id": "inspector", "type": "frontend", "label": "检查器", "sublabel": "选中项 · 属性 / 依赖 / 影响面", "pos": [320, 316], "size": [230, 72] },
+    { "id": "capability", "type": "frontend", "label": "能力中心 / 配置向导", "sublabel": "九态卡片 · 三级源 · 许可", "pos": [590, 316], "size": [250, 72] },
+
+    { "id": "s0", "type": "frontend", "label": "屏0 总览", "sublabel": "41 节点 DAG · 状态", "pos": [60, 452], "size": [200, 78] },
+    { "id": "s1", "type": "frontend", "label": "屏1 拆解", "sublabel": "S1 五轨 · 合同快照", "pos": [320, 452], "size": [200, 78] },
+    { "id": "s2", "type": "frontend", "label": "屏2 改编", "sublabel": "B2 剧本 · 禁词与去 AI 味", "pos": [580, 452], "size": [200, 78] },
+    { "id": "s3", "type": "frontend", "label": "屏3 配音", "sublabel": "A01 旁白 · 逐句试听", "pos": [840, 452], "size": [200, 78] },
+    { "id": "s4", "type": "frontend", "label": "屏4 生成", "sublabel": "gen 候选 · 人审闸", "pos": [840, 600], "size": [200, 78] },
+    { "id": "s5", "type": "frontend", "label": "屏5 铺轨成片", "sublabel": "A02–A04 · 时长闸", "pos": [580, 600], "size": [200, 78] },
+    { "id": "s6", "type": "frontend", "label": "屏6 作品库", "sublabel": "9 轨时间轴 · 出片", "pos": [320, 600], "size": [200, 78] },
+    { "id": "s7", "type": "frontend", "label": "屏7 治理台", "sublabel": "audit · ledger · 影响面", "pos": [60, 600], "size": [200, 78] },
+
+    { "id": "server", "type": "backend", "label": "console_server", "sublabel": "127.0.0.1:17920 · 仅回环", "pos": [40, 760], "size": [250, 86] },
+    { "id": "api", "type": "backend", "label": "/api/*", "sublabel": "JSON · X-Recut-Token", "pos": [340, 760], "size": [170, 86] },
+    { "id": "revision", "type": "database", "label": "revision 写回", "sublabel": "409 冲突回滚", "pos": [550, 760], "size": [160, 86] },
+    { "id": "snapshot", "type": "database", "label": "contract_snapshot", "sublabel": "五轨合同快照", "pos": [750, 760], "size": [175, 86] },
+    { "id": "ledger", "type": "database", "label": "ledger", "sublabel": "任务 · 节点账本", "pos": [965, 760], "size": [150, 86] }
+  ],
+  "boundaries": [
+    { "kind": "region", "label": "桌面壳层 · pywebview + WebView2", "wraps": ["shell", "single", "win", "close"], "pad": 18 },
+    { "kind": "region", "label": "客户端层 · 壳内框架与模态", "wraps": ["topbar", "nav", "inspector", "capability"], "pad": 18 },
+    { "kind": "region", "label": "主视图 8 屏 · 每屏四态 loading / empty / error / ready", "wraps": ["s0", "s1", "s2", "s3", "s4", "s5", "s6", "s7"], "pad": 16 },
+    { "kind": "region", "label": "服务与数据层 · 仅 127.0.0.1 回环", "wraps": ["server", "api", "revision", "snapshot", "ledger"], "pad": 12 }
+  ],
+  "connections": [
+    { "id": "shell-loads-page", "from": "shell", "to": "topbar", "label": "载入 web/ 单页" },
+    { "id": "stage-pointer", "from": "topbar", "to": "nav", "label": "阶段指针" },
+    { "id": "nav-default", "from": "nav", "to": "s0", "label": "默认屏" },
+    { "id": "s0-start", "from": "s0", "to": "s1", "label": "开跑" },
+    { "id": "s1-gate", "from": "s1", "to": "s2", "label": "过闸" },
+    { "id": "s2-gate", "from": "s2", "to": "s3", "label": "过闸" },
+    { "id": "s3-gate", "from": "s3", "to": "s4", "label": "过闸" },
+    { "id": "s4-gate", "from": "s4", "to": "s5", "label": "过闸" },
+    { "id": "s5-gate", "from": "s5", "to": "s6", "label": "过闸" },
+    { "id": "s7-audit", "from": "s7", "to": "server", "label": "GET /audit · /ledger" },
+    { "id": "server-route", "from": "server", "to": "api", "label": "路由" }
+  ],
+  "cards": [
+    { "dot": "cyan", "title": "桌面壳层", "items": ["pywebview 承载 web/ 单页，Windows 走 WebView2", "单实例 Global\\ManjuRecut：二次启动只前置已有窗口", "窗口 1440×900，最小 1180×720，关闭时有任务先确认", "默认不打开系统浏览器，--browser 仅调试"] },
+    { "dot": "emerald", "title": "每屏四态契约", "items": ["loading：骨架屏 + 进度，不展示旧数据", "empty：一句原因 + 主按钮（跑节点 / 导入 / 看依赖）", "error：RECUT-* 错误码 + 摘要，可重试 / 看日志 / 复制诊断", "ready：内容 + 降级徽标；data-state 由统一 store 写入，各屏不自维护"] },
+    { "dot": "violet", "title": "服务与数据层", "items": ["console_server 绑定 127.0.0.1:17920，仅本机可访问", "每屏通过 /api/* 取数与写入，写接口校验 X-Recut-Token", "revision 写回冲突返回 409，前端回滚乐观更新", "ledger 记账，contract_snapshot 保存五轨合同快照"] }
+  ]
+}

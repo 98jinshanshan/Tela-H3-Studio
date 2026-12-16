@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "v4 部署与打包：便携包 · 启动链 · 外部依赖边界",
+    "locale": "zh-CN",
+    "output": "docs/architecture/v4/06-deployment-packaging.html",
+    "quality_profile": "showcase"
+  },
+  "components": [
+    { "id": "web", "type": "frontend", "label": "web/", "sublabel": "单页前端 · 只在壳内加载", "pos": [40, 60], "size": [165, 78] },
+    { "id": "recut", "type": "backend", "label": "recut/", "sublabel": "业务本体 · 零第三方依赖", "pos": [225, 60], "size": [200, 78] },
+    { "id": "pywebview", "type": "cloud", "label": "pywebview 运行时", "sublabel": "唯一第三方例外 · WebView2", "pos": [445, 60], "size": [220, 78] },
+    { "id": "models", "type": "database", "label": "models/（外置）", "sublabel": "models/<id>/<version>", "pos": [685, 60], "size": [190, 78] },
+    { "id": "bin", "type": "external", "label": "bin/ffmpeg（外部）", "sublabel": "随包 third_party · 缺则不可用", "pos": [895, 60], "size": [185, 78] },
+
+    { "id": "launcher", "type": "backend", "label": "launcher.py", "sublabel": "启动器 · 探测/自检/清理", "pos": [40, 210], "size": [175, 84] },
+    { "id": "single", "type": "security", "label": "单实例", "sublabel": "Global\\ManjuRecut + app.lock", "pos": [263, 210], "size": [180, 84] },
+    { "id": "port", "type": "security", "label": "端口选择", "sublabel": "默认 17920 · 探测 17921–17939", "pos": [491, 210], "size": [195, 84] },
+    { "id": "server", "type": "backend", "label": "console_server.py", "sublabel": "起后端 · 127.0.0.1:17920", "pos": [734, 210], "size": [185, 84] },
+    { "id": "window", "type": "frontend", "label": "pywebview 开窗", "sublabel": "WebView2 · --browser 仅调试", "pos": [967, 210], "size": [175, 84] },
+
+    { "id": "log", "type": "database", "label": "运行日志", "sublabel": "var/log · 按天 · 脱敏", "pos": [40, 390], "size": [155, 84] },
+    { "id": "update", "type": "backend", "label": "更新策略", "sublabel": "不静默更新 · 不自动更新模型", "pos": [220, 390], "size": [210, 84] },
+    { "id": "sec", "type": "security", "label": "安全边界", "sublabel": "仅回环 · X-Recut-Token · 禁 pickle · secrets.json", "pos": [455, 390], "size": [235, 84] },
+
+    { "id": "tela", "type": "external", "label": "Tela 主应用", "sublabel": "127.0.0.1:17860 · 只读调用", "pos": [740, 390], "size": [175, 84] },
+    { "id": "mcp", "type": "external", "label": "Tela MCP", "sublabel": "127.0.0.1:17890 · 只读工具", "pos": [940, 390], "size": [175, 84] }
+  ],
+  "boundaries": [
+    { "kind": "region", "label": "便携包 · 解压即用（不含模型权重）", "wraps": ["web", "recut", "pywebview", "models", "bin"], "pad": 14 },
+    { "kind": "region", "label": "启动链 · launcher 单进程顺序", "wraps": ["launcher", "single", "port", "server", "window"], "pad": 14 },
+    { "kind": "region", "label": "运维与安全", "wraps": ["log", "update", "sec"], "pad": 14 },
+    { "kind": "region", "label": "外部依赖边界 · 只读不占用", "wraps": ["tela", "mcp"], "pad": 14 }
+  ],
+  "connections": [
+    { "id": "launcher-lock", "from": "launcher", "to": "single", "label": "持锁" },
+    { "id": "single-probe", "from": "single", "to": "port", "label": "探测" },
+    { "id": "port-bind", "from": "port", "to": "server", "label": "绑定" },
+    { "id": "server-open", "from": "server", "to": "window", "label": "就绪" },
+    { "id": "server-tela", "from": "server", "to": "tela", "label": "只读调用" },
+    { "id": "server-mcp", "from": "server", "to": "mcp", "label": "只读工具" }
+  ],
+  "cards": [
+    { "dot": "cyan", "title": "便携包结构", "items": ["launcher.py / console_server.py + web/ + recut/ 构成应用本体", "recut/ 业务本体零第三方依赖；pywebview 是唯一例外", "models/<id>/<version> 外置，便携包不带权重，用户自备", "ffmpeg 随包 third_party/，缺失时进入 INCOMPATIBLE，只留设置页"] },
+    { "dot": "amber", "title": "启动链失败面", "items": ["WebView2 缺失：原生提示（下载页 / 浏览器模式 / 退出），不允许白屏", "17921–17939 全部被占：fail-fast 退出，绝不改占 Tela 17860 / 17890", "单实例已存在：只前置已有窗口，不起第二个后端", "--browser 仅调试，发布包不建指向该参数的快捷方式"] },
+    { "dot": "rose", "title": "运维与安全", "items": ["只绑定回环 127.0.0.1，不监听外网", "写接口校验 X-Recut-Token（启动随机生成并注入页面）", "只接受 JSON；模型仅 safetensors/gguf/onnx，禁 pickle", "密钥只存 secrets.json（权限 600），日志脱敏，不进导出包", "更新不静默、不自动替换模型目录"] }
+  ]
+}

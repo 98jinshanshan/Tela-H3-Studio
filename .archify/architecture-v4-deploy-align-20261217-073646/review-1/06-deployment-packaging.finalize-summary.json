@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "architecture",
+  "quality": "showcase",
+  "specification": {
+    "path": "/workspace/Tela-H3-Studio-hi7wgu1e/.archify/architecture-v4-deploy-align-20261217-073646/candidate.json",
+    "sha256": "c26b05f9749c64fd7e108216ec4b79a8a3174e145ad89459502ddd2da58f6164",
+    "bytes": 4821
+  },
+  "artifact": {
+    "path": "/workspace/Tela-H3-Studio-hi7wgu1e/docs/architecture/v4/06-deployment-packaging.html",
+    "sha256": "f1d74a13704d9c1cc10a280a6f03dde9ce36ea2470f7a2bd1080ec867880288f",
+    "bytes": 834154
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "/workspace/Tela-H3-Studio-hi7wgu1e/.archify/architecture-v4-deploy-align-20261217-073646/review-1/06-deployment-packaging.finalize.json",
+    "summaryReceipt": "/workspace/Tela-H3-Studio-hi7wgu1e/.archify/architecture-v4-deploy-align-20261217-073646/review-1/06-deployment-packaging.finalize-summary.json",
+    "browserCheckReceipt": "/workspace/Tela-H3-Studio-hi7wgu1e/.archify/architecture-v4-deploy-align-20261217-073646/review-1/06-deployment-packaging.browser-check.json"
+  },
+  "visualReview": "not-requested",
+  "durationMs": 4130,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}

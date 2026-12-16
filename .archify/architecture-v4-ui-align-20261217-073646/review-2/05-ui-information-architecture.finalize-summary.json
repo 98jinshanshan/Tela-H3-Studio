@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "architecture",
+  "quality": "showcase",
+  "specification": {
+    "path": "/workspace/Tela-H3-Studio-hi7wgu1e/.archify/architecture-v4-ui-align-20261217-073646/candidate.json",
+    "sha256": "4d7797c8850f68c5c2f2030ae038c52e3e10acc9c6f5e718dd3c10e9a3167953",
+    "bytes": 5966
+  },
+  "artifact": {
+    "path": "/workspace/Tela-H3-Studio-hi7wgu1e/design/v4/05-ui-information-architecture.html",
+    "sha256": "64f21b1cf9bf7559a47e7e8ec500fcf60de1556c5d692d2d90596d3bfb4569e2",
+    "bytes": 847952
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "/workspace/Tela-H3-Studio-hi7wgu1e/.archify/architecture-v4-ui-align-20261217-073646/review-2/05-ui-information-architecture.finalize.json",
+    "summaryReceipt": "/workspace/Tela-H3-Studio-hi7wgu1e/.archify/architecture-v4-ui-align-20261217-073646/review-2/05-ui-information-architecture.finalize-summary.json",
+    "browserCheckReceipt": "/workspace/Tela-H3-Studio-hi7wgu1e/.archify/architecture-v4-ui-align-20261217-073646/review-2/05-ui-information-architecture.browser-check.json"
+  },
+  "visualReview": "not-requested",
+  "durationMs": 4614,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}
