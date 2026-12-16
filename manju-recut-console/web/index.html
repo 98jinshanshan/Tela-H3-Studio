@@ -28,7 +28,7 @@
         <span class="health-dot" aria-hidden="true"></span>
         <span id="health-text">检查中…</span>
       </div>
-      <span class="readonly-flag" id="mode-flag" title="V01 可编辑；state.json / ledger.json 永不写">V01 可编辑</span>
+      <span class="readonly-flag" id="mode-flag" title="V01 / A02 / KFN / TRN 可编辑；state.json / ledger.json 永不写">V01 / A02 / KFN / TRN 可编辑</span>
     </div>
   </header>
 
@@ -55,8 +55,9 @@
           <button class="ghost-btn" id="edit-undo" type="button" disabled title="撤销（Ctrl/⌘+Z）">撤销</button>
           <button class="ghost-btn" id="edit-redo" type="button" disabled title="重做（Ctrl/⌘+Shift+Z）">重做</button>
           <button class="ghost-btn" id="edit-split" type="button" title="在播放头分割（S）">分割</button>
-          <button class="ghost-btn" id="edit-delete" type="button" title="ripple 删除选中段（Delete）">删除</button>
-          <span class="edit-status" id="edit-status" data-kind="idle">V01 可编辑</span>
+          <button class="ghost-btn" id="edit-delete" type="button" title="删除选中 KFN / ripple 删除选中段（Delete）">删除</button>
+          <button class="ghost-btn" id="edit-add-kfn" type="button" title="在播放头所在的剪段上新增关键帧">加关键帧</button>
+          <span class="edit-status" id="edit-status" data-kind="idle">V01 / A02 / KFN / TRN 可编辑</span>
         </div>
         <div class="legend" id="legend"></div>
       </header>

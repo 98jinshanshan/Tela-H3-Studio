@@ -32,6 +32,7 @@ const dom = {
   editRedo: document.getElementById("edit-redo"),
   editSplit: document.getElementById("edit-split"),
   editDelete: document.getElementById("edit-delete"),
+  editAddKfn: document.getElementById("edit-add-kfn"),
   editStatus: document.getElementById("edit-status"),
   editBar: document.getElementById("edit-bar"),
 };
@@ -95,7 +96,7 @@ function ensureEditor(data) {
 function setEditStatus({ kind = "idle", text = "" } = {}) {
   if (!dom.editStatus) return;
   dom.editStatus.dataset.kind = kind;
-  dom.editStatus.textContent = text || (kind === "idle" ? "V01 可编辑" : "");
+  dom.editStatus.textContent = text || (kind === "idle" ? "V01 / A02 / KFN / TRN 可编辑" : "");
 }
 
 function syncHistoryButtons(history) {
@@ -109,12 +110,31 @@ function onEditApplied(result, label) {
   state.docs = result.docs;
   state.revision = result.revision;
   paintTimeline(result.timeline);
+  refreshInspector();
   const warnings = result.warnings || [];
   setEditStatus({
     kind: warnings.length ? "warn" : "ok",
     text: `${label || summarizeResult(result)} · ${warnings.length ? warnings.length + " 条锚点告警" : "已写回"}`,
   });
   if (warnings.length) renderWarnings({ ...result.timeline, warnings: [...(result.timeline.warnings || []), ...warnings] });
+}
+
+/** 写回/撤销之后用新文档重画检查器：选中项按 event_id 重新定位，没了就清空。 */
+function refreshInspector() {
+  if (!state.selection) return;
+  const { track } = state.selection;
+  const id = state.selection.item.event_id || state.selection.item.lens_id;
+  const items = (state.timeline && state.timeline.tracks && state.timeline.tracks[track]) || [];
+  const item = items.find((entry) => (entry.event_id || entry.lens_id) === id);
+  if (!item) {
+    clearSelection();
+    return;
+  }
+  state.selection = { track, label: item.label || id, item };
+  document.querySelector(".workspace").classList.add("has-selection");
+  renderInspector({ bodyEl: dom.inspectorBody, selection: state.selection, editor });
+  setPanelState(document.getElementById("panel-inspector"), "ready");
+  dom.inspectorClose.hidden = false;
 }
 
 /** 深链：?event=<event_id|lens_id> 直接定位到某个块（可分享的排查链接）。 */
@@ -290,7 +310,7 @@ function paintTimeline(data, { resetHistory = false } = {}) {
   renderKpi(data);
   renderLegend(data);
   renderWarnings(data);
-  dom.timelineSub.textContent = `全片 ${clock(data.duration_s || 0)} · ${data.counts.slots_total} 镜 · 9 条轨 · V01 可拖拽 / 裁剪 / 分割`;
+  dom.timelineSub.textContent = `全片 ${clock(data.duration_s || 0)} · ${data.counts.slots_total} 镜 · 9 条轨 · V01 拖拽/裁剪，A02 拖段/改入点，KFN 拖点/改参数，TRN 改类型时长`;
   const summary = panels.timeline.render({
     body: panels.timeline.body,
     data,
@@ -324,7 +344,7 @@ async function loadPanel(key) {
     const data = await request(withProject(config.path, state.project));
     if (key === "timeline") {
       paintTimeline(data, { resetHistory: true });
-      setEditStatus({ kind: "idle", text: `V01 可编辑 · revision ${data.revision || "-"}` });
+      setEditStatus({ kind: "idle", text: `V01 / A02 / KFN / TRN 可编辑 · revision ${data.revision || "-"}` });
 
       if (state.pendingEvent) {
         const found = findItemById(state.pendingEvent);
@@ -376,8 +396,9 @@ function applySelection(selection) {
       if (node.dataset.key === String(key)) node.classList.add("is-selected");
     });
   }
+  editor?.selectEvent(selection.track, selection.track === "kfn" ? item.event_id : null);
   document.querySelector(".workspace").classList.add("has-selection");
-  renderInspector({ bodyEl: dom.inspectorBody, selection });
+  renderInspector({ bodyEl: dom.inspectorBody, selection, editor });
   setPanelState(document.getElementById("panel-inspector"), "ready");
   dom.inspectorClose.hidden = false;
   syncUrl(key || null);
@@ -386,9 +407,10 @@ function applySelection(selection) {
 
 function clearSelection() {
   state.selection = null;
+  editor?.selectEvent(null, null);
   document.querySelectorAll(".tl-block.is-selected").forEach((node) => node.classList.remove("is-selected"));
   document.querySelector(".workspace").classList.remove("has-selection");
-  renderInspector({ bodyEl: dom.inspectorBody, selection: null });
+  renderInspector({ bodyEl: dom.inspectorBody, selection: null, editor });
   setPanelState(document.getElementById("panel-inspector"), "empty");
   dom.inspectorClose.hidden = true;
   syncUrl(null);
@@ -424,7 +446,16 @@ function bindEvents() {
   dom.editUndo?.addEventListener("click", () => editor?.undo());
   dom.editRedo?.addEventListener("click", () => editor?.redo());
   dom.editSplit?.addEventListener("click", () => editor?.split());
-  dom.editDelete?.addEventListener("click", () => editor?.rippleDelete());
+  dom.editDelete?.addEventListener("click", () => editor?.deleteSelection());
+  dom.editAddKfn?.addEventListener("click", async () => {
+    const result = await editor?.addKfnAtPlayhead();
+    if (!result || !result.ok) return;
+    const eventId = editor?.eventSelection?.eventId;
+    const item = ((state.timeline && state.timeline.tracks && state.timeline.tracks.kfn) || []).find(
+      (entry) => entry.event_id === eventId
+    );
+    if (item) applySelection({ track: "kfn", label: item.label || eventId, item });
+  });
 
   document.addEventListener("click", (event) => {
     const button = event.target.closest('[data-action="retry"]');

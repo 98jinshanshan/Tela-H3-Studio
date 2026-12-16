@@ -76,7 +76,10 @@ function buildRuler(duration, scale, step) {
 function buildBlock(item, scale, options) {
   const { color, track, onSelect, selectedKey, text, editable } = options;
   if (item.t0 === null || item.t0 === undefined) return null;
-  const { left, width } = blockGeometry(item, scale);
+  const geometry = blockGeometry(item, scale);
+  const left = geometry.left;
+  // 事件块（KFN/TRN）没有时长或极短，给一个最小可点宽度，否则抓不住
+  const width = track === "kfn" || track === "trn" ? Math.max(geometry.width, 12) : geometry.width;
   const label = text === undefined ? item.label || item.event_id || "" : text;
   const block = el("div", {
     className: "tl-block",
@@ -91,14 +94,23 @@ function buildBlock(item, scale, options) {
   } else {
     block.dataset.compact = "true";
   }
-  if (editable) {
-    // V01 是唯一可编辑轨：给控制器暴露 unit_id / 两端像素，自身再挂两个 trim 手柄。
+  if (editable === "unit") {
+    // V01 是剪段真源：给控制器暴露 unit_id / 两端像素，自身再挂两个 trim 手柄。
     block.dataset.unitId = String(item.event_id);
     block.dataset.t0 = String(item.t0);
     block.dataset.dur = String(item.dur === undefined ? 0 : item.dur);
     block.classList.add("is-editable");
     block.appendChild(el("span", { className: "tl-handle tl-handle-left", attrs: { "aria-hidden": "true" } }));
     block.appendChild(el("span", { className: "tl-handle tl-handle-right", attrs: { "aria-hidden": "true" } }));
+  } else if (editable === "event") {
+    // A02 / KFN：事件级编辑，id 指向 docs 里的原始事件；BGM 两端可裁，KFN 只能整块拖。
+    block.dataset.eventTrack = track;
+    block.dataset.eventId = String(item.event_id);
+    block.classList.add("is-editable");
+    if (track === "bgm") {
+      block.appendChild(el("span", { className: "tl-handle tl-handle-left", attrs: { "aria-hidden": "true" } }));
+      block.appendChild(el("span", { className: "tl-handle tl-handle-right", attrs: { "aria-hidden": "true" } }));
+    }
   }
   if (selectedKey && (item.event_id === selectedKey || item.lens_id === selectedKey)) {
     block.classList.add("is-selected");
@@ -133,7 +145,7 @@ export function renderTimeline(options) {
     const items = (data.tracks && data.tracks[track.key]) || [];
     const stat = unresolvedSummary(items);
     summary.unresolved += stat.unresolved;
-    const editable = track.key === "v01";
+    const editable = track.key === "v01" ? "unit" : track.key === "bgm" || track.key === "kfn" ? "event" : false;
 
     const row = el("div", { className: "tl-row", dataset: { track: track.key } });
     const label = el("div", { className: "tl-row-label", text: track.label });

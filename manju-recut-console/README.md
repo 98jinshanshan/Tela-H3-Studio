@@ -105,9 +105,9 @@ manju-recut-console/
 │   ├── tela_bridge.py  Tela 队列 HTTP 桥（可降级）
 │   ├── tela_process.py 外部 tela 真实进程控制（spawn / 存活 / 停止 / 日志）
 │   └── config.py       config.json + 环境变量配置
-├── web/                屏 6 前端（13 个 ES 模块 + 4 层 CSS，零构建）
+├── web/                屏 6 前端（14 个 ES 模块 + 4 层 CSS，零构建）
 ├── tools/              make_demo_project / gen_bgm_features / make_package / s8_audit / s6_audit / watchdog
-├── tests/              133 条 unittest + 31 条前端 node 测试（含只读 mtime、真实子进程、编辑写回、S6/S8 门禁自检）
+├── tests/              166 条 unittest + 38 条前端 node 测试（含只读 mtime、真实子进程、编辑写回、S6/S8 门禁自检）
 ├── data/demo/          演示项目（14 剪段 / 12 镜 / 7 幕 / 3 条 BGM 段）
 ├── third_party/tela_studio/  借用片段（含来源行号）
 └── docs/               ARCHITECTURE / UI_SPEC / EDIT_PROTOCOL / S6_CRITERIA / API_CONTRACT /
@@ -120,7 +120,9 @@ manju-recut-console/
 已实现：9 轨时间轴、四态判据、落点诚实留空、曲库特征、幕级入点建议、A04 卡点放置、
 A02 v2 校验；一键启动与依赖自检；**外部 tela 真实进程控制**（spawn/PID/日志/SIGTERM）；
 Tela 队列透传（就绪时 live，未就绪时 `DEGRADE_PASS`）；**V01 剪辑轨编辑**
-（拖拽移动 / 两端裁剪 / 播放头分割 / ripple 删除 / 框选 / 快捷键 / 撤销重做 / 锚点迁移写回）。
+（拖拽移动 / 两端裁剪 / 播放头分割 / ripple 删除 / 框选 / 快捷键 / 撤销重做 / 锚点迁移写回）；
+**A02 BGM / KFN 关键帧 / TRN 转场编辑**（拖段与两端、in_s/out_s/gain/fade、关键帧增删拖改、
+转场类型与时长 + 边界校验，共用同一套吸附与 undo 栈，A02 写回过 v2 门禁）。
 
 未实现（刻意不做）：段级重铺（re-layout）、多轨联动的成片时间重排、A03 原片裁床替换、
 真实 CLAP/Essentia 特征、hook 试听播放器、多集矩阵与审计权限。

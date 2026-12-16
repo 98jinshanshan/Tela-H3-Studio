@@ -295,7 +295,9 @@
   color: var(--color-err);
 }
 
-.tl-row[data-track="v01"] .tl-track {
+.tl-row[data-track="v01"] .tl-track,
+.tl-row[data-track="bgm"] .tl-track,
+.tl-row[data-track="kfn"] .tl-track {
   touch-action: none;
 }
 
@@ -334,6 +336,74 @@
 
 .tl-handle-right {
   right: 1px;
+}
+
+/* ---------- 检查器内联表单（A02 / KFN / TRN） ---------- */
+.editor-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.editor-row {
+  display: grid;
+  grid-template-columns: 92px 1fr;
+  gap: var(--space-1) var(--space-2);
+  align-items: center;
+}
+
+.editor-label {
+  font-size: var(--text-xs);
+  color: var(--color-text-mute);
+}
+
+.editor-input {
+  width: 100%;
+  padding: 4px 6px;
+  background: var(--color-surface-2, rgba(255, 255, 255, 0.04));
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-xs);
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+.editor-input:focus {
+  outline: 1px solid var(--color-accent, var(--color-warn));
+}
+
+.editor-hint {
+  grid-column: 2;
+  font-size: 10.5px;
+  color: var(--color-text-mute);
+}
+
+.editor-static {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--color-text);
+}
+
+.editor-msg {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--color-text-mute);
+  min-height: 1.2em;
+}
+
+.editor-msg[data-kind="ok"] {
+  color: var(--color-ok);
+}
+
+.editor-msg[data-kind="err"] {
+  color: var(--color-err);
+}
+
+.ghost-btn.danger {
+  color: var(--color-err);
+  border-color: var(--color-err);
+  align-self: flex-start;
 }
 
 .tl-snapline {

@@ -78,9 +78,31 @@ class ApiEditCase(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertTrue(data["read_only"])
         self.assertTrue(data["revision"])
-        self.assertEqual(data["edit"]["tracks"], ["v01"])
+        self.assertEqual(data["edit"]["tracks"], ["v01", "bgm", "kfn", "trn"])
+        self.assertIn("update_bgm", data["edit"]["ops"])
         self.assertIn(edit.V01, data["docs"])
         self.assertEqual(before, self.mtimes())
+
+    def test_apply_event_edits_write_only_b4_and_a02(self) -> None:
+        state_before = (self.base / "state.json").read_bytes()
+        ledger_before = (self.base / "ledger.json").read_bytes()
+
+        status, data = self.apply({"op": "update_kfn", "event_id": "K1", "patch": {"kind": "hold"}})
+        self.assertEqual(status, 200, data)
+        self.assertEqual(data["changed"], [edit.B4])
+        k1 = next(e for e in data["docs"][edit.B4]["kfn"] if e["event_id"] == "K1")
+        self.assertEqual(k1["kind"], "hold")
+
+        status, data = self.apply({"op": "trim_bgm", "event_id": "B1", "edge": "head", "to": 1.0})
+        self.assertEqual(status, 200, data)
+        self.assertIn(edit.A02, data["changed"])
+        b1 = data["docs"][edit.A02]["events"][0]
+        self.assertAlmostEqual(b1["t0"], 1.0)
+        self.assertAlmostEqual(b1["in_s"], 3.0)
+        self.assertAlmostEqual(b1["out_s"] - b1["in_s"], b1["dur"])
+
+        self.assertEqual(state_before, (self.base / "state.json").read_bytes())
+        self.assertEqual(ledger_before, (self.base / "ledger.json").read_bytes())
 
     def test_apply_trim_writes_only_whitelisted_file(self) -> None:
         state_before = (self.base / "state.json").read_bytes()

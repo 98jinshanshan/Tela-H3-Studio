@@ -30,7 +30,9 @@
 | 15 | POST | `/api/tela/stop` | 写（进程） | body `{}` | `ok`, `stopped`, `pid`, `signal` |
 
 `/api/timeline/apply` 只写 `timeline/` 下 5 个白名单文件（V01 + 4 个事件文档），
-命令集 `trim / split / move / ripple_delete / remove_range / restore`，锚点迁移与拒绝条件见
+命令集 `trim / split / move / ripple_delete / remove_range / restore`（V01）+
+`trim_bgm / move_bgm / update_bgm`（A02）+ `move_kfn / update_kfn / add_kfn / delete_kfn`（KFN）+
+`update_trn`（TRN），锚点迁移与拒绝条件见
 `docs/EDIT_PROTOCOL.md`。`state.json` / `ledger.json` / `project.json` 永不写。
 
 静态资源不属于 API：`GET /` 返回 `web/index.html`，`GET /static/<file>` 映射到 `web/`。

@@ -1,9 +1,10 @@
-# 编辑协议（V01 剪辑轨 MVP）
+# 编辑协议（V01 剪辑轨 + A02/KFN/TRN 事件编辑）
 
-> 适用范围：屏 6 时间轴的 `V01` 轨可编辑；`KFN / TRN / FX / FLT / A01 / A02 / A04` 只做**锚点迁移**；
+> 适用范围：屏 6 时间轴的 `V01` 剪段、`A02` BGM 段、`KFN` 关键帧、`TRN` 转场可编辑；
+> `FX / FLT / A01 / A04` 仍然只做**锚点迁移**（不接受字段编辑）；
 > `slots` 永远是 V01 的派生视图，任何情况下不接受写入。
 > 实现：`recut/edit.py`（算子 + 写回）、`console_server.py`（`POST /api/timeline/apply`）。
-> 本文是代码的规范；两者不一致时以测试 `tests/test_edit.py` 为准并修文档。
+> 本文是代码的规范；两者不一致时以测试 `tests/test_edit.py`、`tests/test_edit_events.py` 为准并修文档。
 
 ## 0. 边界（硬约束）
 
@@ -27,12 +28,30 @@
 | 文件 | 可改字段 | 说明 |
 |---|---|---|
 | `timeline/V01_cuts.json` | `units[].unit_id / lens_id / src / src_in_s / src_out_s / t0 / dur / src_dur_s(可选)` | 真源；`unit_id` 仅在 split 时新增，不回收 |
-| `timeline/B4_events.json` | `kfn[]/fx[]/trn[]/flt[]` 的 `at / target / offset_s / t / dur / needs_review / anchor_lost` | 只迁移锚点，不改 `kind/card/name` |
+| `timeline/B4_events.json` | `kfn[]` 的 `kind / t / at / target / offset_s / dur`；`trn[]` 的 `kind / dur`；`fx[]/flt[]` 仅 `at / target / offset_s / t / dur / needs_review / anchor_lost` | KFN/TRN 见 §2.1；FX/FLT 只迁移锚点，不改 `card/name` |
 | `timeline/A01_narration.json` | `events[]` 的 `at / offset_s / t / needs_review / anchor_lost` | 不改 `text/dur` |
-| `timeline/A02_bgm.json` | `events[]` 的 `t0 / dur / in_s / out_s / needs_review` | 删时间时 `in_s` 前移同量、`dur` 收缩，保持 `dur == out_s - in_s` |
+| `timeline/A02_bgm.json` | `events[]` 的 `t0 / dur / in_s / out_s / gain / fade_in_s / fade_out_s / hard_cut / needs_review` | 绝对时间式；`dur` 永远由 `out_s - in_s` 派生 |
 | `timeline/A04_beat_sfx.json` | `beat_grid.first_beat`、`events[]` 的 `visual_t / onset_t / needs_review` | `sfx_id/gain/class` 不动 |
 
 **永不可写**：`state.json`、`ledger.json`、`features/*`、`project.json`（`duration_s` 由 V01 推导，见 §6）。
+
+### 2.1 三类事件的可编辑字段（唯一白名单）
+
+| 轨 | 允许的 `patch` 键 | 类型 / 取值 | 说明 |
+|---|---|---|---|
+| `A02` | `in_s`、`out_s` | 秒，`0 <= in_s < out_s`，`out_s - in_s >= min_dur` | 改一边即重算 `dur`；不做帧量化（音频采样精度） |
+| `A02` | `gain` | 0.0–1.0 | 越界拒绝 |
+| `A02` | `fade_in_s`、`fade_out_s` | `0 <= x <= dur` | 越界拒绝 |
+| `A02` | `hard_cut` | bool | 与 `schema.validate_a02_event` 的 `W_FADE_OUT` 例外配套 |
+| `KFN` | `kind` | `push_in / shake / hold` | 枚举外拒绝 `E_BAD_ENUM` |
+| `KFN` | `t` | 秒，`0 <= t <= V01 末段` | 显式时刻；落在这个区间外拒绝 `E_OUT_OF_RANGE` |
+| `KFN` | `at`、`target` | 必须存在于 V01 的 `unit_id` 或派生 `lens_id` | 不存在拒绝 `E_UNKNOWN_REF` |
+| `KFN` | `offset_s` | `0 <= offset_s <= 落点 unit.dur`（锚在 lens 时只要求 `>= 0`） | 越界拒绝 |
+| `KFN` | `dur` | 秒，`0 <= dur <= V01 末段` | 可选参数 |
+| `TRN` | `kind` | `cut / dissolve / fade` | 枚举外拒绝 `E_BAD_ENUM` |
+| `TRN` | `dur` | `cut` 必须为 0；其余 `min_dur <= dur <= min(前段.dur, 本段.dur)` | 越界拒绝 `E_TRN_BOUNDARY` |
+
+白名单以外的键一律 `E_BAD_FIELD`；`event_id`、`src`、`track_key`、`card`、`name`、`text`、`lens_id` 永不通过 `patch` 改。
 
 ## 3. 操作定义与拒绝条件
 
@@ -43,9 +62,24 @@
 | `move` | `unit_id, to` | 改 `t0`，按"覆盖写"处理同轨重叠（被压住的段裁头/裁尾/一分为二） | `to < 0`；unit 不存在；移动后自身 `dur` 不变 |
 | `ripple_delete` | `unit_id` | 删除该段，后面所有段左移其 `dur`（整片抽时间） | V01 会变空；unit 不存在 |
 | `remove_range` | `start, end` | 抽掉 `[start,end)`：跨界的段切齐、区间内的段删除、后面整体左移 `gap` | `end - start < min_dur`；区间外无内容且区间覆盖全片 |
-| `restore` | `documents{5 个文件: doc}` | 前端 undo/redo 写回；逐文件做白名单 + 结构校验 | 非白名单文件；缺关键字段；unit id 重复；同轨重叠；`dur` 与源长不符 |
+| `restore` | `documents{5 个文件: doc}` | 前端 undo/redo 写回；逐文件做白名单 + 结构校验 | 非白名单文件；缺关键字段；unit/事件 id 重复；同轨重叠；`dur` 与源长不符 |
+| `trim_bgm` | `event_id, edge(head/tail), to` | 拖 A02 段边：head 同时改 `t0/dur/in_s/out_s`（入点随听感走），tail 只改 `dur/out_s`。越界**夹到限位**（前段尾 / 后段头 / 源 `in_s=0` / 最短一帧） | 事件不存在（404）；`to` 非有限数；`in_s` 会被夹到负数（由限位保证不会发生） |
+| `move_bgm` | `event_id, to` | 整段平移：只改 `t0`，`in_s/out_s/dur` 不变；夹在前后 BGM 段之间 | `to < 0`（`E_NEGATIVE_TIME`）；事件不存在；前后没有空位（`E_NO_ROOM`） |
+| `update_bgm` | `event_id, patch{§2.1}` | 检查器改 `in_s/out_s/gain/fade_*`；`dur` 自动派生 | 未知字段 `E_BAD_FIELD`；`in_s<0` / `out_s<=in_s` / `gain∉[0,1]` / `fade>dur` 一律 `E_RANGE`；与相邻 BGM 段重叠 `E_OVERLAP`；A02 v2 门禁新增错误 `E_A02_GATE`（422） |
+| `move_kfn` | `event_id, to` | 拖关键帧：事件有显式 `t` 就改 `t`；否则改绑到 `to` 所在剪段并写 `offset_s = to - unit.t0` | 事件不存在；`to < 0`；`to` 不落在任何剪段内（`E_OUT_OF_RANGE`） |
+| `update_kfn` | `event_id, patch{§2.1}` | 检查器改 `kind / t / at / target / offset_s / dur` | 未知字段；`kind` 枚举外；时刻越界；锚点 ref 不存在；`offset_s` 超出落点段长 |
+| `add_kfn` | `event{kind, at?/target?, t?, offset_s?, lens_id?, event_id?}` | 新增关键帧；缺 `event_id` 按 `KFN-nnn` 自增（不复用） | `kind` 缺失/枚举外；既无有效 `t` 也无有效锚点（`E_KFN_NO_TIME`）；`event_id` 重复 |
+| `delete_kfn` | `event_id` | 删除关键帧（KFN 独立于 V01，不动时间轴） | 事件不存在（404） |
+| `update_trn` | `event_id, patch{kind?, dur?}` | 改转场类型与时长；**只做边界校验，不裁 V01** | 未知字段；`kind` 枚举外；`cut` 带非零 `dur`；`dur` 超出 `min(前段.dur, 本段.dur)`；`at/target` 不是剪段（`E_TRN_NO_NEIGHBOR`） |
 
 `fps <= 0`、`NaN/Inf`、`to` 为字符串 → 一律 400 `E_BAD_NUMBER`。
+
+### 3.1 A02 v2 门禁（`update_bgm` / `trim_bgm` / `move_bgm` 的写回前置）
+
+1. **入点规整**：命令执行前后对整份 `A02_bgm.json` 做一次确定性补齐——缺 `in_s` 就写 `0`，缺 `out_s` 就写 `in_s + dur`，缺 `dur` 就写 `out_s - in_s`。只补"能被现有字段唯一推出"的值，不猜素材长度；补了哪些事件记在 `summary.backfilled[]`。
+2. **门禁**：补齐后用 `recut/schema.py::validate_a02_events` + 段间重叠检查（`check_segments` 的 `E_OVERLAP`）复验。
+3. **拒绝口径**：被编辑事件自身仍有 error，或这次操作**新引入** error（相对编辑前的基线集合）→ `422 E_A02_GATE`，`issues[]` 原样回传。历史数据里既有的、与本次编辑无关的 error 不阻断（否则 demo 里 `EP01.A02-003` 会让所有 BGM 编辑都写不进去）。
+4. **效果**：只要事件补上了 `in_s/out_s`，`GET /api/timeline` 的 `BGM_NO_IN_POINT` 警告就会随下一次聚合消失（`recut/timeline.py` 按字段是否存在判断，不做缓存）。
 
 ## 4. 锚点迁移（核心）
 
@@ -92,6 +126,11 @@ return t + shift
 | `move` 压住邻居 | 邻居被裁/被切出的新段按其新 `t0` 重算；邻居被完全覆盖 → `needs_review + anchor_lost` | 不变 |
 | `ripple_delete` / `remove_range` | 被删段的事件 → `needs_review + anchor_lost`；其余段的 `offset` 不变（`t0` 变了，读端自动跟随） | 按 §4.2 映射；`A02` 收缩 |
 | `restore`（undo/redo） | 全量按快照恢复，不重算 | 同左 |
+| `trim_bgm` / `move_bgm` / `update_bgm` | 不迁移（事件自身就是被编辑对象） | 只改被编辑事件的字段，其它 A02 段不动 |
+| `move_kfn` / `update_kfn` / `add_kfn` / `delete_kfn` | 只动被编辑的 KFN，不重绑其它事件 | 若事件原本带显式 `t`，改的是 `t`；否则改 `at/target + offset_s` |
+| `update_trn` | 只动被编辑的 TRN，`at/target` 不变 | 不适用（TRN 只有锚点式） |
+
+事件自身的编辑（§3 后 8 个 op）**不触发 `reconcile`**：`remap` 与 `removals` 都为空，跑一遍只会把无关事件重新写一次。V01 的六个操作仍然照常迁移。
 
 ### 4.4 不编造
 
@@ -126,20 +165,33 @@ return t + shift
 
 - `slots`：由 V01 的 `t0/dur` 按 `lens_id` 合并窗口（`_lens_windows`），编辑后自动变；四态来自 `state/ledger`，不受编辑影响。
 - `duration_s`：`project.json` 里的值**不写**。若编辑后 V01 末段超过它，`build_timeline` 会走 `DURATION_DERIVED` 警告并按时长推导，保持"不编造"。
-- 校验：每次 apply 后对 A02 事件重跑 `schema.validate_a02_events`（`in_s/out_s` 必填、`dur` 一致、gain 域），失败只作为 `warnings` 返回，不阻断编辑（写入门仍在 `s9_bgm`）。
+- 校验：每次 apply 后对 A02 事件重跑 `schema.validate_a02_events`（`in_s/out_s` 必填、`dur` 一致、gain 域），失败只作为 `warnings` 返回，不阻断编辑（写入门仍在 `s9_bgm`）；但 **A02 自己的编辑**要过 §3.1 的硬门禁，见下。
+- `BGM_NO_IN_POINT`：只要 `in_s/out_s` 在文档里存在就会消失；`trim_bgm/move_bgm/update_bgm` 会先做 §3.1 的入点规整，所以"编辑一次即消除该告警"。
+- `TRN` 是独立真源：`update_trn` 只改 `B4_events.json` 里那一条，**永不回头裁 V01**；前后剪段只用来裁决 `dur` 上界。
 - 空片：`ripple_delete`/`remove_range` 若会让 V01 变空，直接 400 `E_EMPTY_TIMELINE`。
 
 ## 7. 前端行为契约
 
 | 交互 | 行为 |
 |---|---|
-| 拖块体 | `pointerdown` 进 `pending`，位移 >3px 升级 `move`；像素吸附阈值 8px；`pointerup` 一次性提交 |
-| 拖左右手柄 | `trim`，实时改宽度，`pointerup` 提交；限位由后端裁决，前端只做视觉夹取 |
+| 拖块体（V01） | `pointerdown` 进 `pending`，位移 >3px 升级 `move`；像素吸附阈值 8px；`pointerup` 一次性提交 `move` |
+| 拖左右手柄（V01） | `trim`，实时改宽度，`pointerup` 提交；限位由后端裁决，前端只做视觉夹取 |
+| 拖 A02 块体 / 两端 | 同一套状态机与吸附：块体 → `move_bgm`，两端 → `trim_bgm`；拖拽时块宽实时变 |
+| 拖 KFN 块 | 只有块体拖动（无手柄）→ `move_kfn`；吸附目标与 V01 共用 |
+| 选中 A02 / KFN / TRN | 右侧检查器渲染可编辑表单（数字/下拉），`change` 即提交 `update_bgm` / `update_kfn` / `update_trn`；错误原地显示，不弹窗 |
+| KFN 增删 | 选中的 KFN 在检查器里有「删除」（`Delete` 键同效）；编辑栏「加关键帧」在播放头所在的剪段上新增 `push_in` |
 | 点选 / `Shift` 点选 | 多选剪段；`Esc` 清空 |
 | 框选 | 空白处拖出矩形，选中相交剪段 |
 | `S` | 在播放头处 split 选中段（无选中则分播放头下的段） |
-| `Delete` / `Backspace` | ripple delete 选中段 |
+| `Delete` / `Backspace` | 选中 KFN 时删除该关键帧；否则 ripple delete 选中剪段 |
 | `Ctrl/⌘+Z` / `Ctrl/⌘+Shift+Z` | undo / redo（快照栈，上限 200，连续同类操作 0.8s 内合并为一步） |
 | 播放头 | 点标尺设置；`←/→` 移一帧 |
 
-任何一次成功 apply 都返回完整文档快照，前端把它压入 undo 栈；undo 通过 `restore` 写回。刷新页面历史丢失（内存栈），文档里有此说明。
+任何一次成功 apply 都返回完整文档快照，前端把它压入 undo 栈；undo 通过 `restore` 写回。**V01 与 A02/KFN/TRN 共用同一个 undo 栈**：一次事件编辑和一次剪段编辑是同一类步骤，撤销时按时间逆序回放。刷新页面历史丢失（内存栈）。
+
+## 8. 本轮未做（边界声明）
+
+- TRN 的整段拖动/改锚点：本轮只允许改 `kind` 与 `dur`，不提供拖动（避免在转场点上产生歧义）。
+- A02 的新增/删除段、A02 交叉淡入淡出（`continuity`）联动：本轮不做，`continuity` 保持只读。
+- KFN 参数的取值范围（强度/缓动曲线）没有 schema 定义，因此不开放这类字段；只开放 `§2.1` 列出的、数据里已存在的字段。
+- 事件级编辑不重算 `state.json` / `ledger.json`，也不触发任何生成链动作（硬约束）。
