@@ -221,7 +221,7 @@ function createFrontendEnv() {
 test('Deliverable 1: compat polyfills, 8s boot watchdog & resilient openModal', async () => {
   const html = read('studio/static/index.html');
   const compatIdx = html.indexOf('<script data-compat-init>');
-  const i18nIdx = html.indexOf('<script src="/static/i18n.js?v=0.5.1">');
+  const i18nIdx = html.indexOf('<script src="/static/i18n.js?v=0.5.2">');
   assert.ok(compatIdx > 0 && compatIdx < i18nIdx, 'compat script must load before i18n.js');
 
   const compatCode = html.match(/<script data-compat-init>([\s\S]*?)<\/script>/)[1];
@@ -468,4 +468,226 @@ test('Deliverable 6: swap <Picture 2..7> roles, sceneNote, payload, AI watch/pol
   assert.equal(ctx.state.swap.extraRefs[1].role, 'custom');
   assert.equal(ctx.state.swap.extraRefs[1].customRole, 'clan crest');
   assert.equal(ctx.state.swap.sceneNote, 'golden hour mist');
+});
+
+test('v0.5.2 anti-resale notice, non-dismissible integrity alarm, 403 intercept & v0.5.22 controls', async () => {
+  const html = read('studio/static/index.html');
+  assert.ok(html.includes('<title>Tela Studio v0.5.2</title>'));
+  assert.ok(html.includes('id="topOfficialBadge"'));
+  assert.ok(html.includes('id="officialNoticeModal"'));
+  assert.ok(html.includes('id="integrityAlarmModal"'));
+  assert.ok(html.includes('id="cfgPane-about"'));
+  assert.ok(html.includes('id="aboutAuthorAvatar"'));
+  assert.ok(html.includes('id="aboutSponsorQrWrap"'));
+  assert.ok(html.includes('id="btnOfficialBiliCharge"'));
+  assert.ok(html.includes('id="btnOfficialGhStar"'));
+  assert.ok(html.includes('id="btnAboutBiliCharge"'));
+  assert.ok(html.includes('id="btnAboutGhStar"'));
+  assert.ok(!html.includes('notice-support-fold'));
+  assert.ok(html.includes('支持 PanSir 持续开发：'));
+  assert.ok(html.includes('1. 请 PanSir 喝咖啡'));
+  assert.ok(html.includes('⚡ B站充电'));
+  assert.ok(html.includes('2. 给 PanSir GitHub 点赞'));
+  assert.ok(html.includes('⭐ 点亮 Star'));
+  assert.ok(html.includes('✓ 校验通过'));
+  assert.ok(html.includes('id="officialAuthorAvatar"'));
+  assert.ok(html.includes('/static/assets/author_avatar.png?v=0.5.2'));
+  assert.ok(html.includes('https://space.bilibili.com/89585027'));
+  assert.ok(html.includes('https://xhslink.com/o/1JMscTuyXQg'));
+  assert.ok(html.includes('https://github.com/panxxpan/Tela-H3-Studio'));
+  assert.ok(html.includes('https://x.com/Shawllpan'));
+  assert.ok(html.includes('id="officialSponsorQrWrap"'));
+  assert.ok(html.includes('id="cfgPreviewMode"'));
+  assert.ok(html.includes('<option value="w4a16">'));
+  assert.ok(html.includes('<option value="fp16">'));
+  assert.ok(html.includes('v0.5.22'));
+
+  const env = createFrontendEnv();
+  const { ctx, doc, fetches } = env;
+  const sess = new Map();
+  ctx.sessionStorage = {
+    getItem: (k) => sess.get(k) ?? null,
+    setItem: (k, v) => sess.set(k, String(v)),
+  };
+
+  // Build real option elements on #cfgTextQuant & #cfgPreviewMode to test capability gating & persistence
+  const makeSelect = (id, vals, initial) => {
+    const sel = doc.createElement('select');
+    sel.id = id;
+    vals.forEach((v) => {
+      const opt = doc.createElement('option');
+      opt.value = v;
+      opt.textContent = v;
+      if (v === initial) opt.selected = true;
+      sel.appendChild(opt);
+    });
+    sel.value = initial;
+    Object.defineProperty(sel, 'selectedOptions', {
+      get: () => sel.options.filter((o) => o.value === sel.value),
+    });
+    return sel;
+  };
+  const tqSel = makeSelect('cfgTextQuant', ['auto', 'w4a8', 'int4', 'w4a16', 'nvfp4a8', 'nvfp4', 'int8'], 'w4a16');
+  const pmSel = makeSelect('cfgPreviewMode', ['auto', 'taeh3_12', 'taeh3_24', 'linear', 'off'], 'taeh3_24');
+  const origGetById = doc.getElementById.bind(doc);
+  doc.getElementById = (id) => {
+    if (id === 'cfgTextQuant') return tqSel;
+    if (id === 'cfgPreviewMode') return pmSel;
+    return origGetById(id);
+  };
+
+  // 1. Startup official notice pops up once per boot_id and ack records boot_id
+  ctx.appStatus = {
+    version: '0.5.2',
+    boot_id: 'boot-aaa',
+    official_notice: { author: 'Shawll (panxxpan)', repo_url: 'https://github.com/panxxpan/Tela-H3-Studio' },
+    integrity: { ok: true, stage: 'local', boot_id: 'boot-aaa', tampered_files: [] },
+  };
+  ctx.syncOfficialAndIntegrityUi(ctx.appStatus);
+  assert.equal(doc.getElementById('officialNoticeModal').classList.contains('open'), true);
+  assert.equal(doc.getElementById('officialIntegrityBadge').textContent, '✓ 校验通过');
+  assert.equal(doc.getElementById('aboutIntegrityBadge').textContent, '✓ 校验通过');
+  let chargeUrl = '';
+  ctx.open = (u) => { chargeUrl = u; };
+  ctx.openBilibiliChargeUrl();
+  assert.equal(chargeUrl, 'https://space.bilibili.com/89585027');
+  ctx.ackOfficialNoticeModal();
+  assert.equal(doc.getElementById('officialNoticeModal').classList.contains('open'), false);
+  assert.equal(sess.get('tela.official_ack_boot'), 'boot-aaa');
+
+  // Calling again with same boot_id stays closed
+  ctx.syncOfficialAndIntegrityUi(ctx.appStatus);
+  assert.equal(doc.getElementById('officialNoticeModal').classList.contains('open'), false);
+
+  // New boot_id pops up again
+  ctx.appStatus.boot_id = 'boot-bbb';
+  ctx.appStatus.integrity.boot_id = 'boot-bbb';
+  ctx.syncOfficialAndIntegrityUi(ctx.appStatus);
+  assert.equal(doc.getElementById('officialNoticeModal').classList.contains('open'), true);
+
+  // 2. Tamper/offline lockout modal cannot be dismissed without force: true
+  ctx.initModalHost();
+  doc.querySelectorAll = (sel) => {
+    if (sel === '.mask.open') {
+      const m = doc.getElementById('integrityAlarmModal');
+      return m.classList.contains('open') ? [m] : [];
+    }
+    return [];
+  };
+  ctx.syncOfficialAndIntegrityUi({
+    version: '0.5.2',
+    boot_id: 'boot-bbb',
+    integrity: {
+      ok: false,
+      stage: 'remote_rejected',
+      reason: 'tampered_confirmed_by_remote',
+      tampered_files: ['studio/static/js/main.js'],
+      alarm_message: '检测到篡改，请申请仅退款',
+    },
+  });
+  assert.equal(ctx._integrityLocked, true);
+  assert.equal(doc.getElementById('integrityAlarmModal').classList.contains('open'), true);
+  assert.equal(doc.getElementById('officialNoticeModal').classList.contains('open'), false);
+  assert.equal(doc.getElementById('topOfficialBadge').classList.contains('is-alarm'), true);
+  assert.equal(doc.getElementById('integrityTamperedList').classList.contains('hidden'), false);
+  assert.ok(doc.getElementById('integrityTamperedList').innerHTML.includes('studio/static/js/main.js'));
+  assert.equal(doc.getElementById('aboutIntegrityBadge').textContent, '✗ 校验未通过');
+  assert.ok(!doc.getElementById('integrityAlarmReason').textContent.includes('SHA-256'));
+  assert.ok(!doc.getElementById('integrityAlarmReason').textContent.includes('RSA-2048'));
+
+  ctx.closeModal('integrityAlarmModal');
+  assert.equal(doc.getElementById('integrityAlarmModal').classList.contains('open'), true);
+  for (const fn of (env.docListeners.keydown || [])) fn({ key: 'Escape' });
+  assert.equal(doc.getElementById('integrityAlarmModal').classList.contains('open'), true);
+
+  // 3. Reverify unlocks when /api/integrity/verify returns ok: true; and 403 triggers alarm
+  ctx.fetch = async (url, opts = {}) => {
+    fetches.push({ url, method: opts.method || 'GET', body: opts.body ? JSON.parse(opts.body) : null });
+    if (url === '/api/integrity/verify') {
+      return { ok: true, json: async () => ({ ok: true, stage: 'remote_verified', boot_id: 'boot-bbb', tampered_files: [] }) };
+    }
+    if (url === '/api/status') {
+      return { ok: true, json: async () => ({ version: '0.5.2', boot_id: 'boot-bbb', integrity: { ok: true, stage: 'local', boot_id: 'boot-bbb', tampered_files: [] }, config: {}, env: { doctor: {} }, models: {} }) };
+    }
+    if (url === '/api/generate/video') {
+      return {
+        ok: false,
+        status: 403,
+        json: async () => ({
+          detail: {
+            code: 'integrity_failed',
+            message: '正版完整性校验未通过，请申请仅退款',
+            integrity: { ok: false, stage: 'remote_unreachable', reason: 'local_failed_and_offline', tampered_files: ['run_tela.py'] },
+          },
+        }),
+      };
+    }
+    return { ok: true, json: async () => ({ ok: true }) };
+  };
+
+  await ctx.reverifyStudioIntegrity();
+  const verifyCall = fetches.find((f) => f.url === '/api/integrity/verify');
+  assert.equal(verifyCall?.body?.force_remote, false);
+  assert.equal(ctx._integrityLocked, false);
+  assert.equal(doc.getElementById('integrityAlarmModal').classList.contains('open'), false);
+  assert.equal(doc.getElementById('topOfficialBadge').classList.contains('is-alarm'), false);
+
+  await assert.rejects(() => ctx.apiJson('/api/generate/video', { method: 'POST', body: '{}' }), /仅退款/);
+  assert.equal(ctx._integrityLocked, true);
+  assert.equal(doc.getElementById('integrityAlarmModal').classList.contains('open'), true);
+  ctx.closeModal('integrityAlarmModal', { force: true });
+
+  // 4. Zero-404 sponsor QR sync (hidden with zero Image requests when empty; unhides both wraps when set)
+  const qrWrap = doc.getElementById('officialSponsorQrWrap');
+  const aboutQrWrap = doc.getElementById('aboutSponsorQrWrap');
+  let imgProbes = 0;
+  ctx.Image = class FakeImg {
+    constructor() { imgProbes += 1; }
+    set src(u) { this._src = u; }
+  };
+  ctx.appStatus = { version: '0.5.2', official_notice: { author: 'Shawll (panxxpan)' }, sponsor_qr_url: '' };
+  ctx._probeOfficialSponsorQr({ sponsor_qr_url: '' });
+  assert.equal(imgProbes, 0);
+  assert.equal(qrWrap.classList.contains('hidden'), true);
+  assert.equal(aboutQrWrap.classList.contains('hidden'), true);
+
+  ctx._probeOfficialSponsorQr({ sponsor_qr_url: '/static/assets/sponsor_qr.webp?m=42' });
+  assert.equal(imgProbes, 0);
+  assert.equal(qrWrap.classList.contains('hidden'), false);
+  assert.equal(aboutQrWrap.classList.contains('hidden'), false);
+  assert.equal(doc.getElementById('officialSponsorQrImg').src, '/static/assets/sponsor_qr.webp?m=42');
+  assert.equal(doc.getElementById('aboutSponsorQrImg').src, '/static/assets/sponsor_qr.webp?m=42');
+
+  // 5. tela v0.5.22 settings gating, About tab switching & preview_mode persistence
+  ctx.appStatus = {
+    version: '0.5.2',
+    sponsor_qr_url: '',
+    update: { tela_compat: { best_version: '0.5.22' } },
+    config: { text_quant: 'w4a16', preview_mode: 'taeh3_24', gpu_limit: 0 },
+    env: { doctor: { tela_exists: true, gpu_cc: 89, tela_caps: { text_w4a16: true, preview_taeh3: true, text_nvfp4_ampere: true } } },
+  };
+  ctx.fillSettingsModal();
+  assert.equal(doc.getElementById('aboutVerLine').textContent, 'Tela Studio v0.5.2 · Best Engine: tela v0.5.22');
+  ctx.switchSettingsTab('about');
+  assert.equal(doc.getElementById('cfgPane-about').classList.contains('hidden'), false);
+  assert.equal(doc.getElementById('cfgPane-models').classList.contains('hidden'), true);
+  assert.equal(tqSel.value, 'w4a16');
+  assert.equal(pmSel.value, 'taeh3_24');
+  assert.equal(tqSel.options.find((o) => o.value === 'w4a16').disabled, false);
+  assert.equal(pmSel.options.find((o) => o.value === 'taeh3_12').disabled, false);
+
+  await ctx.saveSettings();
+  const savedSet = fetches.find((f) => f.url === '/api/settings');
+  assert.equal(savedSet.body.text_quant, 'w4a16');
+  assert.equal(savedSet.body.preview_mode, 'taeh3_24');
+
+  // On < 0.5.22 (tela_exists: true, caps false), w4a16 and taeh3_* are disabled and reset to auto
+  ctx.appStatus.env.doctor.tela_exists = true;
+  ctx.appStatus.env.doctor.tela_caps = { text_w4a16: false, preview_taeh3: false, text_nvfp4_ampere: true };
+  ctx.refreshSettingsGpuAndVram();
+  assert.equal(tqSel.options.find((o) => o.value === 'w4a16').disabled, true);
+  assert.equal(tqSel.value, 'auto');
+  assert.equal(pmSel.options.find((o) => o.value === 'taeh3_12').disabled, true);
+  assert.equal(pmSel.options.find((o) => o.value === 'taeh3_24').disabled, true);
+  assert.equal(pmSel.value, 'auto');
 });

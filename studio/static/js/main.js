@@ -22,6 +22,7 @@ import {
 } from './core/binding-actions.js';
 import { bindTermScrollListener } from './core/api-stream.js';
 import { initModalHost, checkStudioUpdate } from './modals/system-modals.js';
+import { syncOfficialAndIntegrityUi } from './modals/anti-resale.js';
 import {
   mountStage,
   setMode,
@@ -90,6 +91,7 @@ export async function bootStudioApp() {
   setTask(store.task);
   if (store.mode === 'pro') renderProRail();
   await Promise.all([loadStatus(), loadRecipes(), loadPromptBank(), loadGallery()]);
+  syncOfficialAndIntegrityUi(store.appStatus);
   restoreWorkspacePrefs();
   syncAllSearchSelects();
   store._workspacePrefsReady = true;

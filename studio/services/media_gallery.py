@@ -46,6 +46,7 @@ from studio.core.config_store import _fallback_model_roots, load_config
 from studio.core.context import (
     OUTPUT_DIR,
     ROOT_DIR,
+    STUDIO_DIR,
     STUDIO_VERSION,
     TELA_EXE,
     UPLOAD_DIR,
@@ -70,6 +71,7 @@ from studio.core.hardware_doctor import (
     run_tela_doctor,
     _win_short_path,
 )
+from studio.core.integrity_guard import BOOT_ID, OFFICIAL_AUTHOR_INFO, verify_studio_integrity
 from studio.model_registry import scan_models_directory
 from studio.runtime import fmt_elapsed
 from studio.schemas import (
@@ -1137,6 +1139,20 @@ def detect_video_cuts_service(req: DetectCutsReq) -> dict[str, Any]:
     }
 
 
+def _resolve_sponsor_qr_url(studio_dir: Path) -> str:
+    """Finds an optional sponsor QR image (png/jpg/jpeg/webp) without mutating OFFICIAL_AUTHOR_INFO."""
+    assets_dir = studio_dir / "static" / "assets"
+    for name in ("sponsor_qr.png", "sponsor_qr.jpg", "sponsor_qr.jpeg", "sponsor_qr.webp"):
+        fp = assets_dir / name
+        if fp.is_file():
+            try:
+                mtime = int(fp.stat().st_mtime)
+            except OSError:
+                mtime = 0
+            return f"/static/assets/{fp.name}?m={mtime}"
+    return ""
+
+
 def get_studio_status() -> dict[str, Any]:
     cfg = app_attr("load_config", load_config)()
     models_path = Path(cfg["models_dir"]) if cfg.get("models_dir") else None
@@ -1215,6 +1231,10 @@ def get_studio_status() -> dict[str, Any]:
 
     return {
         "version": studio_ver,
+        "boot_id": app_attr("BOOT_ID", BOOT_ID),
+        "official_notice": dict(OFFICIAL_AUTHOR_INFO),
+        "sponsor_qr_url": _resolve_sponsor_qr_url(Path(app_attr("STUDIO_DIR", STUDIO_DIR))),
+        "integrity": app_attr("verify_studio_integrity", verify_studio_integrity)(trigger="status"),
         "config": safe_cfg,
         "llm_enabled": app_attr("_llm_configured", _llm_configured)(cfg),
         "video_size_map": VIDEO_SIZE_MAP,

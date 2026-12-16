@@ -27,7 +27,7 @@ from studio.compilers.media_grid import (
     validate_knots_csv,
 )
 from studio.compilers.solver_guards import StageSizeChain, _add_conflict
-from studio.core.config_store import _normalize_gpu_limit, _normalize_text_quant
+from studio.core.config_store import _normalize_gpu_limit, _normalize_preview_mode, _normalize_text_quant
 from studio.core.context import app_attr
 from studio.core.hardware_doctor import (
     compute_tela_capabilities as _default_compute_tela_capabilities,
@@ -207,6 +207,7 @@ _TEXT_QUANT_COMPAT_PRECISIONS: dict[str, tuple[str, ...]] = {
     "nvfp4a8": ("nvfp4", "nvfp4_awq"),
     "int4": ("w4a8",),
     "w4a8": ("w4a8",),
+    "w4a16": ("int8",),
     "int8": ("int8",),
     "bf16": ("bf16",),
 }
@@ -257,6 +258,52 @@ def _resolve_effective_video_vae_cli(scan: dict[str, Any], models_dir: str) -> s
         if any(e.get("id") == cid and e.get("installed") for e in (scan.get("catalog") or [])):
             return _resolve_nested_catalog_vae(scan, cid, models_dir)
     return ""
+
+
+def _resolve_effective_video_vae_decode_cli(
+    scan: dict[str, Any],
+    models_dir: str,
+    vae_dec_quant: str = "auto",
+) -> str:
+    """Resolves --video-vae-decode; vae-video-dec=fp16 strictly selects video_vae_fp16 only."""
+    vdq = (vae_dec_quant or "auto").strip().lower()
+    if vdq == "fp16":
+        if any(e.get("id") == "video_vae_fp16" and e.get("installed") for e in (scan.get("catalog") or [])):
+            return _resolve_nested_catalog_vae(scan, "video_vae_fp16", models_dir)
+        return ""
+    return _resolve_effective_video_vae_cli(scan, models_dir)
+
+
+def resolve_preview_cli_value(
+    cfg: dict[str, Any] | None,
+    scan: dict[str, Any] | None = None,
+    tela_caps: dict[str, Any] | None = None,
+    *,
+    is_image: bool = False,
+) -> str:
+    """Resolves unified --preview CLI value across tela < 0.5.22 and >= 0.5.22."""
+    norm_pm = app_attr("_normalize_preview_mode", _normalize_preview_mode)
+    pm = norm_pm((cfg or {}).get("preview_mode"))
+    if not (tela_caps and tela_caps.get("preview_taeh3")):
+        return "off" if pm == "off" else "on"
+
+    scan_dict = scan if isinstance(scan, dict) else {}
+    has_tae = bool(scan_dict.get("has_preview_taeh3"))
+    tae_path = str(scan_dict.get("preview_taeh3_path") or "").strip()
+    tae_fallback = bool(scan_dict.get("preview_taeh3_from_fallback"))
+    tae_base = tae_path.replace("\\", "/") if (has_tae and tae_fallback and tae_path) else "on"
+
+    if pm == "off":
+        return "off"
+    if pm == "linear":
+        return "linear"
+    if pm == "taeh3_24":
+        return tae_base if is_image else f"{tae_base}:fps=24"
+    if pm == "taeh3_12":
+        return tae_base if is_image else f"{tae_base}:fps=12"
+    if has_tae:
+        return tae_base if is_image else f"{tae_base}:fps=12"
+    return "linear"
 
 
 def resolve_dwd_adapter(
@@ -415,6 +462,7 @@ def select_quant_and_lora_flags(
     cli_dwd_adapter: str = "",
     cli_text_encoder: str = "",
     cli_video_vae: str = "",
+    cli_video_vae_decode: str | None = None,
     cli_audio_vae: str = "",
     skip_auto_vram_cap: bool = False,
     ram_budget_flags: list[str] | None = None,
@@ -454,20 +502,29 @@ def select_quant_and_lora_flags(
     eff_te = (cli_text_encoder or (text_encoder if text_encoder and text_encoder.strip() not in ("", "auto") else "")).strip()
     if eff_te:
         flags += ["--text-encoder", eff_te]
+    vdq = (vae_dec_quant or "auto").strip().lower()
     if cli_video_vae:
-        flags += ["--video-vae", cli_video_vae, "--video-vae-decode", cli_video_vae]
+        flags += ["--video-vae", cli_video_vae]
+    eff_dec_cli = (
+        str(cli_video_vae_decode).strip()
+        if cli_video_vae_decode is not None
+        else ("" if (vdq == "fp16" and "int8" in cli_video_vae.lower()) else cli_video_vae)
+    )
+    if eff_dec_cli:
+        flags += ["--video-vae-decode", eff_dec_cli]
     if cli_audio_vae:
         flags += ["--audio-vae", cli_audio_vae]
 
-    # 2. Video VAE quantization (v0.4.21: vae-video-enc=int8|fp16, vae-video-dec=int8|int8:bf16|int4 [no int4 on sm_90+])
+    # 2. Video VAE quantization (v0.4.21..v0.5.22: vae-video-enc=int8|fp16, vae-video-dec=int8|int8:bf16|int4|fp16)
     veq = (vae_enc_quant or "auto").strip().lower()
     if veq == "fp16" or (veq == "auto" and vram_policy == "quality" and vram_total_gb >= 20.0):
         flags += ["--quant", "vae-video-enc=fp16"]
     elif veq == "int8":
         flags += ["--quant", "vae-video-enc=int8"]
 
-    vdq = (vae_dec_quant or "auto").strip().lower()
-    if vdq == "int8:bf16":
+    if vdq == "fp16" and (tela_caps is None or tela_caps.get("vae_video_dec_fp16")):
+        flags += ["--quant", "vae-video-dec=fp16"]
+    elif vdq == "int8:bf16":
         flags += ["--quant", "vae-video-dec=int8:bf16"]
     elif vdq == "int4" and 0 < gpu_cc < 90:
         flags += ["--quant", "vae-video-dec=int4"]
@@ -2358,11 +2415,13 @@ __all__ = [
     "_resolve_default_nested_text_encoder",
     "_resolve_effective_sampler",
     "_resolve_effective_video_vae_cli",
+    "_resolve_effective_video_vae_decode_cli",
     "_resolve_guide_mp",
     "_resolve_nested_catalog_vae",
     "_resolve_quant_text_encoder_cli",
     "_validate_and_format_ref_list",
     "resolve_auto_checkpoint_and_lora",
     "resolve_dwd_adapter",
+    "resolve_preview_cli_value",
     "select_quant_and_lora_flags",
 ]

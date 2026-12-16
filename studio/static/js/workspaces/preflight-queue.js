@@ -52,7 +52,7 @@ function _pqSetVal(id, v) {
 export async function loadStatus() {
   try {
     appStatus = await callApiJson('/api/status');
-    document.getElementById('verTag').textContent = 'v' + (appStatus.version || '0.5.1');
+    document.getElementById('verTag').textContent = 'v' + (appStatus.version || '0.5.2');
     const wasBooted = !!window._booted;
     const savedUiMode = appStatus.config?.user_ui_mode;
     if (savedUiMode && !wasBooted) mode = savedUiMode === 'pro' ? 'pro' : 'beginner';
@@ -95,6 +95,7 @@ export async function loadStatus() {
       openModal('modelsModal');
     }
     syncUpdateMetaFromStatus();
+    globalThis.syncOfficialAndIntegrityUi?.(appStatus);
     schedulePreview(true);
   } catch (e) {
     const dot = document.getElementById('topDot');

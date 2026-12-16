@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
 <link rel="alternate icon" href="/favicon.ico" />
-<title>Tela Studio v0.5.1</title>
+<title>Tela Studio v0.5.2</title>
 <script data-theme-init>
 (() => {
   try {
@@ -15,10 +15,10 @@
   } catch {}
 })();
 </script>
-<link rel="stylesheet" href="/static/css/base-layout.css?v=0.5.1" />
-<link rel="stylesheet" href="/static/css/components.css?v=0.5.1" />
-<link rel="stylesheet" href="/static/css/modals-workspaces.css?v=0.5.1" />
-<link rel="stylesheet" href="/static/i18n.css?v=0.5.1" />
+<link rel="stylesheet" href="/static/css/base-layout.css?v=0.5.2" />
+<link rel="stylesheet" href="/static/css/components.css?v=0.5.2" />
+<link rel="stylesheet" href="/static/css/modals-workspaces.css?v=0.5.2" />
+<link rel="stylesheet" href="/static/i18n.css?v=0.5.2" />
 <script data-compat-init>
 (() => {
   if (typeof Object.hasOwn !== 'function') {
@@ -72,7 +72,7 @@
   }
 })();
 </script>
-<script src="/static/i18n.js?v=0.5.1"></script>
+<script src="/static/i18n.js?v=0.5.2"></script>
 </head>
 <body>
 
@@ -80,8 +80,9 @@
 <header class="topbar">
   <div class="top-l">
     <div class="logo">T</div>
-    <span class="brand">Tela Studio <button type="button" class="ver-tag mono" id="verTag" title="检查版本更新与最佳兼容 Tela 引擎" onclick="openModal('updateModal')">v0.5.1</button></span>
+    <span class="brand">Tela Studio <button type="button" class="ver-tag mono" id="verTag" title="检查版本更新与最佳兼容 Tela 引擎" onclick="openModal('updateModal')">v0.5.2</button></span>
     <button type="button" class="upd-pill hidden" id="topUpdPill" title="查看新版本更新详情" onclick="openModal('updateModal')"></button>
+    <button type="button" class="ver-tag official-pill" id="topOfficialBadge" title="查看原作者正版免费声明与防倒卖退款说明" onclick="openOfficialNoticeModal()"><img src="/static/assets/author_avatar.png?v=0.5.2" alt="" class="official-pill-avatar" id="topOfficialAvatar" /><span id="topOfficialBadgeText">免费正版 · panxxpan</span></button>
     <div class="language-switch" role="group" aria-label="Language / 语言" data-i18n-skip>
       <button type="button" data-language="zh-CN" lang="zh-CN" title="简体中文" aria-pressed="true" onclick="I18n.setLanguage('zh-CN')">简体</button>
       <span aria-hidden="true">|</span>
@@ -1005,6 +1006,7 @@
                   <option value="int8">int8 (默认无缝羽化)</option>
                   <option value="int8:bf16">int8:bf16 (BF16高画质)</option>
                   <option value="int4">int4 (仅30系省显存)</option>
+                  <option value="fp16">fp16 (原生无损解码 · v0.5.22+ 需独立FP16 VAE)</option>
                 </select>
               </div>
             </div>
@@ -2022,6 +2024,7 @@
                   <option value="int8" selected>int8 (32px羽化无接缝 · 默认)</option>
                   <option value="int8:bf16">int8:bf16 (BF16 注意力高保真)</option>
                   <option value="int4">int4 (仅30系省显存)</option>
+                  <option value="fp16">fp16 (原生无损解码 · v0.5.22+ 需独立FP16 VAE)</option>
                 </select>
               </div>
               <div>
@@ -3000,7 +3003,7 @@
 <!-- MODAL 4: GLOBAL SETTINGS                                                  -->
 <!-- ========================================================================= -->
 <div class="mask" id="settingsModal" onclick="if(event.target===this)closeModal('settingsModal')">
-  <div class="modal" style="max-width:600px;">
+  <div class="modal" style="max-width:650px;">
     <div class="modal-h">
       <div style="font-size:15.5px;font-weight:700;">全局设置</div>
       <button class="btn btn-sm" onclick="closeModal('settingsModal')" data-i18n-key="action.close">关闭</button>
@@ -3010,6 +3013,7 @@
       <button type="button" class="cfg-tab" data-tab="ai" onclick="switchSettingsTab('ai')">AI 与 FFmpeg</button>
       <button type="button" class="cfg-tab" data-tab="mcp" onclick="switchSettingsTab('mcp')">MCP 与外观</button>
       <button type="button" class="cfg-tab" data-tab="update" onclick="switchSettingsTab('update')">软件更新</button>
+      <button type="button" class="cfg-tab" data-tab="about" onclick="switchSettingsTab('about')">关于 Tela Studio</button>
     </div>
     <div class="modal-b">
       <div class="cfg-pane" id="cfgPane-models">
@@ -3129,7 +3133,8 @@
             <select id="cfgTextQuant" style="height:37px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
               <option value="auto">auto (自动识别 NVFP4/W4A8/INT8)</option>
               <option value="w4a8">w4a8 (14.7G INT4 原生编码器 · 通用)</option>
-              <option value="int4">int4 (27G INT8 加载压缩 · 省内存)</option>
+              <option value="int4">int4 (14.7G INT4 原生编码器 · v0.5.22 等同 w4a8)</option>
+              <option value="w4a16">w4a16 (27G INT8 加载压缩 · v0.5.22+)</option>
               <option value="nvfp4a8">nvfp4a8 (RTX 50系 极速编码)</option>
               <option value="nvfp4">nvfp4 (50系 / 30·40系需 v0.5.11+)</option>
               <option value="int8">int8 (全精度 ConvRot)</option>
@@ -3145,6 +3150,17 @@
               <option value="60">60% (夜间低功耗)</option>
             </select>
           </div>
+        </div>
+        <div>
+          <div class="lbl" title="--preview"><span>采样实时预览模式 (<code class="mono">--preview</code>)</span></div>
+          <select id="cfgPreviewMode" style="height:37px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+            <option value="auto">auto (已装 TAEH3 用 12fps 神经预览，未装走极速线性防卡顿)</option>
+            <option value="taeh3_12">taeh3_12 (TAEH3 12fps 实时多帧预览 · v0.5.22+)</option>
+            <option value="taeh3_24">taeh3_24 (TAEH3 24fps 满帧实时预览 · v0.5.22+)</option>
+            <option value="linear">linear (传统极速线性色块 · 零显存零联网)</option>
+            <option value="off">off (关闭实时预览 HUD)</option>
+          </select>
+          <div class="sub" style="margin-top:4px;line-height:1.45;">v0.5.22+ 支持 TAEH3 神经网络实时预览；选择 auto 时本中台会先检测本地是否已安装 TAEH3 权重，未安装自动走线性预览避免国内联网卡顿。</div>
         </div>
       </div>
       <div style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--soft);display:flex;flex-direction:column;gap:8px;">
@@ -3260,6 +3276,75 @@
           </div>
         </div>
       </div>
+
+      <!-- Tab 5: About Tela Studio -->
+      <div class="cfg-pane hidden" id="cfgPane-about">
+        <div class="official-profile-card">
+          <img src="/static/assets/author_avatar.png?v=0.5.2" alt="Shawll (panxxpan)" class="official-avatar" id="aboutAuthorAvatar" data-i18n-skip />
+          <div class="official-profile-main">
+            <div class="official-profile-head">
+              <strong class="mono official-author-name" id="aboutAuthorName" data-i18n-skip>Shawll (panxxpan)</strong>
+              <span class="badge b-blue">原作者 · 永久免费开源</span>
+            </div>
+            <div class="about-ver-row">
+              <span class="mono sub" id="aboutVerLine" data-i18n-skip>Tela Studio v0.5.2 · Best Engine: tela v0.5.22</span>
+              <span class="badge b-green" id="aboutIntegrityBadge">✓ 校验通过</span>
+            </div>
+            <div class="official-social-links">
+              <a href="https://space.bilibili.com/89585027" target="_blank" rel="noopener noreferrer" class="official-social-pill is-bili" id="aboutBilibiliLink" title="哔哩哔哩官方主页">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M8 3l3 3M16 3l-3 3M8.5 11.5v2M15.5 11.5v2"/></svg>
+                <span>B站</span>
+              </a>
+              <a href="https://xhslink.com/o/1JMscTuyXQg" target="_blank" rel="noopener noreferrer" class="official-social-pill is-xhs" id="aboutXiaohongshuLink" title="小红书官方主页">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16.5H6.5A2.5 2.5 0 0 0 4 22V5.5z"/><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M9 8.5h6M9 12h4"/></svg>
+                <span>小红书</span>
+              </a>
+              <a href="https://github.com/panxxpan/Tela-H3-Studio" target="_blank" rel="noopener noreferrer" class="official-social-pill is-gh" id="aboutGithubLink" title="GitHub 官方免费开源仓库" data-i18n-skip>
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2z"/></svg>
+                <span>GitHub</span>
+              </a>
+              <a href="https://x.com/Shawllpan" target="_blank" rel="noopener noreferrer" class="official-social-pill is-x" id="aboutXLink" title="X (@Shawllpan)" data-i18n-skip>
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+                <span>X</span>
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <div class="cfg-section">
+          <div class="lbl" style="margin:0;"><span>关于 Tela 引擎与 Tela Studio 创作中台</span></div>
+          <div class="about-intro-block">
+            <div class="about-intro-title">底层推理引擎 (<code class="mono" data-i18n-skip>sfumato-ai/tela</code>)</div>
+            <div class="sub about-intro-body">由 Sfumato AI 研发的纯原生 C++/CUDA 本地多模态音视频生成引擎（零 PyTorch 运行时依赖）。通过 50 层按块流式显存调度、INT8 / INT4 (W4A8) / Blackwell NVFP4 量化、Spark 稀疏注意力、SelfLift 潜空间二采、TAEH3 实时预览与 RelayVSR / SeedVR2 超分，让消费级 NVIDIA RTX 显卡在本机流畅运行 MiniMax-H3（有声视频生成、视频换人、无损配音、音画续写、16MP 超清生图）与 Viggle Remake 模型。</div>
+          </div>
+          <div class="about-intro-block">
+            <div class="about-intro-title">可视化创作中台 (<code class="mono" data-i18n-skip>Tela Studio</code>)</div>
+            <div class="sub about-intro-body">由 Shawll (panxxpan) 独立设计开发并永久免费开源的本地图形化工作台（社区独立作品，与 Sfumato AI 无隶属关系）。将复杂的底层 CLI 参数封装为「新手模式 + 专业模式」双工作区，内置硬件自检与 Windows WDDM 防爆显存预算、多目录模型管家与国内镜像加速下载、L0–L6 参数冲突预检、批量渲染队列、AI 写词辅助以及简 / 繁 / 英三语界面。</div>
+          </div>
+        </div>
+
+        <div class="cfg-section">
+          <div class="notice-scam-box" style="padding:10px 12px;">
+            <div class="notice-scam-body">严正声明：Tela Studio 永久免费发布，严禁任何个人或店铺收费售卖或打包付费整合包；如您是花钱购买获得的，请立即向购买平台申请【仅退款】。</div>
+          </div>
+          <div class="notice-support-head">
+            <span class="notice-support-title">支持 PanSir 持续开发：</span>
+            <button type="button" class="btn btn-sm" onclick="openOfficialNoticeModal()">查看完整正版声明</button>
+          </div>
+          <div class="notice-support-row">
+            <span class="notice-support-label">1. 请 PanSir 喝咖啡</span>
+            <button type="button" class="btn btn-sm btn-bili-charge" id="btnAboutBiliCharge" onclick="openBilibiliChargeUrl()">⚡ B站充电</button>
+          </div>
+          <div class="notice-support-row">
+            <span class="notice-support-label">2. 给 PanSir GitHub 点赞</span>
+            <button type="button" class="btn btn-sm" id="btnAboutGhStar" onclick="openOfficialRepoUrl()">⭐ 点亮 Star</button>
+          </div>
+          <div id="aboutSponsorQrWrap" class="official-qr-wrap hidden">
+            <img id="aboutSponsorQrImg" class="official-qr-img" alt="支持作者赞赏码" />
+            <div class="sub">微信 / 支付宝扫码自愿赞赏支持作者持续维护</div>
+          </div>
+        </div>
+      </div>
     </div>
     <div class="modal-f">
       <span class="sub">配置保存在 studio_config.json（关闭时如有修改将自动保存）</span>
@@ -3371,7 +3456,7 @@
           <button type="button" class="btn btn-sm" id="btnCheckUpdate" onclick="checkStudioUpdate(true)">立即检查</button>
         </div>
         <div class="upd-ver-row">
-          <span>当前版本 <code class="mono" id="updCurVer" data-i18n-skip>v0.4.1</code></span>
+          <span>当前版本 <code class="mono" id="updCurVer" data-i18n-skip>v0.5.2</code></span>
           <span>最新版本 <code class="mono" id="updLatVer" data-i18n-skip>--</code></span>
           <span class="sub mono" id="updCheckTime"></span>
         </div>
@@ -3399,7 +3484,7 @@
         </div>
         <div class="upd-ver-row">
           <span>当前本机引擎 <code class="mono" id="updTelaLocal">--</code></span>
-          <span>最佳兼容版本 <code class="mono" id="updTelaBest" data-i18n-skip>v0.5.18</code></span>
+          <span>最佳兼容版本 <code class="mono" id="updTelaBest" data-i18n-skip>v0.5.22</code></span>
           <span>完整功能最低要求 <code class="mono" id="updTelaMin" data-i18n-skip>v0.5.1</code></span>
         </div>
         <div style="font-size:12.5px;line-height:1.5;color:var(--ink-2);" id="updTelaSummary">正在核对本机 bin/tela.exe 与最佳兼容版本...</div>
@@ -3682,6 +3767,126 @@
   </div>
 </div>
 
+<!-- ========================================================================= -->
+<!-- MODAL: OFFICIAL AUTHOR & ANTI-RESALE NOTICE                               -->
+<!-- ========================================================================= -->
+<div class="mask" id="officialNoticeModal" onclick="if(event.target===this)ackOfficialNoticeModal()">
+  <div class="modal notice-modal" style="max-width:600px;">
+    <div class="modal-h">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <span style="font-size:15.5px;font-weight:700;">Tela Studio 官方正版免费声明</span>
+        <span class="badge b-green" id="officialIntegrityBadge">✓ 校验通过</span>
+      </div>
+    </div>
+    <div class="modal-b" style="gap:12px;">
+      <div class="official-profile-card">
+        <img src="/static/assets/author_avatar.png?v=0.5.2" alt="Shawll (panxxpan)" class="official-avatar" id="officialAuthorAvatar" data-i18n-skip />
+        <div class="official-profile-main">
+          <div class="official-profile-head">
+            <strong class="mono official-author-name" id="officialAuthorName" data-i18n-skip>Shawll (panxxpan)</strong>
+            <span class="badge b-blue">原作者 · 永久免费开源</span>
+          </div>
+          <a href="https://github.com/panxxpan/Tela-H3-Studio" target="_blank" rel="noopener noreferrer" class="mono notice-repo-link" id="officialRepoLink" data-i18n-skip>https://github.com/panxxpan/Tela-H3-Studio</a>
+          <div class="official-social-links">
+            <a href="https://space.bilibili.com/89585027" target="_blank" rel="noopener noreferrer" class="official-social-pill is-bili" id="officialBilibiliLink" title="哔哩哔哩官方主页">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M8 3l3 3M16 3l-3 3M8.5 11.5v2M15.5 11.5v2"/></svg>
+              <span>B站</span>
+            </a>
+            <a href="https://xhslink.com/o/1JMscTuyXQg" target="_blank" rel="noopener noreferrer" class="official-social-pill is-xhs" id="officialXiaohongshuLink" title="小红书官方主页">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16.5H6.5A2.5 2.5 0 0 0 4 22V5.5z"/><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M9 8.5h6M9 12h4"/></svg>
+              <span>小红书</span>
+            </a>
+            <a href="https://github.com/panxxpan/Tela-H3-Studio" target="_blank" rel="noopener noreferrer" class="official-social-pill is-gh" id="officialGithubLink" title="GitHub 官方免费开源仓库" data-i18n-skip>
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2z"/></svg>
+              <span>GitHub</span>
+            </a>
+            <a href="https://x.com/Shawllpan" target="_blank" rel="noopener noreferrer" class="official-social-pill is-x" id="officialXLink" title="X (@Shawllpan)" data-i18n-skip>
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+              <span>X</span>
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <div class="notice-scam-box">
+        <div class="notice-scam-title">⚠️ 严正防骗提醒：花钱购买请立即申请【仅退款】！</div>
+        <div class="notice-scam-body">Tela Studio 由原作者 Shawll (panxxpan) 开发并永久免费开源发布，严禁任何个人或店铺打包售卖、收费代装或设置付费群门槛！如果您在闲鱼、淘宝、拼多多、小红书等任何渠道花钱购买了本软件或整合包，您已被骗，请立即截图本窗口向购买平台申请【仅退款】并举报卖家！</div>
+      </div>
+
+      <div class="notice-support-card">
+        <div class="notice-support-title">支持 PanSir 持续开发：</div>
+        <div class="notice-support-row">
+          <span class="notice-support-label">1. 请 PanSir 喝咖啡</span>
+          <button type="button" class="btn btn-sm btn-bili-charge" id="btnOfficialBiliCharge" onclick="openBilibiliChargeUrl()">⚡ B站充电</button>
+        </div>
+        <div class="notice-support-row">
+          <span class="notice-support-label">2. 给 PanSir GitHub 点赞</span>
+          <button type="button" class="btn btn-sm" id="btnOfficialGhStar" onclick="openOfficialRepoUrl()">⭐ 点亮 Star</button>
+        </div>
+        <div id="officialSponsorQrWrap" class="notice-qr-wrap hidden">
+          <img id="officialSponsorQrImg" alt="赞赏码" class="notice-qr-img" />
+          <div class="sub">自愿赞赏 · 感谢您的认可与支持</div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-f">
+      <span class="sub">提示：本声明每次启动软件时展示，也可随时点击顶栏徽章重新查看</span>
+      <button type="button" class="btn btn-blue" id="btnAckOfficialNotice" onclick="ackOfficialNoticeModal()">我已知晓（免费正版，开始创作）</button>
+    </div>
+  </div>
+</div>
+
+<!-- ========================================================================= -->
+<!-- MODAL: NON-DISMISSIBLE INTEGRITY TAMPER / OFFLINE LOCKOUT ALARM           -->
+<!-- ========================================================================= -->
+<div class="mask" id="integrityAlarmModal">
+  <div class="modal alarm-modal" style="max-width:620px;">
+    <div class="modal-h alarm-modal-h">
+      <div style="font-size:15.5px;font-weight:700;">🚨 正版完整性校验未通过 · 已暂停任务执行</div>
+    </div>
+    <div class="modal-b" style="gap:12px;">
+      <div class="alarm-reason-box" id="integrityAlarmReason">检测到核心防删代码或正版声明已被第三方非法篡改，与 GitHub 官方签名清单不一致，已暂停所有生成与执行任务。</div>
+
+      <div class="alarm-refund-card">
+        <div class="alarm-author-row">
+          <img src="/static/assets/author_avatar.png?v=0.5.2" alt="Shawll (panxxpan)" class="alarm-avatar" id="alarmAuthorAvatar" data-i18n-skip />
+          <div class="alarm-author-meta">
+            <div>本软件 Tela Studio 由原作者 <strong class="mono" data-i18n-skip>Shawll (panxxpan)</strong> 永久免费开源发布</div>
+            <div class="official-social-links">
+              <a href="https://space.bilibili.com/89585027" target="_blank" rel="noopener noreferrer" class="official-social-pill is-compact is-bili" id="alarmBilibiliLink" title="哔哩哔哩官方主页">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M8 3l3 3M16 3l-3 3M8.5 11.5v2M15.5 11.5v2"/></svg>
+                <span>B站</span>
+              </a>
+              <a href="https://xhslink.com/o/1JMscTuyXQg" target="_blank" rel="noopener noreferrer" class="official-social-pill is-compact is-xhs" id="alarmXiaohongshuLink" title="小红书官方主页">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16.5H6.5A2.5 2.5 0 0 0 4 22V5.5z"/><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M9 8.5h6M9 12h4"/></svg>
+                <span>小红书</span>
+              </a>
+              <a href="https://github.com/panxxpan/Tela-H3-Studio" target="_blank" rel="noopener noreferrer" class="official-social-pill is-compact is-gh" id="alarmGithubLink" title="GitHub 官方免费开源仓库" data-i18n-skip>
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2z"/></svg>
+                <span>GitHub</span>
+              </a>
+              <a href="https://x.com/Shawllpan" target="_blank" rel="noopener noreferrer" class="official-social-pill is-compact is-x" id="alarmXLink" title="X (@Shawllpan)" data-i18n-skip>
+                <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+                <span>X</span>
+              </a>
+            </div>
+          </div>
+        </div>
+        <div style="font-weight:700;">如果您是花钱购买获得的（闲鱼 / 淘宝 / 拼多多 / 小红书 / 付费群等），您买到了被篡改的盗版倒卖包！请立即截图本页面向平台申请【仅退款】并投诉卖家！</div>
+      </div>
+
+      <div class="alarm-files-box hidden" id="integrityTamperedWrap">
+        <div class="lbl" style="margin-bottom:4px;color:var(--red);">受影响 / 校验异常文件清单</div>
+        <div class="alarm-files-list mono hidden" id="integrityTamperedList" data-i18n-skip></div>
+      </div>
+    </div>
+    <div class="modal-f">
+      <button type="button" class="btn" onclick="openOfficialReleasesUrl()">前往官方 GitHub 下载免费正版</button>
+      <button type="button" class="btn btn-blue" id="btnReverifyIntegrity" onclick="reverifyStudioIntegrity()">重新联网校验 (连接 GitHub 官方核对)</button>
+    </div>
+  </div>
+</div>
+
 <!-- Hidden File Input -->
 <input type="file" id="globalFileInput" class="hidden" onchange="onFileInputChange(event)" />
 <div class="toast" id="toast"></div>
@@ -3707,6 +3912,7 @@
     "tela/core/binding-actions": "/static/js/core/binding-actions.js",
     "tela/core/api-stream": "/static/js/core/api-stream.js",
     "tela/modals/system-modals": "/static/js/modals/system-modals.js",
+    "tela/modals/anti-resale": "/static/js/modals/anti-resale.js",
     "tela/components/shared-panels": "/static/js/components/shared-panels.js",
     "tela/components/media-prompt": "/static/js/components/media-prompt.js",
     "tela/workspaces/image-upscale": "/static/js/workspaces/image-upscale.js",
@@ -3717,6 +3923,6 @@
   }
 }
 </script>
-<script type="module" src="/static/js/main.js?v=0.5.1"></script>
+<script type="module" src="/static/js/main.js?v=0.5.2"></script>
 </body>
 </html>

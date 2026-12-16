@@ -47,6 +47,7 @@ from studio.compilers.specs_features import (
 from studio.core.config_store import _fallback_model_roots, _tela_runtime_env, load_config
 from studio.core.context import OUTPUT_DIR, app_attr
 from studio.core.hardware_doctor import _win_short_path, find_tool, get_cached_doctor, run_tela_doctor
+from studio.core.integrity_guard import enforce_task_integrity_or_raise
 from studio.model_registry import scan_models_directory
 from studio.schemas import (
     ImageGenReq,
@@ -257,6 +258,15 @@ def _stage_tela_cmd_for_windows(cmd: list[str]) -> tuple[list[str], list[Path]]:
             i += 2
         elif flag == "--dial":
             out[i + 1] = stage_colon(val, staged_files, prefix="dial")
+            i += 2
+        elif flag == "--preview":
+            if (
+                val
+                and val not in ("auto", "on", "off", "vae", "linear")
+                and not val.startswith(("auto:", "on:", "vae:"))
+                and not val.isascii()
+            ):
+                out[i + 1] = stage_colon(val, staged_files, prefix="prv")
             i += 2
         elif flag in ("--prompt", "--prompt-neg"):
             if val and not val.startswith("@") and not val.isascii():
@@ -518,6 +528,15 @@ def _resolve_worker_output_target(folder: str, out_name: str, auto_name: str, ex
     return out_path, out_rel, out_url
 
 
+def _enforce_worker_integrity() -> None:
+    try:
+        app_attr("enforce_task_integrity_or_raise", enforce_task_integrity_or_raise)("worker")
+    except HTTPException as exc:
+        detail = exc.detail
+        msg = detail.get("message") if isinstance(detail, dict) else str(detail or "完整性校验未通过")
+        raise RuntimeError(str(msg or "完整性校验未通过")) from exc
+
+
 def _execute_planned_tela_cmds(
     plan: dict[str, Any],
     cfg: dict[str, Any],
@@ -529,6 +548,7 @@ def _execute_planned_tela_cmds(
     stage2_log: str = "",
 ) -> int:
     """Execute 1-stage or 2-stage (`post_upscale_cmd`) Tela commands and finalize staged output."""
+    _enforce_worker_integrity()
     tasks = app_attr("TASKS", None)
     runtime_env = app_attr("_tela_runtime_env", _tela_runtime_env)(cfg)
     post_upscale_cmd = plan.get("post_upscale_cmd") or []
@@ -564,6 +584,7 @@ def _worker_gen_image(
     doc: dict[str, Any],
     requested_seed: int | None = None,
 ) -> dict[str, Any]:
+    _enforce_worker_integrity()
     doc = app_attr("_refresh_doc_if_queued_stale", _refresh_doc_if_queued_stale)(cfg, doc)
     run_req, actual_seed, orig_seed = _prepare_worker_seed(req, requested_seed)
     size = resolve_image_size(req.aspect, req.megapixels, req.size)
@@ -687,6 +708,7 @@ def _worker_gen_video(
     doc: dict[str, Any],
     requested_seed: int | None = None,
 ) -> dict[str, Any]:
+    _enforce_worker_integrity()
     doc = app_attr("_refresh_doc_if_queued_stale", _refresh_doc_if_queued_stale)(cfg, doc)
     run_req, actual_seed, orig_seed = _prepare_worker_seed(req, requested_seed)
 
@@ -1062,6 +1084,7 @@ def _worker_gen_swap(
     doc: dict[str, Any],
     requested_seed: int | None = None,
 ) -> dict[str, Any]:
+    _enforce_worker_integrity()
     doc = app_attr("_refresh_doc_if_queued_stale", _refresh_doc_if_queued_stale)(cfg, doc)
     run_req, actual_seed, orig_seed = _prepare_worker_seed(req, requested_seed)
 
@@ -1413,6 +1436,7 @@ def _worker_gen_upscale(
     doc: dict[str, Any],
     requested_seed: int | None = None,
 ) -> dict[str, Any]:
+    _enforce_worker_integrity()
     doc = app_attr("_refresh_doc_if_queued_stale", _refresh_doc_if_queued_stale)(cfg, doc)
     run_req, actual_seed, orig_seed = _prepare_worker_seed(req, requested_seed)
 
@@ -1612,6 +1636,7 @@ def _enqueue_render_batch(
     doc: dict[str, Any],
     source: str = "webui",
 ) -> dict[str, Any]:
+    app_attr("enforce_task_integrity_or_raise", enforce_task_integrity_or_raise)("task")
     spec = TASK_REGISTRY[kind]
     worker_fn = app_attr(spec.worker.__name__, spec.worker)
     if source == "webui":
@@ -1714,6 +1739,7 @@ __all__ = [
     "_SWAP_WRAP_MID",
     "_broadcast_queue_change",
     "_build_swap_prompt",
+    "_enforce_worker_integrity",
     "_enqueue_render_batch",
     "_finalize_render_out_path",
     "_get_doc_for_enqueue",

@@ -65,11 +65,13 @@ from studio.compilers.specs_features import (
     _resolve_auto_text_encoder_cli,
     _resolve_effective_sampler,
     _resolve_effective_video_vae_cli,
+    _resolve_effective_video_vae_decode_cli,
     _resolve_guide_mp,
     _resolve_nested_catalog_vae,
     _validate_and_format_ref_list,
     resolve_auto_checkpoint_and_lora,
     resolve_dwd_adapter,
+    resolve_preview_cli_value,
     select_quant_and_lora_flags,
 )
 from studio.core.config_store import _fallback_model_roots, _normalize_gpu_limit, _normalize_text_quant
@@ -257,6 +259,7 @@ def _finalize_chained_upscale_commands(
     crf: int,
     pix_fmt: str,
     conflicts: list[dict[str, Any]],
+    preview_val: str = "on",
 ) -> tuple[dict[str, Any], bool, list[str], str, str]:
     """Finalizes `-o` and optional Pass-2 chained pixel-upscale command & display string."""
     stage_sizes = _compute_pipeline_stage_sizes(
@@ -299,6 +302,7 @@ def _finalize_chained_upscale_commands(
             gpu_limit=gpu_limit,
             crf=crf,
             pix_fmt=pix_fmt,
+            preview_val=preview_val,
         )
         cmd_display = (
             f"# [阶段 1/2 · 一采 + 潜空间二采 (SelfLift) → {stage_sizes['stage2_size']}]\n"
@@ -551,6 +555,7 @@ def compile_video_plan(
         models_dir=models_dir,
         expert_override=bool(req.expert_override),
         tela_caps=ctx.raw_doc_caps,
+        scan=scan_vid,
     )
 
     if (req.aspect or "").strip().lower() == "custom" and (tw * th) / 1_000_000.0 > 2.2:
@@ -1182,6 +1187,7 @@ def compile_video_plan(
         else _resolve_auto_text_encoder_cli(scan_vid, models_dir, text_quant, text_int4)
     )
     cli_vvae = _resolve_effective_video_vae_cli(scan_vid, models_dir)
+    cli_vvae_dec = _resolve_effective_video_vae_decode_cli(scan_vid, models_dir, req.vae_dec_quant)
     cli_avae = _resolve_nested_catalog_vae(scan_vid, "audio_vae_fp32", models_dir)
 
     srr_vid = (getattr(req, "spark_reblock_reuse", "on") or "on").strip().lower()
@@ -1239,6 +1245,7 @@ def compile_video_plan(
         cli_dwd_adapter="" if is_dub else cli_dwd,
         cli_text_encoder=cli_te,
         cli_video_vae=cli_vvae,
+        cli_video_vae_decode=cli_vvae_dec,
         cli_audio_vae=cli_avae,
         skip_auto_vram_cap=not bool(vplan["vram_budget"]),
         ram_budget_flags=ram_flags_vid,
@@ -1528,8 +1535,9 @@ def compile_video_plan(
     )
     cmd += v0521_flags_vid
     cmd += extra_tokens
+    vid_preview_val = resolve_preview_cli_value(cfg, scan_vid, tela_caps_vid)
     if "--preview" not in cmd:
-        cmd += ["--preview", "on"]
+        cmd += ["--preview", vid_preview_val]
     if submode != "shots" or is_dub:
         cmd += ["--prompt", prompt_arg]
 
@@ -1552,6 +1560,7 @@ def compile_video_plan(
         crf=int(req.crf if req.crf is not None else 16),
         pix_fmt=str(req.pix_fmt or "yuv420p"),
         conflicts=conflicts,
+        preview_val=vid_preview_val,
     )
 
     _enrich_vram_plan_policy(vplan, cmd)
@@ -1731,6 +1740,7 @@ def compile_swap_plan(
         models_dir=models_dir,
         expert_override=bool(req.expert_override),
         tela_caps=ctx.raw_doc_caps,
+        scan=scan_rm,
     )
 
     if (req.aspect or "").strip().lower() == "custom" and (tw * th) / 1_000_000.0 > 2.2:
@@ -2150,6 +2160,7 @@ def compile_swap_plan(
         else _resolve_auto_text_encoder_cli(scan_rm, models_dir, text_quant, text_int4)
     )
     cli_swap_vvae = _resolve_effective_video_vae_cli(scan_rm, models_dir)
+    cli_swap_vvae_dec = _resolve_effective_video_vae_decode_cli(scan_rm, models_dir, req.vae_dec_quant)
     cli_swap_avae = _resolve_nested_catalog_vae(scan_rm, "audio_vae_fp32", models_dir)
 
     srr_swap = (getattr(req, "spark_reblock_reuse", "on") or "on").strip().lower()
@@ -2207,6 +2218,7 @@ def compile_swap_plan(
         cli_lora2_file=cli_swap_lora2,
         cli_text_encoder=cli_swap_te,
         cli_video_vae=cli_swap_vvae,
+        cli_video_vae_decode=cli_swap_vvae_dec,
         cli_audio_vae=cli_swap_avae,
         skip_auto_vram_cap=not bool(vplan["vram_budget"]),
         ram_budget_flags=ram_flags_swap,
@@ -2408,8 +2420,9 @@ def compile_swap_plan(
     )
     cmd += v0521_flags_sw
     cmd += extra_tokens
+    swap_preview_val = resolve_preview_cli_value(cfg, scan_rm, tela_caps_swap)
     if "--preview" not in cmd:
-        cmd += ["--preview", "on"]
+        cmd += ["--preview", swap_preview_val]
     cmd += ["--prompt", prompt_arg]
 
     stage_sizes_sw, chained_two_pass_sw, post_upscale_cmd_sw, stage2_tmp_path_sw, cmd_display_sw = _finalize_chained_upscale_commands(
@@ -2431,6 +2444,7 @@ def compile_swap_plan(
         crf=int(req.crf if req.crf is not None else 16),
         pix_fmt=str(req.pix_fmt or "yuv420p"),
         conflicts=conflicts,
+        preview_val=swap_preview_val,
     )
 
     _enrich_vram_plan_policy(vplan, cmd)
@@ -2590,6 +2604,7 @@ def compile_image_plan(
         models_dir=models_dir,
         expert_override=bool(req.expert_override),
         tela_caps=ctx.raw_doc_caps,
+        scan=scan_img,
     )
 
     if (req.aspect or "").strip().lower() == "custom" and (tw * th) / 1_000_000.0 > 16.8:
@@ -2798,7 +2813,7 @@ def compile_image_plan(
     cmd += v0521_flags_img
     cmd += extra_tokens
     if "--preview" not in cmd:
-        cmd += ["--preview", "on"]
+        cmd += ["--preview", resolve_preview_cli_value(cfg, scan_img, tela_caps_img, is_image=True)]
     cmd += ["--prompt", prompt_arg, "-o", out_path_str]
 
     _enrich_vram_plan_policy(vplan, cmd)
@@ -2993,7 +3008,7 @@ def compile_upscale_plan(
     conflicts.extend(_audit_extra_cli_args(extra_tokens, gpu_cc, tela_version=tela_ver))
     cmd += extra_tokens
     if "--preview" not in cmd:
-        cmd += ["--preview", "on"]
+        cmd += ["--preview", resolve_preview_cli_value(cfg, scan_up, caps_up, is_image=bool(in_raw and not is_vid_in))]
     cmd += ["-o", out_path_str]
 
     mode_cn = {"low": "最低保守", "recommended": "推荐安全", "high": "最高激进", "custom": "手动自定义"}.get(resolved_bmode, "推荐安全")

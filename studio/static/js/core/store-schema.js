@@ -211,6 +211,8 @@ const MUTABLE_STORE_DEFAULTS = {
   _settingsAutoSaving: () => false,
   updateInfo: () => null,
   updateChecking: () => false,
+  _integrityLocked: () => false,
+  _ackedBootId: () => '',
   _workspacePrefsReady: () => false,
   _wsSaveTimer: () => null,
 };

@@ -6,6 +6,23 @@ All notable changes to **Tela Studio** are documented in this file.
 
 ---
 
+## v0.5.2 (2026-12-16)
+
+### Full `sfumato-ai/tela v0.5.22` Engine Adaptation (`BEST_TELA_VERSION = "0.5.22"`)
+- **Native FP16 Video VAE Decoding (`--quant vae-video-dec=fp16`)**:
+  - Added `--quant vae-video-dec=fp16` support across Pro Video and Swap workspaces, backed by the standalone FP16 3D Video VAE catalog entry (`minimax_h3_video_vae_fp16.safetensors`, 4.8 GB) and L1/L3 readiness guards.
+- **`TAEH3` Neural Live Preview & Unified `--preview` Modes**:
+  - Added the `TAEH3` 9.9 MB INT8 neural live preview decoder catalog entry (`vae_approx/`) and unified `--preview` modes (`auto` / `taeh3_12` / `taeh3_24` / `linear` / `off`). In `auto` mode, Tela Studio probes local `TAEH3` weights first and falls back to fast `linear` preview when absent to prevent domestic network download stalls.
+- **Text Quantization & `tela quantize` v2 Mixed-Precision Flags**:
+  - Added `--quant text=int4` prebuilt W4A8 compatibility guard and `--quant text=w4a16` CPU repack option, plus `tela quantize` v2 mixed-precision flags (`--av-lambda`, `--keep-int8-blocks`) in Model Manager.
+
+### Dual-Layer RSA-2048 + SHA-256 Official Integrity & Anti-Resale Guard
+- **Cryptographic Verification & Anti-Resale Protection (`studio/core/integrity_guard.py`, `studio/static/js/modals/anti-resale.js`)**:
+  - Adopted `Source-Available Community License v1.1` with a strict non-resale clause.
+  - Added dual-layer RSA-2048 + SHA-256 official manifest verification, a startup original-author & anti-scam full-refund notice modal (`Official Free · panxxpan` badge), per-task verification gate (`403` intercept), and a non-dismissible offline/tamper lockout alarm modal with online GitHub re-verification.
+
+---
+
 ## v0.5.1 (2026-12-15)
 
 ### Boot Reliability, ES-Module MIME Hardening & Cache-Busting
