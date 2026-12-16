@@ -15,12 +15,14 @@
     GET  /api/tela/queue           Tela 队列快照（只读）
     GET  /api/tela/process         真实子进程状态（PID 存活 / 队列探活 / 日志尾巴）
     GET  /api/tools/probe          依赖探针（真实执行 ffmpeg -version）
+    POST /api/timeline/apply       V01 剪辑轨写回（白名单 5 文件 + revision 闸门 + .bak）
     POST /api/tela/pause           暂停/恢复 Tela 派发（透传）
     POST /api/tela/cancel          取消 Tela 在跑任务（透传）
     POST /api/tela/launch          真实拉起外部 tela（只接受候选名）
     POST /api/tela/stop            停止外部 tela（SIGTERM → SIGKILL）
 
-写盘为零：除 Tela 透传/进程控制接口外，其余路由只读。
+读写边界：GET 一律零写入；写盘只有 `/api/timeline/apply`（仅 timeline/ 下 5 个白名单文件）
+与 Tela 透传/进程控制。`state.json` / `ledger.json` / `project.json` 由生成链独占，本服务不写。
 """
 
 from __future__ import annotations
@@ -35,7 +37,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, Optional
 from urllib.parse import parse_qs, urlparse
 
-from recut import bgm_features, bgm_match, schema, sfx_place, store, tela_bridge, tela_process, timeline
+from recut import bgm_features, bgm_match, edit, schema, sfx_place, store, tela_bridge, tela_process, timeline
 from third_party.tela_studio import launcher
 
 ROOT = Path(__file__).resolve().parent
@@ -62,8 +64,75 @@ def _features_of(project_id: str) -> Dict[str, Any]:
     return bgm_features.load_features(base / "features/bgm_features.json")
 
 
+def _edit_capability() -> Dict[str, Any]:
+    """前端据此决定哪些轨可编辑；协议见 docs/EDIT_PROTOCOL.md。"""
+    return {
+        "enabled": True,
+        "tracks": ["v01"],
+        "ops": ["trim", "split", "move", "ripple_delete", "remove_range", "restore"],
+        "protocol": "docs/EDIT_PROTOCOL.md",
+        "writable": list(edit.EDITABLE),
+        "forbidden": list(edit.FORBIDDEN),
+    }
+
+
 def _api_timeline(query: Dict[str, list]) -> Dict[str, Any]:
-    return timeline.build_timeline(_project_of(query))
+    project_id = _project_of(query)
+    base = store.project_dir(project_id)
+    data = timeline.build_timeline(project_id)
+    # 读接口依旧零写入：revision 只读文件摘要，用于写回的乐观锁。
+    data["revision"] = edit.revision_of(base)
+    data["edit"] = _edit_capability()
+    # 前端 undo 栈的起点就是这 5 个文档；只给白名单文件，不给 state/ledger。
+    data["docs"] = edit.load_docs(base)
+    return data
+
+
+def _api_timeline_apply(query: Dict[str, list], body: Dict[str, Any]) -> Dict[str, Any]:
+    """单条编辑命令：revision 闸门 → 内存计算 + 锚点迁移 → 白名单原子写。
+
+    只写 timeline/ 下 5 个可编辑文件；state.json / ledger.json 永不触碰。
+    """
+    body = body or {}
+    project_id = _project_of(query)
+    base = store.project_dir(project_id)
+    expected = body.get("base_revision") or body.get("revision")
+    if not isinstance(expected, str) or not expected:
+        raise edit.EditError("E_NO_REVISION", "缺少 base_revision（先用 GET /api/timeline 取）")
+    command = body.get("command")
+    if not isinstance(command, dict):
+        raise edit.EditError("E_BAD_COMMAND", "command 必须是对象")
+
+    meta = store.read_json(base / "project.json") or {}
+    fps = edit.fps_of(meta)
+    docs = edit.load_docs(base)
+    new_docs, summary, warnings = edit.apply_command(docs, command, fps)
+    if summary.get("op") != "restore":
+        # 只报"这次编辑新引入"的 A02 问题，避免把数据里既有的 E_MISSING 每次都刷一遍。
+        baseline = {(w["code"], w["ref"], w["detail"]) for w in edit.a02_warnings(docs)}
+        warnings = warnings + [
+            w for w in edit.a02_warnings(new_docs) if (w["code"], w["ref"], w["detail"]) not in baseline
+        ]
+    written = edit.write_docs(
+        base,
+        new_docs,
+        expected_revision=expected,
+        op=str(summary.get("op") or "edit"),
+        summary=summary,
+    )
+
+    data = timeline.build_timeline(project_id)
+    data["revision"] = written["revision"]
+    data["edit"] = _edit_capability()
+    return {
+        "ok": True,
+        "revision": written["revision"],
+        "changed": written["changed"],
+        "summary": summary,
+        "warnings": warnings,
+        "docs": {rel: new_docs.get(rel) for rel in edit.EDITABLE},
+        "timeline": data,
+    }
 
 
 def _api_projects(query: Dict[str, list]) -> Dict[str, Any]:
@@ -218,6 +287,7 @@ GET_ROUTES: Dict[str, Callable[[Dict[str, list]], Dict[str, Any]]] = {
 }
 
 POST_ROUTES: Dict[str, Callable[[Dict[str, list], Dict[str, Any]], Dict[str, Any]]] = {
+    "/api/timeline/apply": _api_timeline_apply,
     "/api/tela/pause": _api_tela_pause,
     "/api/tela/cancel": _api_tela_cancel,
     "/api/tela/launch": _api_tela_launch,
@@ -276,7 +346,16 @@ class ConsoleHandler(SimpleHTTPRequestHandler):
         except ValueError:
             _json(self, HTTPStatus.BAD_REQUEST, {"ok": False, "error": "请求体不是合法 JSON"})
             return
-        _json(self, HTTPStatus.OK, handler(parse_qs(parsed.query), body))
+        try:
+            _json(self, HTTPStatus.OK, handler(parse_qs(parsed.query), body))
+        except edit.EditError as exc:
+            _json(self, exc.status, exc.payload())
+        except store.BadProjectId as exc:
+            _json(self, HTTPStatus.BAD_REQUEST, {"ok": False, "error": f"项目 ID 不合法：{exc}"})
+        except store.ProjectNotFound as exc:
+            _json(self, HTTPStatus.NOT_FOUND, {"ok": False, "error": f"项目不存在：{exc}"})
+        except (ValueError, OSError) as exc:
+            _json(self, HTTPStatus.INTERNAL_SERVER_ERROR, {"ok": False, "error": str(exc)})
 
     def do_DELETE(self) -> None:  # noqa: N802
         _json(self, HTTPStatus.METHOD_NOT_ALLOWED, {"ok": False, "error": "控制台不提供写接口"})
@@ -290,7 +369,7 @@ def serve(host: str = "127.0.0.1", port: Optional[int] = None) -> ThreadingHTTPS
 
 def main(argv: Optional[list] = None) -> int:
     launcher.ensure_utf8_stdio()
-    parser = argparse.ArgumentParser(description="漫剧重剪控制台（只读）")
+    parser = argparse.ArgumentParser(description="漫剧重剪控制台（V01 可编辑）")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=0, help="0 = 自动挑 17920 起的空闲端口")
     parser.add_argument("--no-browser", action="store_true")

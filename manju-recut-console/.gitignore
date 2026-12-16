@@ -2,3 +2,7 @@
 logs/
 dist/
 *.pid
+
+# 编辑写回的运行期产物：滚动备份 + 审计日志（真源仍是 timeline/*.json）
+data/*/timeline/*.bak
+data/*/timeline/.edit_log.jsonl

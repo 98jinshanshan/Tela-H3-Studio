@@ -33,6 +33,17 @@ export function pxPerSecond(duration, minWidth = MIN_CANVAS_WIDTH) {
   return Math.max(minWidth / safe, 14);
 }
 
+/** 比例尺 / 画布宽度的唯一来源：渲染与编辑控制器共用，避免两套像素换算漂移。 */
+export function computeLayout(duration, availableWidth, minWidth = MIN_CANVAS_WIDTH) {
+  const available = Math.max((availableWidth || 0) - 112, 640);
+  const scale = duration > 0 ? Math.max(available / duration, 14) : Math.max(minWidth / 1, 14);
+  return {
+    scale,
+    step: rulerStep(duration),
+    canvasWidth: Math.max(duration * scale, 900),
+  };
+}
+
 export function blockGeometry(item, scale) {
   const left = (item.t0 || 0) * scale;
   const width = Math.max(MIN_BLOCK_PX, (item.dur || 0.4) * scale);
@@ -63,7 +74,7 @@ function buildRuler(duration, scale, step) {
 }
 
 function buildBlock(item, scale, options) {
-  const { color, track, onSelect, selectedKey, text } = options;
+  const { color, track, onSelect, selectedKey, text, editable } = options;
   if (item.t0 === null || item.t0 === undefined) return null;
   const { left, width } = blockGeometry(item, scale);
   const label = text === undefined ? item.label || item.event_id || "" : text;
@@ -79,6 +90,15 @@ function buildBlock(item, scale, options) {
     block.textContent = label;
   } else {
     block.dataset.compact = "true";
+  }
+  if (editable) {
+    // V01 是唯一可编辑轨：给控制器暴露 unit_id / 两端像素，自身再挂两个 trim 手柄。
+    block.dataset.unitId = String(item.event_id);
+    block.dataset.t0 = String(item.t0);
+    block.dataset.dur = String(item.dur === undefined ? 0 : item.dur);
+    block.classList.add("is-editable");
+    block.appendChild(el("span", { className: "tl-handle tl-handle-left", attrs: { "aria-hidden": "true" } }));
+    block.appendChild(el("span", { className: "tl-handle tl-handle-right", attrs: { "aria-hidden": "true" } }));
   }
   if (selectedKey && (item.event_id === selectedKey || item.lens_id === selectedKey)) {
     block.classList.add("is-selected");
@@ -99,22 +119,21 @@ function buildBlock(item, scale, options) {
 export function renderTimeline(options) {
   const { body, data, onSelect, selectedKey } = options;
   const duration = data.duration_s || 0;
-  const available = Math.max((options.availableWidth || body.clientWidth || 0) - 112, 640);
-  const scale = duration > 0 ? Math.max(available / duration, 14) : 16;
-  const step = rulerStep(duration);
-  const canvasWidth = Math.max(duration * scale, 900);
+  const layout = computeLayout(duration, options.availableWidth || body.clientWidth || 0);
+  const { scale, step, canvasWidth } = layout;
 
   const scroll = el("div", { className: "tl-scroll" });
   const canvas = el("div", { className: "tl-canvas" });
   canvas.appendChild(buildRuler(duration, scale, step));
 
   const rows = el("div", { className: "tl-rows" });
-  const summary = { blocks: 0, unresolved: 0 };
+  const summary = { blocks: 0, unresolved: 0, scale, step, canvasWidth };
 
   TRACKS.forEach((track) => {
     const items = (data.tracks && data.tracks[track.key]) || [];
     const stat = unresolvedSummary(items);
     summary.unresolved += stat.unresolved;
+    const editable = track.key === "v01";
 
     const row = el("div", { className: "tl-row", dataset: { track: track.key } });
     const label = el("div", { className: "tl-row-label", text: track.label });
@@ -137,12 +156,12 @@ export function renderTimeline(options) {
     items.forEach((item) => {
       const color =
         track.key === "slots" ? slotColor(item, data.state_colors) : track.color;
-      // 镜槽行承担镜号标识；V01 行与之逐段对齐，再标一遍镜号只会制造噪声
+      // 镜槽行承担镜号标识；V01 行标 unit_id（编辑时要认段），其余行不写字
       const text =
         track.key === "slots" && item.lens_id
           ? `${item.lens_id} · ${item.state_label || item.state}`
           : track.key === "v01"
-            ? ""
+            ? item.event_id || ""
             : undefined;
       const block = buildBlock(item, scale, {
         color,
@@ -150,6 +169,7 @@ export function renderTimeline(options) {
         onSelect,
         selectedKey,
         text,
+        editable,
       });
       if (block) {
         summary.blocks += 1;

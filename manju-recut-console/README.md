@@ -93,10 +93,11 @@ manju-recut-console/
 ├── launcher.py         依赖检查 / 日志 / PID / 前台长驻
 ├── start.sh start.bat stop.sh   一键启动与停止（Windows / Linux / macOS）
 ├── config.json         host / port / 日志目录 / tela 入口与地址
-├── console_server.py   标准库 HTTP：10 个 GET + 4 个 POST（队列透传 + 进程控制）
+├── console_server.py   标准库 HTTP：10 个 GET + 5 个 POST（时间轴写回 + 队列透传 + 进程控制）
 ├── recut/
 │   ├── store.py        路径解析 / 原子写 / mtime 快照（路径穿越防线）
 │   ├── timeline.py     屏 6 聚合 + 镜槽四态 + at/target→V01 落点解析
+│   ├── edit.py         V01 编辑算子 + 锚点迁移 + revision/.bak 写回协议
 │   ├── bgm_features.py R-AUD-09：能量弧 / 测速（抗倍频）/ 拍点 / 结构边界
 │   ├── bgm_match.py    幕级滑窗相关 + 结构吸附 + 拍格锚定 + top3/无音乐基线
 │   ├── sfx_place.py    A04：六类映射 + 峰值补偿 + 峰值对拍 + 稀疏化
@@ -104,9 +105,9 @@ manju-recut-console/
 │   ├── tela_bridge.py  Tela 队列 HTTP 桥（可降级）
 │   ├── tela_process.py 外部 tela 真实进程控制（spawn / 存活 / 停止 / 日志）
 │   └── config.py       config.json + 环境变量配置
-├── web/                屏 6 前端（9 个 ES 模块 + 4 层 CSS，零构建）
+├── web/                屏 6 前端（13 个 ES 模块 + 4 层 CSS，零构建）
 ├── tools/              make_demo_project / gen_bgm_features / make_package / s8_audit / s6_audit / watchdog
-├── tests/              97 条 unittest + 20 条前端 node 测试（含只读 mtime、真实子进程、S6/S8 门禁自检）
+├── tests/              133 条 unittest + 31 条前端 node 测试（含只读 mtime、真实子进程、编辑写回、S6/S8 门禁自检）
 ├── data/demo/          演示项目（14 剪段 / 12 镜 / 7 幕 / 3 条 BGM 段）
 ├── third_party/tela_studio/  借用片段（含来源行号）
 └── docs/               ARCHITECTURE / UI_SPEC / S6_CRITERIA / API_CONTRACT / TRACEABILITY /
@@ -117,7 +118,10 @@ manju-recut-console/
 
 已实现：9 轨时间轴、四态判据、落点诚实留空、曲库特征、幕级入点建议、A04 卡点放置、
 A02 v2 校验；一键启动与依赖自检；**外部 tela 真实进程控制**（spawn/PID/日志/SIGTERM）；
-Tela 队列透传（就绪时 live，未就绪时 `DEGRADE_PASS`）。
+Tela 队列透传（就绪时 live，未就绪时 `DEGRADE_PASS`）；**V01 剪辑轨编辑**
+（拖拽移动 / 两端裁剪 / 播放头分割 / ripple 删除 / 框选 / 快捷键 / 撤销重做 / 锚点迁移写回）。
 
-未实现（刻意不做）：写回通道（拖拽改段/段级重铺，属 J-b/J-c 需人闸）、真实 CLAP/Essentia
-特征、hook 试听播放器、A03 原片裁床替换流水线、V2A 接入、多集矩阵与审计权限。
+未实现（刻意不做）：段级重铺（re-layout）、多轨联动的成片时间重排、A03 原片裁床替换、
+真实 CLAP/Essentia 特征、hook 试听播放器、多集矩阵与审计权限。
+`state.json` / `ledger.json` 仍由生成链独占，控制台只读；写回仅限 `timeline/` 下 5 个白名单文件
+（协议见 `docs/EDIT_PROTOCOL.md`）。

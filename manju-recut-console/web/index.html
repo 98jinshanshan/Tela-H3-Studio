@@ -16,7 +16,7 @@
       <div class="brand-mark" aria-hidden="true">MR</div>
       <div class="brand-text">
         <h1>漫剧重剪控制台</h1>
-        <p>屏 6 · 时间轴只读视图 / v0.2</p>
+        <p>屏 6 · 时间轴（V01 可编辑）/ v0.3</p>
       </div>
     </div>
     <div class="header-controls">
@@ -28,7 +28,7 @@
         <span class="health-dot" aria-hidden="true"></span>
         <span id="health-text">检查中…</span>
       </div>
-      <span class="readonly-flag" title="本控制台不提供写接口">只读</span>
+      <span class="readonly-flag" id="mode-flag" title="V01 可编辑；state.json / ledger.json 永不写">V01 可编辑</span>
     </div>
   </header>
 
@@ -49,7 +49,14 @@
       <header class="panel-head">
         <div>
           <h2>时间轴</h2>
-          <p class="panel-sub" id="timeline-sub">9 条轨 · 横向滚动 · 点任意块查看原始 JSON</p>
+          <p class="panel-sub" id="timeline-sub">9 条轨 · 拖 V01 块移动 / 拖两端裁剪 / S 分割 / Delete ripple 删除</p>
+        </div>
+        <div class="edit-bar" id="edit-bar">
+          <button class="ghost-btn" id="edit-undo" type="button" disabled title="撤销（Ctrl/⌘+Z）">撤销</button>
+          <button class="ghost-btn" id="edit-redo" type="button" disabled title="重做（Ctrl/⌘+Shift+Z）">重做</button>
+          <button class="ghost-btn" id="edit-split" type="button" title="在播放头分割（S）">分割</button>
+          <button class="ghost-btn" id="edit-delete" type="button" title="ripple 删除选中段（Delete）">删除</button>
+          <span class="edit-status" id="edit-status" data-kind="idle">V01 可编辑</span>
         </div>
         <div class="legend" id="legend"></div>
       </header>
@@ -133,9 +140,9 @@
 
   <footer class="app-foot">
     <span>数据真源 <code>data/&lt;project&gt;/timeline/*.json</code></span>
-    <span>本页零写入</span>
+    <span>读接口零写入 · 写回走 <code>POST /api/timeline/apply</code></span>
+    <span>编辑协议见 <code>docs/EDIT_PROTOCOL.md</code></span>
     <span>接口契约见 <code>docs/API_CONTRACT.md</code></span>
-    <span>设计规范见 <code>docs/UI_SPEC.md</code></span>
   </footer>
 </div>
 <script type="module" src="/static/js/main.js"></script>

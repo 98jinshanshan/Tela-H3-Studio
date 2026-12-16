@@ -76,17 +76,18 @@ manju-recut-console（本目录，只读）
 为什么这样切：
 
 1. **不需要 GPU**：四条链路都是"读 JSON / 算特征 / 算建议"，与 gen 链争卡解耦（BR-7）；
-2. **只读优先**：写回会把控制台变成第二个真源，会话里把写回压到 J-b/J-c 并挂人闸；
+2. **写回受控**：只有 V01 剪辑轨可写（`POST /api/timeline/apply`，revision 闸门 + 白名单 + `.bak`），
+   `state.json` / `ledger.json` 仍是生成链独占真源，控制台只读；协议见 `EDIT_PROTOCOL.md`；
 3. **可降级**：Tela 不在线仍能跑（`DEGRADE_PASS`）；
-4. **口径可验**：`in_s/out_s` 必填、落点解析不出就 warning，都有测试锁住（97 条）。
+4. **口径可验**：`in_s/out_s` 必填、落点解析不出就 warning、编辑后锚点迁移与写回边界，都有测试锁住（133 条）。
 
 ## 6. 与根目录工程的对照
 
 | | 根目录 Tela-H3-Studio | 本目录 |
 |---|---|---|
 | 定位 | 引擎的本地 Web 工作台（界面层） | 二创重剪流程的本地控制台（流程层） |
-| 后端 | FastAPI + uvicorn，542KB 单文件 | 标准库 ThreadingHTTPServer，10 GET + 4 POST |
-| 前端 | 578KB 单页 + 三语词典 + i18n 审计 | 9 个 ES 模块 + 4 层 CSS（v0.2），中文单语 |
-| 状态 | 队列落盘 + SSE | 无队列，只读聚合 + 建议 |
-| 测试 | 12 个 Python 测试 + i18n.test.cjs | 10 个测试文件 97 条 + 20 条前端 node 测试 |
+| 后端 | FastAPI + uvicorn，542KB 单文件 | 标准库 ThreadingHTTPServer，10 GET + 5 POST |
+| 前端 | 578KB 单页 + 三语词典 + i18n 审计 | 13 个 ES 模块 + 4 层 CSS（v0.3），中文单语 |
+| 状态 | 队列落盘 + SSE | 无队列，只读聚合 + V01 编辑写回 |
+| 测试 | 12 个 Python 测试 + i18n.test.cjs | 12 个测试文件 133 条 + 31 条前端 node 测试 |
 | 共享 | 仅 `run_tela.py` 两个纯函数 + HTTP 队列契约 | 见 BORROWED.md |

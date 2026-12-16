@@ -11,6 +11,7 @@ import { renderInspector } from "./inspector.js";
 import { renderBgm } from "./bgm.js";
 import { renderSfx } from "./sfx.js";
 import { renderSchema } from "./schema.js";
+import { createTimelineEditor, summarizeResult } from "./edit/controller.js";
 
 const PROJECT_STORAGE_KEY = "recut.project";
 const DEFAULT_PROJECT = "demo";
@@ -27,6 +28,12 @@ const dom = {
   timelineSub: document.getElementById("timeline-sub"),
   inspectorBody: document.getElementById("inspector-body"),
   inspectorClose: document.getElementById("inspector-close"),
+  editUndo: document.getElementById("edit-undo"),
+  editRedo: document.getElementById("edit-redo"),
+  editSplit: document.getElementById("edit-split"),
+  editDelete: document.getElementById("edit-delete"),
+  editStatus: document.getElementById("edit-status"),
+  editBar: document.getElementById("edit-bar"),
 };
 
 const panels = {
@@ -64,8 +71,51 @@ const state = {
   project: localStorage.getItem(PROJECT_STORAGE_KEY) || DEFAULT_PROJECT,
   selection: null,
   timeline: null,
+  docs: null,
+  revision: null,
   pendingEvent: new URLSearchParams(window.location.search).get("event"),
 };
+
+/** 时间轴编辑控制器：项目切换时重建（历史栈跟着项目走）。 */
+let editor = null;
+
+function ensureEditor(data) {
+  if (!editor || editor.project !== state.project) {
+    editor = createTimelineEditor({
+      project: state.project,
+      fps: (data && data.fps) || 24,
+      onTimeline: onEditApplied,
+      onStatus: setEditStatus,
+      onHistory: syncHistoryButtons,
+    });
+  }
+  return editor;
+}
+
+function setEditStatus({ kind = "idle", text = "" } = {}) {
+  if (!dom.editStatus) return;
+  dom.editStatus.dataset.kind = kind;
+  dom.editStatus.textContent = text || (kind === "idle" ? "V01 可编辑" : "");
+}
+
+function syncHistoryButtons(history) {
+  if (dom.editUndo) dom.editUndo.disabled = !history.canUndo();
+  if (dom.editRedo) dom.editRedo.disabled = !history.canRedo();
+}
+
+/** 一次成功写回之后：用后端返回的聚合结果整体刷新，避免前端自己算时间。 */
+function onEditApplied(result, label) {
+  state.timeline = result.timeline;
+  state.docs = result.docs;
+  state.revision = result.revision;
+  paintTimeline(result.timeline);
+  const warnings = result.warnings || [];
+  setEditStatus({
+    kind: warnings.length ? "warn" : "ok",
+    text: `${label || summarizeResult(result)} · ${warnings.length ? warnings.length + " 条锚点告警" : "已写回"}`,
+  });
+  if (warnings.length) renderWarnings({ ...result.timeline, warnings: [...(result.timeline.warnings || []), ...warnings] });
+}
 
 /** 深链：?event=<event_id|lens_id> 直接定位到某个块（可分享的排查链接）。 */
 function findItemById(id) {
@@ -231,6 +281,34 @@ function showPanelState(key, kind, extra = {}) {
   config.body.appendChild(stateBlock(kind, extra));
 }
 
+/** 时间轴面板的唯一绘制入口：KPI / 图例 / 告警 / 轨道 / 编辑控制器一起对齐。 */
+function paintTimeline(data, { resetHistory = false } = {}) {
+  state.timeline = data;
+  if (data.docs) state.docs = data.docs;
+  if (data.revision) state.revision = data.revision;
+
+  renderKpi(data);
+  renderLegend(data);
+  renderWarnings(data);
+  dom.timelineSub.textContent = `全片 ${clock(data.duration_s || 0)} · ${data.counts.slots_total} 镜 · 9 条轨 · V01 可拖拽 / 裁剪 / 分割`;
+  const summary = panels.timeline.render({
+    body: panels.timeline.body,
+    data,
+    availableWidth: panels.timeline.body.clientWidth,
+    onSelect: applySelection,
+    selectedKey: state.selection ? state.selection.item.event_id : null,
+  });
+  setPanelState(panels.timeline.panel, "ready");
+  dom.timelineSub.textContent += ` · ${summary.blocks} 块`;
+
+  const control = ensureEditor(data);
+  control.setData({ docs: state.docs, revision: state.revision, timeline: data }, { resetHistory });
+  control.attach({ body: panels.timeline.body, layout: summary });
+  const editable = Boolean(data.edit && data.edit.enabled);
+  if (dom.editBar) dom.editBar.hidden = !editable;
+  return summary;
+}
+
 async function loadPanel(key) {
   const config = panels[key];
   if (!state.project) {
@@ -245,20 +323,8 @@ async function loadPanel(key) {
   try {
     const data = await request(withProject(config.path, state.project));
     if (key === "timeline") {
-      state.timeline = data;
-      renderKpi(data);
-      renderLegend(data);
-      renderWarnings(data);
-      dom.timelineSub.textContent = `全片 ${clock(data.duration_s || 0)} · ${data.counts.slots_total} 镜 · 9 条轨 · 点任意块查看原始 JSON`;
-      const summary = config.render({
-        body: config.body,
-        data,
-        availableWidth: config.body.clientWidth,
-        onSelect: applySelection,
-        selectedKey: state.selection ? state.selection.item.event_id : null,
-      });
-      setPanelState(config.panel, "ready");
-      dom.timelineSub.textContent += ` · ${summary.blocks} 块`;
+      paintTimeline(data, { resetHistory: true });
+      setEditStatus({ kind: "idle", text: `V01 可编辑 · revision ${data.revision || "-"}` });
 
       if (state.pendingEvent) {
         const found = findItemById(state.pendingEvent);
@@ -332,13 +398,14 @@ function clearSelection() {
 /** 容器宽度变化时按同一份数据重画，避免块位置与像素刻度脱节。 */
 function redrawTimeline() {
   if (!state.timeline) return;
-  renderTimeline({
+  const summary = renderTimeline({
     body: panels.timeline.body,
     data: state.timeline,
     availableWidth: panels.timeline.body.clientWidth,
     onSelect: applySelection,
     selectedKey: state.selection ? state.selection.item.event_id : null,
   });
+  editor?.attach({ body: panels.timeline.body, layout: summary });
 }
 
 /* ---------------- 事件绑定 ---------------- */
@@ -347,11 +414,17 @@ function bindEvents() {
   dom.projectSelect.addEventListener("change", () => {
     state.project = dom.projectSelect.value;
     if (state.project) localStorage.setItem(PROJECT_STORAGE_KEY, state.project);
+    editor = null; // 历史栈按项目隔离
     clearSelection();
     loadAll();
   });
 
   dom.inspectorClose.addEventListener("click", clearSelection);
+
+  dom.editUndo?.addEventListener("click", () => editor?.undo());
+  dom.editRedo?.addEventListener("click", () => editor?.redo());
+  dom.editSplit?.addEventListener("click", () => editor?.split());
+  dom.editDelete?.addEventListener("click", () => editor?.rippleDelete());
 
   document.addEventListener("click", (event) => {
     const button = event.target.closest('[data-action="retry"]');

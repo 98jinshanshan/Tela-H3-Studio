@@ -101,7 +101,7 @@ data/<id>/features/bgm_features.json   由 tools/gen_bgm_features.py 生成
 | Tela 队列 live（active/pending/pause/cancel） | ✅ 真实验证 | 装齐 `requirements.txt` 后 `run_tela.py` 真的监听 17860/17861：`pause true→false` 在 Tela 侧同步生效，`cancel` 返回 Tela 自己的 `{"ok": true}` |
 | 页面自身发起的真实请求 | ✅ 真实验证 | `logs/console.log` 记录浏览器依次请求 health / timeline / bgm.candidates / sfx.place / schema.a02 / tela.process / tools.probe |
 | ffmpeg 真实调用 | ✅ 真实验证 | `GET /api/tools/probe` 返回 `ffmpeg version 7.1.5` 与 exit 0 |
-| A02/A04/BGM/时间轴算法 | ✅ 真实验证 | 97 条 Python 测试 + 20 条前端测试 + 接口数值 |
+| A02/A04/BGM/时间轴算法 | ✅ 真实验证 | 133 条 Python 测试 + 31 条前端测试 + 接口数值 |
 | tela 引擎 CLI（`bin/tela`）与 CUDA 出片 | ⚠️ 未验证 | 仓库不含 `bin/`、模型权重、GPU，属分发后才具备 |
 | 真实 154 镜项目数据 | ⚠️ 未验证 | 原始数据在用户本机 `G:\WEB CRAWLER`，需按上节接入 |
 

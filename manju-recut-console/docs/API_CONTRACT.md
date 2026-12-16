@@ -9,13 +9,13 @@
 - 默认主机端口：`127.0.0.1:17920`（被占用时从 17920 起取第一个空闲端口）
 - 项目参数：`?project=<id>`，ID 只允许 `[A-Za-z0-9_-]`，缺省 `demo`
 
-## 一、路由总表（10 GET + 4 POST）
+## 一、路由总表（10 GET + 5 POST）
 
 | # | 方法 | 路径 | 读写 | 参数 | 响应关键字段 |
 |---|---|---|---|---|---|
 | 1 | GET | `/api/health` | 只读 | - | `ok`, `service`, `version`, `data_root`, `read_only`, `deps{tela,mode}`, `tela_process` |
 | 2 | GET | `/api/projects` | 只读 | - | `projects[]`, `data_root` |
-| 3 | GET | `/api/timeline` | 只读 | `project` | `project_id`, `duration_s`, `tracks{v01,kfn,fx,trn,flt,narration,bgm,beat_sfx,slots}`, `counts`, `warnings[]`, `unresolved[]`, `state_colors` |
+| 3 | GET | `/api/timeline` | 只读 | `project` | `project_id`, `duration_s`, `tracks{v01,kfn,fx,trn,flt,narration,bgm,beat_sfx,slots}`, `counts`, `warnings[]`, `unresolved[]`, `state_colors`, `revision`, `edit{enabled,tracks,ops,writable,forbidden}`, `docs{5 个可编辑文件}` |
 | 4 | GET | `/api/bgm/features` | 只读 | `project` | `feature_version`, `bucket_s`, `track_count`, `failed_count`, `tracks[]` |
 | 5 | GET | `/api/bgm/candidates` | 只读 | `project` | `acts[]`（幕级 top-3 + 无音乐基线），无特征时 `note` |
 | 6 | GET | `/api/sfx/place` | 只读 | `project` | `project_id`, `events[]`（A04），`read_only` |
@@ -23,10 +23,15 @@
 | 8 | GET | `/api/tela/queue` | 只读 | - | `reachable`, `degrade`, `base_url`, `paused`, `active`, `pending_count`, `pending[]` |
 | 9 | GET | `/api/tela/process` | 只读 | - | `pid`, `alive`, `reachable`, `base_url`, `queue`, `log_path`, `log_tail`, `candidates[]`, `state` |
 | 10 | GET | `/api/tools/probe` | 只读 | - | `ffmpeg{ok,exit_code,first_line,error}` |
-| 11 | POST | `/api/tela/pause` | 写（透传） | body `{"paused": bool}` | `reachable`, `paused`, `queue` 或 `degrade` |
-| 12 | POST | `/api/tela/cancel` | 写（透传） | body `{}` | `reachable`, `cancelled`, `queue` 或 `degrade` |
-| 13 | POST | `/api/tela/launch` | 写（进程） | body `{"name": "studio"}`，仅接受候选名 | `ok`, `pid`, `alive`, `reachable`, `log_tail`, `candidates[]` |
-| 14 | POST | `/api/tela/stop` | 写（进程） | body `{}` | `ok`, `stopped`, `pid`, `signal` |
+| 11 | POST | `/api/timeline/apply` | 写（本地真源） | body `{"base_revision": "...", "command": {...}}` | `ok`, `revision`, `changed[]`, `summary`, `warnings[]`, `docs`, `timeline` |
+| 12 | POST | `/api/tela/pause` | 写（透传） | body `{"paused": bool}` | `reachable`, `paused`, `queue` 或 `degrade` |
+| 13 | POST | `/api/tela/cancel` | 写（透传） | body `{}` | `reachable`, `cancelled`, `queue` 或 `degrade` |
+| 14 | POST | `/api/tela/launch` | 写（进程） | body `{"name": "studio"}`，仅接受候选名 | `ok`, `pid`, `alive`, `reachable`, `log_tail`, `candidates[]` |
+| 15 | POST | `/api/tela/stop` | 写（进程） | body `{}` | `ok`, `stopped`, `pid`, `signal` |
+
+`/api/timeline/apply` 只写 `timeline/` 下 5 个白名单文件（V01 + 4 个事件文档），
+命令集 `trim / split / move / ripple_delete / remove_range / restore`，锚点迁移与拒绝条件见
+`docs/EDIT_PROTOCOL.md`。`state.json` / `ledger.json` / `project.json` 永不写。
 
 静态资源不属于 API：`GET /` 返回 `web/index.html`，`GET /static/<file>` 映射到 `web/`。
 
@@ -39,8 +44,10 @@
 | 400 | POST body 不是合法 JSON | `{"ok": false, "error": "请求体不是合法 JSON"}` |
 | 400 | 静态路径含 `..` | `{"ok": false, "error": "非法路径"}` |
 | 404 | 项目不存在 | `{"ok": false, "error": "项目不存在：…"}` |
-| 404 | 未注册的 POST 路径 | `{"ok": false, "error": "未知接口：…"}` |
+| 404 | 未注册的 POST 路径 / 要编辑的剪段不存在 | `{"ok": false, "error": "未知接口：…"}` / `{"ok": false, "code": "E_NO_UNIT", …}` |
 | 405 | DELETE 等写方法 | `{"ok": false, "error": "控制台不提供写接口"}` |
+| 409 | `base_revision` 与磁盘现状不一致（编辑写回） | `{"ok": false, "code": "E_REVISION", "revision": "<当前>"}` |
+| 400 | 编辑命令不合法（越界、切点太靠边、白名单外文件等） | `{"ok": false, "code": "E_*", "error": "<原因>"}` |
 | 500 | `ValueError` / `OSError`（数据损坏等） | `{"ok": false, "error": "<原因>"}` |
 
 ## 三、降级契约
