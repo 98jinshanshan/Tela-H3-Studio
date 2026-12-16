@@ -1,17 +1,17 @@
 {
   "schemaVersion": 1,
-  "receiptId": "0ae45833-a36b-499b-a849-cd56ba2f5b39",
+  "receiptId": "990a2f9d-13ef-46b0-bd48-179da867724e",
   "status": "current",
   "command": "deliver",
   "type": "architecture",
-  "input": "/workspace/Tela-H3-Studio-hi7wgu1e/.archify/architecture-v4-ui-20261217-120700/candidate.json",
+  "input": "/workspace/Tela-H3-Studio-hi7wgu1e/.archify/architecture-v4-ui-align-20261217-073646/candidate.json",
   "output": "/workspace/Tela-H3-Studio-hi7wgu1e/design/v4/05-ui-information-architecture.html",
   "specification": {
-    "sha256": "80532823c8aeb3087ea52cd2076c9e72f69980bef6fe6dfb5658991352890676",
-    "bytes": 5608
+    "sha256": "4d7797c8850f68c5c2f2030ae038c52e3e10acc9c6f5e718dd3c10e9a3167953",
+    "bytes": 5966
   },
   "artifact": {
-    "sha256": "74c79e4c516622d2b8a3ade1a0e8b6903834dcf3ed8df1bdcd2b66784690fd99",
-    "bytes": 834028
+    "sha256": "64f21b1cf9bf7559a47e7e8ec500fcf60de1556c5d692d2d90596d3bfb4569e2",
+    "bytes": 847952
   }
 }
