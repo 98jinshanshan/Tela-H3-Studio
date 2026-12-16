@@ -1,0 +1,7 @@
+# 桌面壳（原生窗口）的唯一第三方依赖：锁到精确版本，避免 pywebview 小版本漂移。
+#
+# * 业务本体（recut/、console_server.py、web/）仍然零第三方依赖：不装本文件也能用
+#   `python launcher.py --browser` / `--no-window`。
+# * Windows 上 pywebview 自带 pythonnet（EdgeChromium 后端需要），无需另外安装。
+# * pywebview 只负责窗口；WebView2 运行时属于系统组件，本程序只探测、不自动安装。
+pywebview==6.2

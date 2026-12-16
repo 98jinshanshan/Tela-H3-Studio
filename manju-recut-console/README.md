@@ -9,7 +9,7 @@
 | 维度 | 约定 |
 |---|---|
 | 代码依赖 | 只在 `third_party/tela_studio/launcher.py` 借用了根目录 `run_tela.py` 的两个纯函数（UTF-8 stdio、空闲端口），来源见 [docs/BORROWED.md](docs/BORROWED.md) |
-| 第三方依赖 | **零**：只用 Python 标准库 + `ffmpeg`（仅特征提取时解码音频） |
+| 第三方依赖 | 业务本体**零**：只用 Python 标准库 + `ffmpeg`（仅特征提取时解码音频）；桌面壳额外只依赖 `pywebview`（锁在 `requirements-desktop.txt`，见 [docs/DESKTOP.md](docs/DESKTOP.md)） |
 | 运行时耦合 | 只通过 HTTP 访问 Tela：`/api/queue`、`/api/queue/pause`、`/api/task/cancel`；Tela 不在线时返回 `DEGRADE_PASS` |
 | 数据 | 全部落在本目录 `data/<project>/`；不读写根目录的 `studio_config.json`、`outputs/`、`models/` |
 | 反向影响 | 根目录 `studio/`、`tools/`、`tests/` 不 import 本目录任何模块；本目录也不 import 它们 |
@@ -26,12 +26,17 @@ python3 launcher.py --check
 一键启动：
 
 ```bash
-./start.sh            # Linux/macOS：后台常驻 + logs/console.pid + logs/console.log
+pip install -r requirements-desktop.txt   # 可选：只有要用原生窗口才需要 pywebview
+./start.sh            # Linux/macOS：后台常驻 + logs/console.pid + logs/console.log（--no-window）
 ./stop.sh             # 停止
-start.bat             # Windows：依赖检查 + 后台启动 + 自动开浏览器
-python launcher.py    # 任意平台前台长驻（Ctrl+C 退出），调试用
-# 浏览器打开 http://127.0.0.1:17920/
+start.bat             # Windows：依赖检查 + 原生窗口（需要 pywebview）
+python launcher.py    # 任意平台：原生窗口（默认，不开浏览器；Ctrl+C 或关窗退出）
+python launcher.py --browser     # 调试：不开窗口，用系统浏览器
+python launcher.py --no-window   # 调试：只跑 HTTP 服务，不开浏览器
+# 地址 http://127.0.0.1:17920/
 ```
+
+桌面壳（单实例、窗口记忆、WebView2 回退、关窗流程）见 [docs/DESKTOP.md](docs/DESKTOP.md)。
 
 端口/路径/外部程序都走配置：`config.json`（或环境变量 `RECUT_PORT`、`RECUT_HOST`、
 `RECUT_TELA_BASE`、`RECUT_TELA_CMD`、`RECUT_LOG_DIR`、`RECUT_DATA_ROOT`）。
@@ -90,10 +95,12 @@ python3 tools/watchdog.py --url http://127.0.0.1:17920   # 健康探针，退出
 
 ```
 manju-recut-console/
-├── launcher.py         依赖检查 / 日志 / PID / 前台长驻
+├── launcher.py         依赖检查 / 日志 / PID / 原生窗口（默认）或前台常驻
 ├── start.sh start.bat stop.sh   一键启动与停止（Windows / Linux / macOS）
 ├── config.json         host / port / 日志目录 / tela 入口与地址
+├── requirements-desktop.txt   桌面壳唯一第三方依赖（pywebview==6.2）
 ├── console_server.py   标准库 HTTP：10 个 GET + 5 个 POST（时间轴写回 + 队列透传 + 进程控制）
+├── desktop/            桌面壳：单实例 / 窗口几何 / WebView2 探测 / 关窗与 /api/shutdown
 ├── recut/
 │   ├── store.py        路径解析 / 原子写 / mtime 快照（路径穿越防线）
 │   ├── timeline.py     屏 6 聚合 + 镜槽四态 + at/target→V01 落点解析
@@ -107,19 +114,20 @@ manju-recut-console/
 │   └── config.py       config.json + 环境变量配置
 ├── web/                屏 6 前端（14 个 ES 模块 + 4 层 CSS，零构建）
 ├── tools/              make_demo_project / gen_bgm_features / make_package / s8_audit / s6_audit / watchdog
-├── tests/              166 条 unittest + 38 条前端 node 测试（含只读 mtime、真实子进程、编辑写回、S6/S8 门禁自检）
+├── tests/              203 条 unittest + 38 条前端 node 测试（含只读 mtime、真实子进程、编辑写回、桌面壳、S6/S8 门禁自检）
 ├── data/demo/          演示项目（14 剪段 / 12 镜 / 7 幕 / 3 条 BGM 段）
 ├── third_party/tela_studio/  借用片段（含来源行号）
 └── docs/               ARCHITECTURE / UI_SPEC / EDIT_PROTOCOL / S6_CRITERIA / API_CONTRACT /
                         TRACEABILITY / MONITORING / DEFECT_BACKFLOW / BORROWED / AUDIO_TRACKS /
-                        S1_DECISIONS / REAL_ENGINE
+                        S1_DECISIONS / REAL_ENGINE / DESKTOP
 ```
 
 ## 已实现 / 未实现
 
 已实现：9 轨时间轴、四态判据、落点诚实留空、曲库特征、幕级入点建议、A04 卡点放置、
 A02 v2 校验；一键启动与依赖自检；**外部 tela 真实进程控制**（spawn/PID/日志/SIGTERM）；
-Tela 队列透传（就绪时 live，未就绪时 `DEGRADE_PASS`）；**V01 剪辑轨编辑**
+Tela 队列透传（就绪时 live，未就绪时 `DEGRADE_PASS`）；**桌面壳**（pywebview 原生窗口 /
+`Global\ManjuRecut` 单实例 / WebView2 缺失三选一 / 关窗先 `POST /api/shutdown` 再退出）；**V01 剪辑轨编辑**
 （拖拽移动 / 两端裁剪 / 播放头分割 / ripple 删除 / 框选 / 快捷键 / 撤销重做 / 锚点迁移写回）；
 **A02 BGM / KFN 关键帧 / TRN 转场编辑**（拖段与两端、in_s/out_s/gain/fade、关键帧增删拖改、
 转场类型与时长 + 边界校验，共用同一套吸附与 undo 栈，A02 写回过 v2 门禁）。
