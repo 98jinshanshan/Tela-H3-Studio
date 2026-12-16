@@ -14,6 +14,7 @@ import os
 from pathlib import Path
 import random
 import re
+import secrets
 import struct
 import subprocess
 import threading
@@ -322,11 +323,11 @@ def expand_batch_seeds(base_seed: int, count: int, seed_mode: str = "random") ->
         return [seed_val]
 
     if mode == "same":
-        shared = seed_val if seed_val >= 0 else random.randint(1, 2_000_000_000)
+        shared = seed_val if seed_val >= 0 else (secrets.randbelow(2_000_000_000) + 1)
         return [shared] * n
 
     if mode == "increment":
-        start = seed_val if seed_val >= 0 else random.randint(1, 2_000_000_000)
+        start = seed_val if seed_val >= 0 else (secrets.randbelow(2_000_000_000) + 1)
         return [start + i for i in range(n)]
 
     return [-1] * n
