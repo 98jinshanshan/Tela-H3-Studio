@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# 一键后台启动（Linux / macOS）。前台调试用：python launch.py
+# 一键后台启动（Linux / macOS）。前台调试用：python3 launcher.py
+# 本脚本固定走 --no-window（纯 HTTP 常驻）；要原生窗口请前台执行 python3 launcher.py。
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -16,7 +17,7 @@ if [ -f logs/console.pid ] && kill -0 "$(cat logs/console.pid)" 2>/dev/null; the
   exit 0
 fi
 
-setsid nohup "$PY" launcher.py "$@" >> logs/console.boot.log 2>&1 &
+setsid nohup "$PY" launcher.py --no-window "$@" >> logs/console.boot.log 2>&1 &
 echo $! > logs/console.pid
 sleep 1.5
 

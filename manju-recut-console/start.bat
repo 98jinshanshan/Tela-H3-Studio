@@ -14,7 +14,7 @@ if errorlevel 1 (
 
 if not exist logs mkdir logs
 
-echo [start] 后台启动控制台...
-start "manju-recut-console" /b "%PYTHON%" launcher.py --open-browser %*
-echo [start] 地址 http://127.0.0.1:17920/  日志 logs\console.log
-echo [stop] 停止：taskkill /IM python.exe /F（或结束标题为 manju-recut-console 的窗口）
+echo [start] 启动原生窗口（需要 pywebview：pip install -r requirements-desktop.txt）...
+start "manju-recut-console" "%PYTHON%" launcher.py %*
+echo [start] 调试入口：launcher.py --browser（系统浏览器）/ --no-window（只跑服务，不开浏览器）
+echo [stop] 关闭窗口即退出；日志 logs\console.log

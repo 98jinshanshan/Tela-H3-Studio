@@ -20,8 +20,17 @@ sys.path.insert(0, str(ROOT))
 
 from recut import __version__  # noqa: E402
 
-INCLUDE_DIRS = ("recut", "web", "third_party", "tools", "docs", "data")
-INCLUDE_FILES = ("console_server.py", "launcher.py", "start.sh", "start.bat", "stop.sh", "config.json", "README.md")
+INCLUDE_DIRS = ("recut", "web", "third_party", "tools", "docs", "data", "desktop")
+INCLUDE_FILES = (
+    "console_server.py",
+    "launcher.py",
+    "start.sh",
+    "start.bat",
+    "stop.sh",
+    "config.json",
+    "requirements-desktop.txt",
+    "README.md",
+)
 EXCLUDE_SUFFIX = (".pyc", ".pyo", ".tmp", ".zip", ".png")
 EXCLUDE_PARTS = ("__pycache__", "logs", "dist", "screenshots")
 
