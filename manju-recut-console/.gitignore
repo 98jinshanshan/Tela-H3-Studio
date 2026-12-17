@@ -1,6 +1,9 @@
 # 运行期产物（日志、PID、打包输出）不入库
 logs/
 dist/
+build/
+*.spec
+.venv-build/
 *.pid
 
 # 编辑写回的运行期产物：滚动备份 + 审计日志（真源仍是 timeline/*.json）

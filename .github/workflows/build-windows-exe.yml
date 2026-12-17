@@ -52,7 +52,7 @@ jobs:
         run: |
           python -m PyInstaller --noconfirm --clean --onedir --windowed `
             --name ManjuRecut `
-            --distpath dist --workpath build --specpath build `
+            --distpath dist --workpath build `
             --hidden-import desktop.app `
             --hidden-import desktop.single_instance `
             --hidden-import desktop.lifecycle `

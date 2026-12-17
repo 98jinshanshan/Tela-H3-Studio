@@ -45,7 +45,7 @@ if errorlevel 1 goto :fail
 echo [4/6] PyInstaller 打包（onedir / windowed）...
 python -m PyInstaller --noconfirm --clean --onedir --windowed ^
   --name %NAME% ^
-  --distpath %DIST% --workpath build --specpath build ^
+  --distpath %DIST% --workpath build ^
   --hidden-import desktop.app ^
   --hidden-import desktop.single_instance ^
   --hidden-import desktop.lifecycle ^
