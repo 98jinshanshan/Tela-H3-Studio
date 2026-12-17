@@ -11,6 +11,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
 
 from . import derive, store
@@ -58,13 +59,16 @@ def slot_state(lens_state: Dict[str, Any], ledger_cats: Sequence[str]) -> str:
     return "pending"
 
 
-def _load_bundle(project_id: str) -> Dict[str, Any]:
-    """读项目；十轨项目先经 derive 派生为 6 文件视图（只读，不落盘）。"""
-    base = store.project_dir(project_id)
-    view = derive.load_view(base)
+def _load_bundle(project_id: str, base: Optional[Path] = None) -> Dict[str, Any]:
+    """读项目；十轨项目先经 derive 派生为 6 文件视图（只读，不落盘）。
+
+    ``base`` 给定时按该目录加载（已打开的真实项目），否则回落到 ``data/<project_id>``。
+    """
+    root = Path(base) if base is not None else store.project_dir(project_id)
+    view = derive.load_view(root)
     docs = view.get("docs") or {}
     return {
-        "base": base,
+        "base": root,
         "meta": view.get("project") or {},
         "v01": docs.get(derive.V01) or {"units": []},
         "b4": docs.get(derive.B4) or {},
@@ -73,8 +77,8 @@ def _load_bundle(project_id: str) -> Dict[str, Any]:
         "a03": docs.get(derive.A03) or {"events": []},
         "a04": docs.get(derive.A04) or {"events": []},
         "sub": docs.get(derive.SUB),
-        "state": store.read_json(derive.find_sidecar(base, "state") or (base / "state.json")) or {},
-        "ledger": store.read_json(derive.find_sidecar(base, "ledger") or (base / "ledger.json")) or {"events": []},
+        "state": store.read_json(derive.find_sidecar(root, "state") or (root / "state.json")) or {},
+        "ledger": store.read_json(derive.find_sidecar(root, "ledger") or (root / "ledger.json")) or {"events": []},
         "view": view,
         "warnings": list(view.get("warnings") or []),
     }
@@ -152,9 +156,12 @@ def _event_track(
     return out
 
 
-def build_timeline(project_id: str) -> Dict[str, Any]:
-    """屏 6 时间轴数据源：单次聚合，零写入。"""
-    bundle = _load_bundle(project_id)
+def build_timeline(project_id: str, base: Optional[Path] = None) -> Dict[str, Any]:
+    """屏 6 时间轴数据源：单次聚合，零写入。
+
+    ``base`` 用于已打开的真实项目目录；不传则读 ``data/<project_id>/``。
+    """
+    bundle = _load_bundle(project_id, base)
     units = bundle["v01"].get("units", [])
     units_by_id = _units_by_id(bundle)
     windows = _lens_windows(units)

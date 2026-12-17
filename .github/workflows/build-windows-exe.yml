@@ -13,9 +13,7 @@ on:
       - feature/manju-recut-console
     paths:
       - ".github/workflows/build-windows-exe.yml"
-      - "manju-recut-console/desktop_entry.py"
-      - "manju-recut-console/build_exe.bat"
-      - "manju-recut-console/requirements-desktop.txt"
+      - "manju-recut-console/**"
 
 permissions:
   contents: write
@@ -100,6 +98,46 @@ jobs:
             "check.txt 未生成（窗口模式无控制台且未落盘）"
           }
           exit $p.ExitCode
+
+      - name: 用 demo_EP01 验证「打开真实项目」接口（打包后的 exe）
+        run: |
+          $exe = (Resolve-Path "dist\ManjuRecut\ManjuRecut.exe").Path
+          $proj = Join-Path $env:RUNNER_TEMP "ManjuRecutDemoEP01"
+          Copy-Item -Recurse -Force "tests\fixtures\demo_EP01" $proj
+          $proc = Start-Process -FilePath $exe -ArgumentList "--no-window --port 18081" -PassThru
+          try {
+            $ready = $false
+            for ($i = 0; $i -lt 40; $i++) {
+              try {
+                Invoke-RestMethod "http://127.0.0.1:18081/api/health" -TimeoutSec 2 | Out-Null
+                $ready = $true
+                break
+              } catch { Start-Sleep -Milliseconds 500 }
+            }
+            if (-not $ready) { throw "ManjuRecut.exe --no-window 未在 20s 内起来" }
+
+            $body = @{ path = $proj } | ConvertTo-Json
+            $opened = Invoke-RestMethod "http://127.0.0.1:18081/api/projects/open" -Method Post `
+              -ContentType "application/json" -Body $body
+            $projectId = $opened.project.project_id
+            $tl = Invoke-RestMethod "http://127.0.0.1:18081/api/timeline?project=$projectId"
+            "open_title=$($opened.project.title) v01=$($tl.counts.v01) slots=$($tl.counts.slots_total) mode=$($tl.contract.mode)"
+            if ($opened.project.title -ne "DEMO_EP01") { throw "项目名不是 DEMO_EP01" }
+            if ($tl.counts.v01 -ne 187) { throw "V01 剪段不是 187：$($tl.counts.v01)" }
+            if ($tl.counts.slots_total -ne 154) { throw "镜槽不是 154：$($tl.counts.slots_total)" }
+            if ($tl.contract.mode -ne "ten") { throw "适配模式不是 ten：$($tl.contract.mode)" }
+
+            $current = Invoke-RestMethod "http://127.0.0.1:18081/api/projects/current"
+            if ($current.current -ne $projectId) { throw "current 不是刚打开的项目" }
+            "current=$($current.current) valid=$($current.project.valid)"
+
+            $bad = Invoke-WebRequest "http://127.0.0.1:18081/api/projects/open" -Method Post `
+              -ContentType "application/json" -Body '{"path":"relative/dir"}' -SkipHttpErrorCheck
+            "relative_path_status=$([int]$bad.StatusCode) code=$((($bad.Content | ConvertFrom-Json).code))"
+            if ([int]$bad.StatusCode -ne 400) { throw "相对路径本应 400：$($bad.StatusCode)" }
+          } finally {
+            Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+          }
 
       - name: 压缩为 ManjuRecut-windows-x64.zip
         run: |

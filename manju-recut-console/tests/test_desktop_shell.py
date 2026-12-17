@@ -398,5 +398,52 @@ class CloseFlowCase(unittest.TestCase):
         self.assertFalse(result["shutdown"]["ok"])
 
 
+class ProjectPickerCase(unittest.TestCase):
+    """pywebview 目录选择框：mock 窗口，不依赖真实 GUI。"""
+
+    class _Window:
+        def __init__(self, result=None, raises: bool = False) -> None:
+            self.result = result
+            self.raises = raises
+            self.calls: list = []
+
+        def create_file_dialog(self, dialog):
+            self.calls.append(dialog)
+            if self.raises:
+                raise RuntimeError("dialog failed")
+            return self.result
+
+    class _Webview:
+        def __init__(self, window=None, dialog=20) -> None:
+            self.windows = [] if window is None else [window]
+            self.FOLDER_DIALOG = dialog
+
+    def test_returns_selected_path(self) -> None:
+        window = self._Window([r"G:\二创视频\DEMO_EP01"])
+        picker = desktop_app.ProjectPicker(self._Webview(window))
+        self.assertEqual(picker.select_project_folder(), r"G:\二创视频\DEMO_EP01")
+        self.assertEqual(window.calls, [20])
+
+    def test_cancel_returns_none(self) -> None:
+        picker = desktop_app.ProjectPicker(self._Webview(self._Window(None)))
+        self.assertIsNone(picker.select_project_folder())
+
+    def test_no_window_returns_none(self) -> None:
+        picker = desktop_app.ProjectPicker(self._Webview(None))
+        self.assertIsNone(picker.select_project_folder())
+
+    def test_missing_dialog_constant_returns_none(self) -> None:
+        picker = desktop_app.ProjectPicker(self._Webview(self._Window(["x"]), dialog=None))
+        self.assertIsNone(picker.select_project_folder())
+
+    def test_dialog_exception_returns_none(self) -> None:
+        picker = desktop_app.ProjectPicker(self._Webview(self._Window(raises=True)))
+        self.assertIsNone(picker.select_project_folder())
+
+    def test_string_result_is_normalized(self) -> None:
+        picker = desktop_app.ProjectPicker(self._Webview(self._Window(r"D:\proj")))
+        self.assertEqual(picker.select_project_folder(), r"D:\proj")
+
+
 if __name__ == "__main__":
     unittest.main()

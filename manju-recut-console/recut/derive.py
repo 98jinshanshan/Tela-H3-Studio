@@ -1577,6 +1577,13 @@ def find_sidecar(base: Path | str, kind: str) -> Optional[Path]:
         path = base / name
         if path.is_file():
             return path
+    # 目录名与 state/ids 下的集号不一定同名（项目目录常叫 <剧名>，集号是 EP01），
+    # 精确名没命中时再按 ``state/*/_pipeline_state.json`` / ``ids/*/ledger.json`` 找，
+    # 排序后取第一个，保证结果确定；仍然只读。
+    pattern = "state/*/_pipeline_state.json" if kind == "state" else "ids/*/ledger.json"
+    for path in sorted(base.glob(pattern)):
+        if path.is_file():
+            return path
     return None
 
 

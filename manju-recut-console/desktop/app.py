@@ -124,6 +124,33 @@ def _serve_until_closed(http_thread: threading.Thread) -> None:
         pass
 
 
+class ProjectPicker:
+    """pywebview ``js_api``：只暴露一个原生目录选择框，返回路径字符串。
+
+    安全边界：这里**只选目录**，不校验、不读取、不打开；真正的打开动作仍走
+    ``POST /api/projects/open``（后端做绝对路径/存在/十轨校验）。
+    """
+
+    def __init__(self, webview_module: Any) -> None:
+        self._webview = webview_module
+
+    def select_project_folder(self) -> Optional[str]:
+        windows = getattr(self._webview, "windows", None) or []
+        dialog = getattr(self._webview, "FOLDER_DIALOG", None)
+        if not windows or dialog is None:
+            logging.getLogger("desktop").warning("目录选择框不可用：pywebview 未提供窗口或 FOLDER_DIALOG")
+            return None
+        try:
+            result = windows[0].create_file_dialog(dialog)
+        except Exception:  # 原生对话框异常不应炸窗口
+            logging.getLogger("desktop").exception("目录选择框调用失败")
+            return None
+        if not result:
+            return None  # 用户取消
+        first = result[0] if isinstance(result, (list, tuple)) else result
+        return str(first) if first else None
+
+
 def _run_window(
     webview: Any,
     url: str,
@@ -144,6 +171,7 @@ def _run_window(
             x=state.get("x"),
             y=state.get("y"),
             min_size=window_state.MIN_SIZE,
+            js_api=ProjectPicker(webview),
         )
 
         def on_resized(width: int, height: int) -> None:

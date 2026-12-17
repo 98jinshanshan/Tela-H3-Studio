@@ -6,7 +6,8 @@
     GET  /                         web/index.html
     GET  /static/<file>            web/ 静态资源
     GET  /api/health               自身 + Tela 依赖自检（含 DEGRADE_PASS）
-    GET  /api/projects             项目列表
+    GET  /api/projects             项目列表（data/ 下的 demo + 已打开的真实项目）
+    GET  /api/projects/current     当前项目（含目录是否仍可用）
     GET  /api/timeline             屏 6 时间轴只读聚合
     GET  /api/bgm/features         曲库离线特征（R-AUD-09 产物摘要）
     GET  /api/bgm/candidates       幕级入点建议（top-3 + 无音乐基线）
@@ -15,6 +16,8 @@
     GET  /api/tela/queue           Tela 队列快照（只读）
     GET  /api/tela/process         真实子进程状态（PID 存活 / 队列探活 / 日志尾巴）
     GET  /api/tools/probe          依赖探针（真实执行 ffmpeg -version）
+    POST /api/projects/open        登记真实十轨项目目录（只写本机登记簿，不写源目录）
+    POST /api/projects/close       关闭当前项目
     POST /api/timeline/apply       V01 剪辑轨写回（白名单 5 文件 + revision 闸门 + .bak）
     POST /api/tela/pause           暂停/恢复 Tela 派发（透传）
     POST /api/tela/cancel          取消 Tela 在跑任务（透传）
@@ -38,7 +41,19 @@ from pathlib import Path
 from typing import Any, Callable, Dict, Optional
 from urllib.parse import parse_qs, urlparse
 
-from recut import bgm_features, bgm_match, edit, schema, sfx_kit, sfx_place, store, tela_bridge, tela_process, timeline
+from recut import (
+    bgm_features,
+    bgm_match,
+    edit,
+    projects,
+    schema,
+    sfx_kit,
+    sfx_place,
+    store,
+    tela_bridge,
+    tela_process,
+    timeline,
+)
 from third_party.tela_studio import launcher
 
 ROOT = Path(__file__).resolve().parent
@@ -67,8 +82,13 @@ def _project_of(query: Dict[str, list]) -> str:
     return (query.get("project") or [DEFAULT_PROJECT])[0] or DEFAULT_PROJECT
 
 
+def _base_of(project_id: str) -> Path:
+    """project_id → 目录：已打开的真实项目查登记簿，其余回落到 data/<project_id>。"""
+    return projects.resolve_base(project_id)
+
+
 def _features_of(project_id: str) -> Dict[str, Any]:
-    base = store.project_dir(project_id)
+    base = _base_of(project_id)
     return bgm_features.load_features(base / "features/bgm_features.json")
 
 
@@ -101,8 +121,8 @@ def _edit_capability() -> Dict[str, Any]:
 
 def _api_timeline(query: Dict[str, list]) -> Dict[str, Any]:
     project_id = _project_of(query)
-    base = store.project_dir(project_id)
-    data = timeline.build_timeline(project_id)
+    base = _base_of(project_id)
+    data = timeline.build_timeline(project_id, base=base)
     # 读接口依旧零写入：revision 只读文件摘要，用于写回的乐观锁。
     data["revision"] = edit.revision_of(base)
     data["edit"] = _edit_capability()
@@ -118,7 +138,7 @@ def _api_timeline_apply(query: Dict[str, list], body: Dict[str, Any]) -> Dict[st
     """
     body = body or {}
     project_id = _project_of(query)
-    base = store.project_dir(project_id)
+    base = _base_of(project_id)
     expected = body.get("base_revision") or body.get("revision")
     if not isinstance(expected, str) or not expected:
         raise edit.EditError("E_NO_REVISION", "缺少 base_revision（先用 GET /api/timeline 取）")
@@ -144,7 +164,7 @@ def _api_timeline_apply(query: Dict[str, list], body: Dict[str, Any]) -> Dict[st
         summary=summary,
     )
 
-    data = timeline.build_timeline(project_id)
+    data = timeline.build_timeline(project_id, base=base)
     data["revision"] = written["revision"]
     data["edit"] = _edit_capability()
     return {
@@ -159,14 +179,28 @@ def _api_timeline_apply(query: Dict[str, list], body: Dict[str, Any]) -> Dict[st
 
 
 def _api_projects(query: Dict[str, list]) -> Dict[str, Any]:
-    return {"projects": store.list_projects(), "data_root": str(store.data_root())}
+    """demo（data/ 下）+ 已打开的真实项目；``current`` 是当前项目 id。"""
+    return projects.list_projects()
+
+
+def _api_projects_current(query: Dict[str, list]) -> Dict[str, Any]:
+    return projects.current_project()
+
+
+def _api_projects_open(query: Dict[str, list], body: Dict[str, Any]) -> Dict[str, Any]:
+    """登记一个真实十轨项目目录并设为当前项目。只返回清单/侧车/计数，不返回文件内容。"""
+    return projects.open_project_dir((body or {}).get("path"))
+
+
+def _api_projects_close(query: Dict[str, list], body: Dict[str, Any]) -> Dict[str, Any]:
+    return projects.close_project()
 
 
 def _api_health(query: Dict[str, list]) -> Dict[str, Any]:
     return {
         "ok": True,
         "service": "manju-recut-console",
-        "version": "0.1.0",
+        "version": "0.2.1",
         "data_root": str(store.data_root()),
         "read_only": True,
         "deps": tela_bridge.health(),
@@ -400,7 +434,7 @@ def _api_bgm_features(query: Dict[str, list]) -> Dict[str, Any]:
 
 def _api_bgm_candidates(query: Dict[str, list]) -> Dict[str, Any]:
     project_id = _project_of(query)
-    base = store.project_dir(project_id)
+    base = _base_of(project_id)
     meta = store.read_json(base / "project.json") or {}
     tracks = _features_of(project_id).get("tracks") or []
     if not tracks:
@@ -415,8 +449,8 @@ def _api_bgm_candidates(query: Dict[str, list]) -> Dict[str, Any]:
 
 def _api_sfx_place(query: Dict[str, list]) -> Dict[str, Any]:
     project_id = _project_of(query)
-    base = store.project_dir(project_id)
-    tl = timeline.build_timeline(project_id)
+    base = _base_of(project_id)
+    tl = timeline.build_timeline(project_id, base=base)
     library = (store.read_json(base / "sfx_library.json") or {}).get("items", [])
 
     visual = []
@@ -455,7 +489,7 @@ def _api_sfx_place(query: Dict[str, list]) -> Dict[str, Any]:
 
 def _api_schema_a02(query: Dict[str, list]) -> Dict[str, Any]:
     project_id = _project_of(query)
-    base = store.project_dir(project_id)
+    base = _base_of(project_id)
     events = (store.read_json(base / "timeline/A02_bgm.json") or {}).get("events", [])
     meta = store.read_json(base / "project.json") or {}
     act_bounds = [float(a.get("t0", 0.0)) for a in meta.get("acts", [])]
@@ -481,6 +515,7 @@ def _api_tela_cancel(query: Dict[str, list], body: Dict[str, Any]) -> Dict[str, 
 GET_ROUTES: Dict[str, Callable[[Dict[str, list]], Dict[str, Any]]] = {
     "/api/health": _api_health,
     "/api/projects": _api_projects,
+    "/api/projects/current": _api_projects_current,
     "/api/timeline": _api_timeline,
     "/api/bgm/features": _api_bgm_features,
     "/api/bgm/candidates": _api_bgm_candidates,
@@ -493,6 +528,8 @@ GET_ROUTES: Dict[str, Callable[[Dict[str, list]], Dict[str, Any]]] = {
 }
 
 POST_ROUTES: Dict[str, Callable[[Dict[str, list], Dict[str, Any]], Dict[str, Any]]] = {
+    "/api/projects/open": _api_projects_open,
+    "/api/projects/close": _api_projects_close,
     "/api/timeline/apply": _api_timeline_apply,
     "/api/tela/pause": _api_tela_pause,
     "/api/tela/cancel": _api_tela_cancel,
@@ -538,6 +575,8 @@ class ConsoleHandler(SimpleHTTPRequestHandler):
             query = parse_qs(parsed.query)
             try:
                 _json(self, HTTPStatus.OK, GET_ROUTES[route](query))
+            except projects.ProjectError as exc:
+                _json(self, exc.status, exc.payload())
             except store.BadProjectId as exc:
                 _json(self, HTTPStatus.BAD_REQUEST, {"ok": False, "error": f"项目 ID 不合法：{exc}"})
             except store.ProjectNotFound as exc:
@@ -571,6 +610,8 @@ class ConsoleHandler(SimpleHTTPRequestHandler):
         try:
             _json(self, HTTPStatus.OK, handler(parse_qs(parsed.query), body))
         except edit.EditError as exc:
+            _json(self, exc.status, exc.payload())
+        except projects.ProjectError as exc:
             _json(self, exc.status, exc.payload())
         except store.BadProjectId as exc:
             _json(self, HTTPStatus.BAD_REQUEST, {"ok": False, "error": f"项目 ID 不合法：{exc}"})

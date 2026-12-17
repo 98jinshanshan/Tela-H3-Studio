@@ -7,7 +7,7 @@
   ``--browser`` / ``--no-window`` 两个调试入口完全不碰它；
 * 不改 ``console_server`` 的路由契约：``/api/shutdown`` 由
   :func:`desktop.lifecycle.install_shutdown_route` 在运行期给 handler 打补丁，
-  ``console_server.POST_ROUTES`` 保持 10 GET + 5 POST 不变。
+  ``console_server.POST_ROUTES`` 保持 14 GET + 7 POST 不变。
 
 模块：
 * :mod:`desktop.single_instance`  ``Global\\ManjuRecut`` 互斥量 + ``logs/app.lock``

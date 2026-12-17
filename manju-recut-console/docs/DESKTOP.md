@@ -8,7 +8,7 @@
 |---|---|
 | 第三方依赖 | 只有 `pywebview`，锁在 `requirements-desktop.txt`（`pywebview==6.2`） |
 | 业务本体 | `recut/`、`console_server.py`、`web/` 仍然**零第三方依赖**；不装 pywebview 也能 `--browser` / `--no-window` |
-| HTTP 契约 | 不改 `console_server` 的 10 GET + 5 POST；`/api/shutdown` 是桌面壳运行期给 handler 打的补丁（见第五节） |
+| HTTP 契约 | 不改 `console_server` 的 14 GET + 7 POST；`/api/shutdown` 是桌面壳运行期给 handler 打的补丁（见第五节） |
 | Tela 引擎 | 不碰引擎源码、不派发生成任务；关窗也不会强杀 Tela 里的任务 |
 | 运行期产物 | `logs/app.lock`、`logs/window_state.json`（`logs/` 已被 .gitignore 排除） |
 
@@ -39,6 +39,21 @@ python launcher.py --check                   # 仍只查 Python/端口/data/ffmp
 
 `--browser` 与 `--no-window` 互斥（argparse 直接报错），避免「既不开窗又开浏览器」的含糊组合。
 Linux/macOS 上不做 WebView2 检查，交给 pywebview 自选后端（需要系统装了 GTK/Qt）。
+
+### 打开本机十轨项目
+
+顶栏「打开项目」→ `desktop/app.py::ProjectPicker`（pywebview `js_api`）弹原生目录选择框
+（`window.create_file_dialog(FOLDER_DIALOG)`）→ 前端 `POST /api/projects/open {path}`
+→ 后端校验绝对路径 / 存在 / 是目录 / 可读 / 含 `V01_视频轨.json` → 登记到
+`var/state/projects.json` 并设为当前项目 → 五块面板按该目录刷新。
+
+| 场景 | 行为 |
+|---|---|
+| 桌面窗口 | 原生文件夹选择框；取消返回 `null`，不报错、不打开任何东西 |
+| `--browser` / `--no-window` | 没有原生对话框，页面显示绝对路径输入框兜底 |
+| `js_api` 边界 | 只返回路径字符串，不校验、不读取、不打开；打开动作仍走后端校验 |
+| 同一目录再打开 | 路径哈希 id 不变，登记簿覆盖同一条记录 |
+| 源目录 | 只读：登记簿写在控制台自己的 `var/state/projects.json`，不写项目目录 |
 
 ## 三、单实例
 
@@ -82,7 +97,7 @@ Linux/macOS 上不做 WebView2 检查，交给 pywebview 自选后端（需要�
   Tela 进程活着但队列不可达（`DEGRADE_PASS`）时按「查不到任务」处理，直接退。
 - **`/api/shutdown` 不改契约**：`desktop/lifecycle.py::install_shutdown_route` 在运行期把
   server 的 handler 换成 `ConsoleHandler` 的子类，只在这个进程里多认一个路径；
-  `console_server.POST_ROUTES` 仍是 10 GET + 5 POST，`tools/s8_audit.py` 的集合 Diff 不受影响。
+  `console_server.POST_ROUTES` 仍是 14 GET + 7 POST，`tools/s8_audit.py` 的集合 Diff 不受影响。
   桌面模式之外（`--browser` / `--no-window`）没有这个路由，请求它是 404。
 - 关窗**不会**强杀 Tela 的子进程；要停 Tela 请用页面上的「停止」或 `POST /api/tela/stop`。
 - 超时 kill 用 `os._exit(1)`：比留下一个还在监听端口、却已经没有窗口的「半死进程」诚实。
@@ -153,6 +168,7 @@ pyinstaller --noconfirm --onefile --windowed --name manju-recut-console ^
 | 二次启动只闪一下就退 | 正常：已有实例，已前置它的窗口；`logs/app.lock` 里有 pid/url |
 | 关窗后进程还在 | 看 `logs/console.log` 是否有「HTTP 服务 10 秒内未退出」；正常路径会停在 `POST /api/shutdown` |
 | 窗口位置跑丢 | 删 `logs/window_state.json` 回到 1440×900 居中 |
+| 点「打开项目」没弹选择框 | 看 `logs/console.log` 是否有「目录选择框不可用」；`--browser` 模式没有原生框，直接用输入框填绝对路径 |
 
 ## 九、测试与门禁
 

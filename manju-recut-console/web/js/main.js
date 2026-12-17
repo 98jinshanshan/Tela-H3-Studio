@@ -6,6 +6,7 @@
 import { request, withProject, describeError } from "./api.js";
 import { el, clear, stateBlock, setPanelState } from "./dom.js";
 import { clock } from "./format.js";
+import { projectLabel, pickProjectId, describeProject } from "./projects.js";
 import { renderTimeline } from "./timeline.js";
 import { renderInspector } from "./inspector.js";
 import { renderBgm } from "./bgm.js";
@@ -22,6 +23,10 @@ const dom = {
   health: document.getElementById("health"),
   healthText: document.getElementById("health-text"),
   projectSelect: document.getElementById("project-select"),
+  projectOpen: document.getElementById("project-open"),
+  projectPathForm: document.getElementById("project-path-form"),
+  projectPath: document.getElementById("project-path"),
+  projectStatus: document.getElementById("project-status"),
   notice: document.getElementById("notice"),
   noticeList: document.getElementById("notice-list"),
   legend: document.getElementById("legend"),
@@ -79,6 +84,7 @@ const panels = {
 
 const state = {
   project: localStorage.getItem(PROJECT_STORAGE_KEY) || DEFAULT_PROJECT,
+  projects: [],
   selection: null,
   timeline: null,
   docs: null,
@@ -191,9 +197,10 @@ async function loadHealth() {
   }
 }
 
-function fillProjects(projects, failure) {
+function fillProjects(projects, failure, current = null) {
   const select = dom.projectSelect;
   clear(select);
+  state.projects = projects || [];
 
   if (failure) {
     const option = el("option", { text: "（项目列表不可用）" });
@@ -203,7 +210,7 @@ function fillProjects(projects, failure) {
     return;
   }
   if (!projects.length) {
-    const option = el("option", { text: "（data/ 下没有项目）" });
+    const option = el("option", { text: "（还没有项目，点「打开项目」）" });
     option.value = "";
     select.appendChild(option);
     select.disabled = true;
@@ -212,17 +219,80 @@ function fillProjects(projects, failure) {
 
   select.disabled = false;
   projects.forEach((project) => {
-    const option = el("option", {
-      text: `${project.project_id}${project.title ? " · " + project.title : ""}`,
-    });
+    const option = el("option", { text: projectLabel(project) });
     option.value = project.project_id;
+    option.title = project.kind === "demo" ? "演示项目（data/ 下）" : project.path || "";
     select.appendChild(option);
   });
 
-  if (!projects.some((project) => project.project_id === state.project)) {
-    state.project = projects[0].project_id;
+  const picked = pickProjectId(projects, { current, stored: state.project });
+  if (picked) {
+    state.project = picked;
+    select.value = picked;
   }
-  select.value = state.project;
+}
+
+function setProjectStatus(text, kind = "idle") {
+  if (!dom.projectStatus) return;
+  dom.projectStatus.dataset.kind = kind;
+  dom.projectStatus.textContent = text || "";
+  dom.projectStatus.title = text || "";
+}
+
+/** 项目列表刷新：后端 current 优先，其次本地记忆。 */
+async function refreshProjects() {
+  const data = await request("/api/projects", { retries: 1 });
+  fillProjects(data.projects || [], null, data.current);
+  return data;
+}
+
+/** 打开项目：桌面端走 pywebview 原生目录选择框；浏览器调试退回路径输入。 */
+async function openProject() {
+  const bridge = window.pywebview && window.pywebview.api;
+  if (bridge && typeof bridge.select_project_folder === "function") {
+    setProjectStatus("选择项目目录…");
+    let path = null;
+    try {
+      path = await bridge.select_project_folder();
+    } catch (err) {
+      setProjectStatus(`目录选择失败：${describeError(err)}`, "error");
+      return;
+    }
+    if (!path) {
+      setProjectStatus("已取消选择");
+      return;
+    }
+    await openProjectPath(path);
+    return;
+  }
+  // 浏览器调试模式没有原生对话框：给一个绝对路径输入框兜底
+  if (dom.projectPathForm) {
+    dom.projectPathForm.hidden = false;
+    dom.projectPath?.focus();
+    setProjectStatus("浏览器模式：粘贴项目目录的绝对路径后回车");
+  }
+}
+
+async function openProjectPath(path) {
+  setProjectStatus("打开中…");
+  try {
+    const result = await request("/api/projects/open", {
+      method: "POST",
+      body: { path },
+      retries: 1,
+    });
+    const project = result.project || {};
+    state.project = project.project_id;
+    localStorage.setItem(PROJECT_STORAGE_KEY, state.project);
+    editor = null; // 历史栈按项目隔离
+    clearSelection();
+    await refreshProjects();
+    if (dom.projectPathForm) dom.projectPathForm.hidden = true;
+    setProjectStatus(`已打开 ${describeProject(project)}`, "ok");
+    await loadAll();
+  } catch (err) {
+    setProjectStatus(`打开失败：${describeError(err)}`, "error");
+  }
 }
 
 /* ---------------- KPI / 图例 / 告警 ---------------- */
@@ -450,6 +520,18 @@ function bindEvents() {
     loadAll();
   });
 
+  dom.projectOpen?.addEventListener("click", openProject);
+
+  dom.projectPathForm?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const path = (dom.projectPath?.value || "").trim();
+    if (!path) {
+      setProjectStatus("请输入项目目录的绝对路径", "error");
+      return;
+    }
+    openProjectPath(path);
+  });
+
   dom.inspectorClose.addEventListener("click", clearSelection);
 
   dom.editUndo?.addEventListener("click", () => editor?.undo());
@@ -494,23 +576,17 @@ async function boot() {
   bindEvents();
   await loadHealth();
 
-  let projects = [];
-  let failure = null;
+  let data = null;
   try {
-    const data = await request("/api/projects");
-    projects = data.projects || [];
+    data = await refreshProjects();
   } catch (err) {
-    failure = err;
-  }
-
-  fillProjects(projects, failure);
-
-  if (failure) {
+    fillProjects([], err);
     await loadAll();
     return;
   }
-  if (!projects.length) {
-    setAllEmpty("把项目目录放进 data/<project_id>/ 后点「重试」。");
+
+  if (!data.projects.length) {
+    setAllEmpty("点上方「打开项目」选择本机十轨项目目录（V01_视频轨.json 所在目录）。");
     return;
   }
   await loadAll();

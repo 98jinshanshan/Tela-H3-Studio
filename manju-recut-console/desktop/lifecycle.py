@@ -5,7 +5,7 @@
 
 * **不改 ``console_server`` 的 API 契约**。``/api/shutdown`` 是桌面壳在运行期给
   ``ConsoleHandler`` 打的补丁（:func:`install_shutdown_route`），只覆盖本进程实际使用的
-  handler 类；``console_server.POST_ROUTES`` 仍是 10 GET + 5 POST，S8-02 的集合 Diff 不受影响。
+  handler 类；``console_server.POST_ROUTES`` 仍是 14 GET + 7 POST，S8-02 的集合 Diff 不受影响。
 * **「有任务」以 Tela 队列为准**，不是「Tela 进程活着」：``active`` 有值或 ``pending_count > 0``
   才算有任务；队列不可达（``DEGRADE_PASS``）时按「查不到任务」处理，直接退，不拿用户挡在
   一个永远说不清的确认框前。

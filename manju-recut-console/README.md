@@ -41,6 +41,38 @@ python launcher.py --no-window   # 调试：只跑 HTTP 服务，不开浏览器
 端口/路径/外部程序都走配置：`config.json`（或环境变量 `RECUT_PORT`、`RECUT_HOST`、
 `RECUT_TELA_BASE`、`RECUT_TELA_CMD`、`RECUT_LOG_DIR`、`RECUT_DATA_ROOT`）。
 
+## 打开真实项目（十轨目录）
+
+真实项目不在本仓库 `data/` 下，而是本机任意目录（例如 `G:\二创视频\<剧名>`）。打开方式：
+
+1. **桌面端**：点顶栏「打开项目」→ 弹出 Windows 原生目录选择框 → 选中十轨目录
+   （`V01_视频轨.json` 所在目录）→ 后端校验并登记 → 五个面板全部按该目录刷新。
+2. **浏览器调试**：同样点「打开项目」，此时没有原生对话框，按提示粘贴/输入**绝对路径**后回车。
+3. 也可以直接调接口（`project_id` 从响应里取，之后所有只读接口用它）：
+
+```bash
+curl -X POST http://127.0.0.1:17920/api/projects/open \
+  -H "Content-Type: application/json" \
+  -d '{"path": "G:\\二创视频\\DEMO_EP01"}'
+curl "http://127.0.0.1:17920/api/timeline?project=<project_id>"
+curl http://127.0.0.1:17920/api/projects/current
+curl -X POST http://127.0.0.1:17920/api/projects/close -d '{}'
+```
+
+识别与边界：
+
+| 项 | 约定 |
+|---|---|
+| 必含 | `V01_视频轨.json`（或 `timeline/V01_cuts.json`）；缺它直接 `400 E_PROJECT_NO_TRACKS` |
+| 可选 | `A01…A04`、`KFN/TRN/FX/FLT/CARD/TXT` 单轨、`_master.json`、`state/EP*/_pipeline_state.json`、`ids/EP*/ledger.json` |
+| 项目名 | 优先 `_master.json` 的 `project`，否则目录名 |
+| 项目 id | 目录绝对路径的稳定哈希（`p` + 12 位 hex），移动目录会得到新 id |
+| 登记位置 | 本机 `var/state/projects.json`（已 gitignore）；**不写源目录** |
+| 缺失文件 | 进 `warnings`（`MISSING_FILE`），不伪造；V01 为空报 `RECUT-3005` |
+| 校验用例 | `tests/fixtures/demo_EP01` → 187 剪段 / 154 镜 |
+
+`GET /api/projects` 同时列 demo 与已打开项目（`kind` 区分），`GET /api/projects/current` 给当前项目。
+
 重造演示数据与特征（可重跑、产物确定）：
 
 ```bash
@@ -99,10 +131,11 @@ manju-recut-console/
 ├── start.sh start.bat stop.sh   一键启动与停止（Windows / Linux / macOS）
 ├── config.json         host / port / 日志目录 / tela 入口与地址
 ├── requirements-desktop.txt   桌面壳唯一第三方依赖（pywebview==6.2）
-├── console_server.py   标准库 HTTP：13 个 GET + 5 个 POST（时间轴写回 + 队列透传 + 进程控制 + 音效库）
+├── console_server.py   标准库 HTTP：14 个 GET + 7 个 POST（时间轴写回 + 队列透传 + 进程控制 + 音效库 + 项目打开）
 ├── desktop/            桌面壳：单实例 / 窗口几何 / WebView2 探测 / 关窗与 /api/shutdown
 ├── recut/
 │   ├── store.py        路径解析 / 原子写 / mtime 快照（路径穿越防线）
+│   ├── projects.py     真实项目登记簿（打开/关闭/当前 + 目录校验，不写源目录）
 │   ├── timeline.py     屏 6 聚合 + 镜槽四态 + at/target→V01 落点解析
 │   ├── edit.py         V01 编辑算子 + 锚点迁移 + revision/.bak 写回协议
 │   ├── derive.py       十轨↔6 文件契约适配（字段映射 / RECUT-3005 / 写回投影）
@@ -116,7 +149,7 @@ manju-recut-console/
 │   └── config.py       config.json + 环境变量配置
 ├── web/                屏 6 前端（15 个 ES 模块 + 4 层 CSS，零构建）
 ├── tools/              make_demo_project / gen_bgm_features / fetch_sfx_kit / make_package / s8_audit / s6_audit / watchdog
-├── tests/              235 条 unittest + 41 条前端 node 测试（含只读 mtime、真实子进程、编辑写回、契约适配、桌面壳、音效库、S6/S8 门禁自检）
+├── tests/              274 条 unittest + 48 条前端 node 测试（含只读 mtime、真实子进程、编辑写回、契约适配、桌面壳、音效库、真实项目打开、S6/S8 门禁自检）
 ├── data/demo/          演示项目（14 剪段 / 12 镜 / 7 幕 / 3 条 BGM 段）
 ├── third_party/tela_studio/  借用片段（含来源行号）
 └── docs/               ARCHITECTURE / UI_SPEC / EDIT_PROTOCOL / S6_CRITERIA / API_CONTRACT /
@@ -132,7 +165,8 @@ Tela 队列透传（就绪时 live，未就绪时 `DEGRADE_PASS`）；**桌面�
 `Global\ManjuRecut` 单实例 / WebView2 缺失三选一 / 关窗先 `POST /api/shutdown` 再退出）；**V01 剪辑轨编辑**
 （拖拽移动 / 两端裁剪 / 播放头分割 / ripple 删除 / 框选 / 快捷键 / 撤销重做 / 锚点迁移写回）；
 **A02 BGM / KFN 关键帧 / TRN 转场编辑**（拖段与两端、in_s/out_s/gain/fade、关键帧增删拖改、
-转场类型与时长 + 边界校验，共用同一套吸附与 undo 栈，A02 写回过 v2 门禁）。
+转场类型与时长 + 边界校验，共用同一套吸附与 undo 栈，A02 写回过 v2 门禁）；**打开本机真实十轨项目**
+（原生目录选择框 + 绝对路径校验 + 稳定项目 id + 登记簿，按目录读 187 剪段 / 154 镜，不写源目录）。
 
 未实现（刻意不做）：段级重铺（re-layout）、多轨联动的成片时间重排、A03 原片裁床替换、
 真实 CLAP/Essentia 特征、hook 试听播放器、多集矩阵与审计权限。

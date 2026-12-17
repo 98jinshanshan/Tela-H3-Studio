@@ -96,14 +96,14 @@ data/<id>/features/bgm_features.json   由 tools/gen_bgm_features.py 生成
 
 | 能力 | 状态 | 证据 |
 |---|---|---|
-| 控制台 HTTP 服务 / 页面 / 13 条只读接口 | ✅ 真实验证 | `start.sh` 起服务后逐接口 200，桌面 Chrome 渲染出五块面板 |
+| 控制台 HTTP 服务 / 页面 / 14 条只读接口 | ✅ 真实验证 | `start.sh` 起服务后逐接口 200，桌面 Chrome 渲染出五块面板 |
 | 外部进程调用链（spawn / PID / 日志 / 停止） | ✅ 真实验证 | `POST /api/tela/launch` 真的拉起了 `run_tela.py`；`POST /api/tela/stop` 后 17860 端口关闭；再 launch 换到 17861 |
 | Tela 队列 live（active/pending/pause/cancel） | ✅ 真实验证 | 装齐 `requirements.txt` 后 `run_tela.py` 真的监听 17860/17861：`pause true→false` 在 Tela 侧同步生效，`cancel` 返回 Tela 自己的 `{"ok": true}` |
 | 页面自身发起的真实请求 | ✅ 真实验证 | `logs/console.log` 记录浏览器依次请求 health / timeline / bgm.candidates / sfx.place / schema.a02 / tela.process / tools.probe |
 | ffmpeg 真实调用 | ✅ 真实验证 | `GET /api/tools/probe` 返回 `ffmpeg version 7.1.5` 与 exit 0 |
-| A02/A04/BGM/时间轴算法 | ✅ 真实验证 | 235 条 Python 测试 + 41 条前端测试 + 接口数值 |
+| A02/A04/BGM/时间轴算法 | ✅ 真实验证 | 274 条 Python 测试 + 48 条前端测试 + 接口数值 |
 | tela 引擎 CLI（`bin/tela`）与 CUDA 出片 | ⚠️ 未验证 | 仓库不含 `bin/`、模型权重、GPU，属分发后才具备 |
-| 154 镜十轨项目数据 | ⚠️ 未验证 | 原始数据在用户本机 `<十轨项目目录>`，需按上节接入 |
+| 154 镜十轨项目数据 | ⚠️ 部分验证 | `tests/fixtures/demo_EP01` 已按目录打开并聚合出 187 剪段 / 154 镜；用户本机 `<十轨项目目录>` 与 Windows 原生目录选择框仍需实机验证 |
 
 即：**调用链和队列都是真的**（真的 spawn、真的 SIGTERM、真的读到 Tela 的 paused 字段），
 缺的是 tela 引擎本体（`bin/tela` + 模型权重 + GPU）和真实片源数据这两块外部条件。

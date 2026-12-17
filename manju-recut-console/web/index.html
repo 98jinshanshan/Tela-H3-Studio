@@ -24,6 +24,12 @@
         <span>项目</span>
         <select id="project-select" aria-label="选择项目"></select>
       </label>
+      <button class="ghost-btn" id="project-open" type="button" title="选择本地十轨项目目录（桌面端弹原生选择框）">打开项目</button>
+      <form class="field project-path" id="project-path-form" hidden>
+        <input id="project-path" type="text" autocomplete="off" placeholder="G:\二创视频\项目目录（绝对路径）" aria-label="项目目录绝对路径" />
+        <button class="ghost-btn" type="submit">打开</button>
+      </form>
+      <span class="project-status" id="project-status" role="status" aria-live="polite"></span>
       <div class="health" id="health" data-state="loading" role="status" aria-live="polite">
         <span class="health-dot" aria-hidden="true"></span>
         <span id="health-text">检查中…</span>
