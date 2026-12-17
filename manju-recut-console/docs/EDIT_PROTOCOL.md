@@ -36,6 +36,9 @@
 
 **永不可写**：`state.json`、`ledger.json`、`features/*`、`project.json`（`duration_s` 由 V01 推导，见 §6）。
 
+A04 的 sfx-kit P0 可选元数据 `source_id / sync_at / under_vo_db / sha256` 只作为只读溯源字段，
+不属于可编辑白名单；P0 仅定义索引与文档，未修改 `recut/sfx_place.py`、写入协议、混音器或前端。
+
 ### 2.1 三类事件的可编辑字段（唯一白名单）
 
 | 轨 | 允许的 `patch` 键 | 类型 / 取值 | 说明 |

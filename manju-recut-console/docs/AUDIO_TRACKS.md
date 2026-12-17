@@ -102,6 +102,25 @@ onset = visual_t − peak_offset_s            # 感知峰值补偿：峰值而�
 }
 ```
 
+### 5. 可选字段（sfx-kit P0）
+
+索引见 [SFX_KIT.md](SFX_KIT.md) 与 `docs/sfx_kit/sounds.index.json`（320 条 / 28 类，CC0-1.0，
+pin `v1.0.0`）。后续把索引素材落到 A04 时，事件允许增加以下**可选只读元数据**：
+
+| 字段 | 类型 | 含义 | 来源 |
+|---|---|---|---|
+| `source_id` | string | sfx-kit 条目 `id` | 索引 `entries[].id` |
+| `sync_at` | number（秒） | 素材内应对齐画面时刻的命中点 | 索引 `entries[].sync.at` |
+| `under_vo_db` | number（dB） | A01 旁白覆盖时的下压量，通常为负 | 索引 `entries[].under_voiceover_db` |
+| `sha256` | string | 使用的 WAV 内容哈希，用于校验 | 索引 `entries[].sha256` |
+
+落点公式为 `onset_t = 画面时刻 − sync_at`；若使用了变速 `r`，则按
+`sync_at / r` 复算后再对齐。`fits_seconds` 只用于候选过滤，`level.lufs` 只用于增益对齐，
+二者不写入事件字段。
+
+> **P0 边界**：以上字段目前只在本文件与索引中定义，`recut/sfx_place.py`、写入协议、混音器
+> 和前端均未改；A04 现有输出形状保持不变。P0 不新增 WAV、不改业务代码。
+
 ## 三、特征字段（R-AUD-09，`bgm_features.json`）
 
 | 字段 | 含义 | 备注 |

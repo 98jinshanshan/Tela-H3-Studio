@@ -120,7 +120,7 @@ manju-recut-console/
 ├── third_party/tela_studio/  借用片段（含来源行号）
 └── docs/               ARCHITECTURE / UI_SPEC / EDIT_PROTOCOL / S6_CRITERIA / API_CONTRACT /
                         TRACEABILITY / MONITORING / DEFECT_BACKFLOW / BORROWED / AUDIO_TRACKS /
-                        S1_DECISIONS / REAL_ENGINE / CONTRACT_ADAPTER / DESKTOP
+                        S1_DECISIONS / REAL_ENGINE / CONTRACT_ADAPTER / DESKTOP / SFX_KIT
 ```
 
 ## 已实现 / 未实现
