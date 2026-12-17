@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional, Sequence
 
-from . import store
+from . import derive, store
 
 STATE_ORDER = ("pending", "in_progress", "gated", "selected")
 STATE_LABELS = {
@@ -39,6 +39,7 @@ TRACK_LABELS = {
     "narration": "A01 旁白",
     "bgm": "A02 BGM",
     "beat_sfx": "A04 卡点",
+    "sub": "SUB 字幕",
 }
 
 
@@ -58,18 +59,24 @@ def slot_state(lens_state: Dict[str, Any], ledger_cats: Sequence[str]) -> str:
 
 
 def _load_bundle(project_id: str) -> Dict[str, Any]:
+    """读项目；十轨项目先经 derive 派生为 6 文件视图（只读，不落盘）。"""
     base = store.project_dir(project_id)
+    view = derive.load_view(base)
+    docs = view.get("docs") or {}
     return {
         "base": base,
-        "meta": store.read_json(base / "project.json") or {},
-        "v01": store.read_json(base / "timeline/V01_cuts.json") or {"units": []},
-        "b4": store.read_json(base / "timeline/B4_events.json") or {},
-        "a01": store.read_json(base / "timeline/A01_narration.json") or {"events": []},
-        "a02": store.read_json(base / "timeline/A02_bgm.json") or {"events": []},
-        "a03": store.read_json(base / "timeline/A03_sfx.json") or {"events": []},
-        "a04": store.read_json(base / "timeline/A04_beat_sfx.json") or {"events": []},
-        "state": store.read_json(base / "state.json") or {},
-        "ledger": store.read_json(base / "ledger.json") or {"events": []},
+        "meta": view.get("project") or {},
+        "v01": docs.get(derive.V01) or {"units": []},
+        "b4": docs.get(derive.B4) or {},
+        "a01": docs.get(derive.A01) or {"events": []},
+        "a02": docs.get(derive.A02) or {"events": []},
+        "a03": docs.get(derive.A03) or {"events": []},
+        "a04": docs.get(derive.A04) or {"events": []},
+        "sub": docs.get(derive.SUB),
+        "state": store.read_json(derive.find_sidecar(base, "state") or (base / "state.json")) or {},
+        "ledger": store.read_json(derive.find_sidecar(base, "ledger") or (base / "ledger.json")) or {"events": []},
+        "view": view,
+        "warnings": list(view.get("warnings") or []),
     }
 
 
@@ -151,9 +158,11 @@ def build_timeline(project_id: str) -> Dict[str, Any]:
     units = bundle["v01"].get("units", [])
     units_by_id = _units_by_id(bundle)
     windows = _lens_windows(units)
-    warnings: List[Dict[str, str]] = []
+    warnings: List[Dict[str, str]] = list(bundle.get("warnings") or [])
 
     if not units:
+        # 派生层和聚合层都拒绝"静默空轴"：真实项目字段不匹配时必须留痕。
+        warnings.append(_warn("RECUT-3005", "V01 剪段为空或缺失，派生层拒绝静默空轴"))
         warnings.append(_warn("NO_V01_UNITS", "V01 剪段表为空，镜条无从驱动"))
 
     by_lens: Dict[str, Dict[str, Any]] = (bundle["state"].get("GEN") or {}).get("by_lens") or {}
@@ -208,6 +217,9 @@ def build_timeline(project_id: str) -> Dict[str, Any]:
         "bgm": _event_track(bundle["a02"].get("events", []), units_by_id, windows, warnings, default_dur=0.0),
         "beat_sfx": _event_track(bundle["a04"].get("events", []), units_by_id, windows, warnings),
     }
+    # SUB 是可选新轨：只有源里存在 SUB_subtitles.json 时才出现在时间轴，避免给旧项目伪造空轨。
+    if isinstance(bundle.get("sub"), dict):
+        tracks["sub"] = _event_track(bundle["sub"].get("events", []), units_by_id, windows, warnings, default_dur=2.0)
 
     # BGM 入点缺失是 S8 的施工约束"一切 BGM 事件必带源入点"，这里如实报出
     for ev in bundle["a02"].get("events", []):
@@ -221,6 +233,22 @@ def build_timeline(project_id: str) -> Dict[str, Any]:
         duration_s = round(max([u["t0"] + u["dur"] for u in v01] or [0.0]), 3)
         warnings.append(_warn("DURATION_DERIVED", "project.json 未给 duration_s，按 V01 末段推导"))
 
+    counts_out = {
+        "slots": counts,
+        "slots_total": len(universe),
+        "v01": len(v01),
+        "kfn": len(tracks["kfn"]),
+        "fx": len(tracks["fx"]),
+        "trn": len(tracks["trn"]),
+        "flt": len(tracks["flt"]),
+        "narration": len(tracks["narration"]),
+        "bgm": len(tracks["bgm"]),
+        "beat_sfx": len(tracks["beat_sfx"]),
+    }
+    if "sub" in tracks:
+        counts_out["sub"] = len(tracks["sub"])
+    view = bundle.get("view") or {}
+
     return {
         "project_id": project_id,
         "title": bundle["meta"].get("title", project_id),
@@ -232,18 +260,14 @@ def build_timeline(project_id: str) -> Dict[str, Any]:
         "state_colors": STATE_COLORS,
         "track_labels": TRACK_LABELS,
         "tracks": tracks,
-        "counts": {
-            "slots": counts,
-            "slots_total": len(universe),
-            "v01": len(v01),
-            "kfn": len(tracks["kfn"]),
-            "fx": len(tracks["fx"]),
-            "trn": len(tracks["trn"]),
-            "flt": len(tracks["flt"]),
-            "narration": len(tracks["narration"]),
-            "bgm": len(tracks["bgm"]),
-            "beat_sfx": len(tracks["beat_sfx"]),
-        },
+        "counts": counts_out,
         "warnings": warnings,
         "read_only": True,
+        "contract": {
+            "version": view.get("contract"),
+            "mode": view.get("mode"),
+            "missing": view.get("missing") or [],
+            "files": view.get("files") or {},
+            "has_sub": bool(view.get("has_sub")),
+        },
     }

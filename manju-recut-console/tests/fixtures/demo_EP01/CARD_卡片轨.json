@@ -1,0 +1,39 @@
+{
+  "track": "CARD_卡片轨",
+  "type": "overlay",
+  "route": "demo",
+  "events": [
+    {
+      "id": "E001",
+      "png": "demo/overlays/card_001.png",
+      "anchor": "bottom_left",
+      "w_ratio": 0.18,
+      "window": {
+        "x": 0.02,
+        "y": 0.72,
+        "w": 0.2,
+        "h": 0.2
+      },
+      "t0": 55.261,
+      "dur": 3.0,
+      "card": "CARD_A",
+      "text": "DEMO_CARD_A"
+    },
+    {
+      "id": "E002",
+      "png": "demo/overlays/card_002.png",
+      "anchor": "top_right",
+      "w_ratio": 0.16,
+      "window": {
+        "x": 0.76,
+        "y": 0.08,
+        "w": 0.2,
+        "h": 0.2
+      },
+      "t0": 120.5,
+      "dur": 2.4,
+      "card": "CARD_B",
+      "text": "DEMO_CARD_B"
+    }
+  ]
+}

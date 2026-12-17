@@ -1,0 +1,21 @@
+{
+  "track": "A02_BGM",
+  "type": "audio",
+  "route": "demo",
+  "events": [
+    {
+      "id": "B001",
+      "src": "demo/audio/bgm/bgm_demo.m4a",
+      "t0": 0.0,
+      "dur": 240.798,
+      "role": "bgm_pick",
+      "volume": 0.3,
+      "duck": {
+        "threshold": 0.03,
+        "ratio": 8,
+        "attack": 20,
+        "release": 400
+      }
+    }
+  ]
+}

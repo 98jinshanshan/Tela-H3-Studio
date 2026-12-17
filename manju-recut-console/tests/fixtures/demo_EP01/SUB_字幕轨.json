@@ -1,0 +1,1095 @@
+{
+  "track": "SUB_字幕轨",
+  "type": "subtitle",
+  "route": "demo",
+  "events": [
+    {
+      "id": "S001",
+      "text": "[subtitle 001]",
+      "t0": 0.0,
+      "dur": 1.742,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S002",
+      "text": "[subtitle 002]",
+      "t0": 0.527,
+      "dur": 1.16,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S003",
+      "text": "[subtitle 003]",
+      "t0": 1.817,
+      "dur": 1.29,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S004",
+      "text": "[subtitle 004]",
+      "t0": 3.107,
+      "dur": 1.42,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S005",
+      "text": "[subtitle 005]",
+      "t0": 4.397,
+      "dur": 1.55,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S006",
+      "text": "[subtitle 006]",
+      "t0": 5.687,
+      "dur": 1.68,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S007",
+      "text": "[subtitle 007]",
+      "t0": 6.977,
+      "dur": 0.9,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S008",
+      "text": "[subtitle 008]",
+      "t0": 8.267,
+      "dur": 1.03,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S009",
+      "text": "[subtitle 009]",
+      "t0": 9.557,
+      "dur": 1.16,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S010",
+      "text": "[subtitle 010]",
+      "t0": 10.847,
+      "dur": 1.29,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S011",
+      "text": "[subtitle 011]",
+      "t0": 12.137,
+      "dur": 1.42,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S012",
+      "text": "[subtitle 012]",
+      "t0": 13.427,
+      "dur": 1.55,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S013",
+      "text": "[subtitle 013]",
+      "t0": 14.717,
+      "dur": 1.68,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S014",
+      "text": "[subtitle 014]",
+      "t0": 16.007,
+      "dur": 0.9,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S015",
+      "text": "[subtitle 015]",
+      "t0": 17.297,
+      "dur": 1.03,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S016",
+      "text": "[subtitle 016]",
+      "t0": 18.587,
+      "dur": 1.16,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S017",
+      "text": "[subtitle 017]",
+      "t0": 19.877,
+      "dur": 1.29,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S018",
+      "text": "[subtitle 018]",
+      "t0": 21.167,
+      "dur": 1.42,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S019",
+      "text": "[subtitle 019]",
+      "t0": 22.457,
+      "dur": 1.55,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S020",
+      "text": "[subtitle 020]",
+      "t0": 23.747,
+      "dur": 1.68,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S021",
+      "text": "[subtitle 021]",
+      "t0": 25.037,
+      "dur": 0.9,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S022",
+      "text": "[subtitle 022]",
+      "t0": 26.327,
+      "dur": 1.03,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S023",
+      "text": "[subtitle 023]",
+      "t0": 27.617,
+      "dur": 1.16,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S024",
+      "text": "[subtitle 024]",
+      "t0": 28.907,
+      "dur": 1.29,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S025",
+      "text": "[subtitle 025]",
+      "t0": 30.197,
+      "dur": 1.42,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S026",
+      "text": "[subtitle 026]",
+      "t0": 31.487,
+      "dur": 1.55,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S027",
+      "text": "[subtitle 027]",
+      "t0": 32.777,
+      "dur": 1.68,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S028",
+      "text": "[subtitle 028]",
+      "t0": 34.067,
+      "dur": 0.9,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S029",
+      "text": "[subtitle 029]",
+      "t0": 35.357,
+      "dur": 1.03,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S030",
+      "text": "[subtitle 030]",
+      "t0": 36.647,
+      "dur": 1.16,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S031",
+      "text": "[subtitle 031]",
+      "t0": 37.937,
+      "dur": 1.29,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S032",
+      "text": "[subtitle 032]",
+      "t0": 39.227,
+      "dur": 1.42,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S033",
+      "text": "[subtitle 033]",
+      "t0": 40.517,
+      "dur": 1.55,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S034",
+      "text": "[subtitle 034]",
+      "t0": 41.807,
+      "dur": 1.68,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S035",
+      "text": "[subtitle 035]",
+      "t0": 43.097,
+      "dur": 0.9,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S036",
+      "text": "[subtitle 036]",
+      "t0": 44.387,
+      "dur": 1.03,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S037",
+      "text": "[subtitle 037]",
+      "t0": 45.677,
+      "dur": 1.16,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S038",
+      "text": "[subtitle 038]",
+      "t0": 46.967,
+      "dur": 1.29,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S039",
+      "text": "[subtitle 039]",
+      "t0": 48.257,
+      "dur": 1.42,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S040",
+      "text": "[subtitle 040]",
+      "t0": 49.547,
+      "dur": 1.55,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S041",
+      "text": "[subtitle 041]",
+      "t0": 50.837,
+      "dur": 1.68,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S042",
+      "text": "[subtitle 042]",
+      "t0": 52.127,
+      "dur": 0.9,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S043",
+      "text": "[subtitle 043]",
+      "t0": 53.417,
+      "dur": 1.03,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S044",
+      "text": "[subtitle 044]",
+      "t0": 54.707,
+      "dur": 1.16,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S045",
+      "text": "[subtitle 045]",
+      "t0": 55.997,
+      "dur": 1.29,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S046",
+      "text": "[subtitle 046]",
+      "t0": 56.024,
+      "dur": 1.42,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S047",
+      "text": "[subtitle 047]",
+      "t0": 57.314,
+      "dur": 1.55,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S048",
+      "text": "[subtitle 048]",
+      "t0": 58.604,
+      "dur": 1.68,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S049",
+      "text": "[subtitle 049]",
+      "t0": 59.894,
+      "dur": 0.9,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S050",
+      "text": "[subtitle 050]",
+      "t0": 61.184,
+      "dur": 1.03,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S051",
+      "text": "[subtitle 051]",
+      "t0": 62.474,
+      "dur": 1.16,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S052",
+      "text": "[subtitle 052]",
+      "t0": 63.764,
+      "dur": 1.29,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S053",
+      "text": "[subtitle 053]",
+      "t0": 65.054,
+      "dur": 1.42,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S054",
+      "text": "[subtitle 054]",
+      "t0": 66.344,
+      "dur": 1.55,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S055",
+      "text": "[subtitle 055]",
+      "t0": 67.634,
+      "dur": 1.68,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S056",
+      "text": "[subtitle 056]",
+      "t0": 68.924,
+      "dur": 0.9,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S057",
+      "text": "[subtitle 057]",
+      "t0": 70.214,
+      "dur": 1.03,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S058",
+      "text": "[subtitle 058]",
+      "t0": 71.504,
+      "dur": 1.16,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S059",
+      "text": "[subtitle 059]",
+      "t0": 72.794,
+      "dur": 1.29,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S060",
+      "text": "[subtitle 060]",
+      "t0": 74.084,
+      "dur": 1.42,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S061",
+      "text": "[subtitle 061]",
+      "t0": 75.374,
+      "dur": 1.55,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S062",
+      "text": "[subtitle 062]",
+      "t0": 76.664,
+      "dur": 1.68,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S063",
+      "text": "[subtitle 063]",
+      "t0": 77.954,
+      "dur": 0.9,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S064",
+      "text": "[subtitle 064]",
+      "t0": 79.244,
+      "dur": 1.03,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S065",
+      "text": "[subtitle 065]",
+      "t0": 80.534,
+      "dur": 1.16,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S066",
+      "text": "[subtitle 066]",
+      "t0": 81.824,
+      "dur": 1.29,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S067",
+      "text": "[subtitle 067]",
+      "t0": 83.114,
+      "dur": 1.42,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S068",
+      "text": "[subtitle 068]",
+      "t0": 84.404,
+      "dur": 1.55,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S069",
+      "text": "[subtitle 069]",
+      "t0": 85.694,
+      "dur": 1.68,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S070",
+      "text": "[subtitle 070]",
+      "t0": 86.984,
+      "dur": 0.9,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S071",
+      "text": "[subtitle 071]",
+      "t0": 88.274,
+      "dur": 1.03,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S072",
+      "text": "[subtitle 072]",
+      "t0": 89.564,
+      "dur": 1.16,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S073",
+      "text": "[subtitle 073]",
+      "t0": 90.854,
+      "dur": 1.29,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S074",
+      "text": "[subtitle 074]",
+      "t0": 92.144,
+      "dur": 1.42,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S075",
+      "text": "[subtitle 075]",
+      "t0": 93.434,
+      "dur": 1.55,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S076",
+      "text": "[subtitle 076]",
+      "t0": 94.724,
+      "dur": 1.68,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S077",
+      "text": "[subtitle 077]",
+      "t0": 96.014,
+      "dur": 0.9,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S078",
+      "text": "[subtitle 078]",
+      "t0": 97.304,
+      "dur": 1.03,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S079",
+      "text": "[subtitle 079]",
+      "t0": 98.594,
+      "dur": 1.16,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S080",
+      "text": "[subtitle 080]",
+      "t0": 99.884,
+      "dur": 1.29,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S081",
+      "text": "[subtitle 081]",
+      "t0": 101.174,
+      "dur": 1.42,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S082",
+      "text": "[subtitle 082]",
+      "t0": 102.464,
+      "dur": 1.55,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S083",
+      "text": "[subtitle 083]",
+      "t0": 103.754,
+      "dur": 1.68,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S084",
+      "text": "[subtitle 084]",
+      "t0": 105.044,
+      "dur": 0.9,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S085",
+      "text": "[subtitle 085]",
+      "t0": 106.334,
+      "dur": 1.03,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S086",
+      "text": "[subtitle 086]",
+      "t0": 107.624,
+      "dur": 1.16,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S087",
+      "text": "[subtitle 087]",
+      "t0": 108.914,
+      "dur": 1.29,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S088",
+      "text": "[subtitle 088]",
+      "t0": 110.204,
+      "dur": 1.42,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S089",
+      "text": "[subtitle 089]",
+      "t0": 111.494,
+      "dur": 1.55,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S090",
+      "text": "[subtitle 090]",
+      "t0": 112.784,
+      "dur": 1.68,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S091",
+      "text": "[subtitle 091]",
+      "t0": 114.074,
+      "dur": 0.9,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S092",
+      "text": "[subtitle 092]",
+      "t0": 115.364,
+      "dur": 1.03,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S093",
+      "text": "[subtitle 093]",
+      "t0": 116.654,
+      "dur": 1.16,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S094",
+      "text": "[subtitle 094]",
+      "t0": 117.944,
+      "dur": 1.29,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S095",
+      "text": "[subtitle 095]",
+      "t0": 119.234,
+      "dur": 1.42,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S096",
+      "text": "[subtitle 096]",
+      "t0": 120.524,
+      "dur": 1.55,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S097",
+      "text": "[subtitle 097]",
+      "t0": 121.814,
+      "dur": 1.68,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S098",
+      "text": "[subtitle 098]",
+      "t0": 123.104,
+      "dur": 0.9,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S099",
+      "text": "[subtitle 099]",
+      "t0": 124.394,
+      "dur": 1.03,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S100",
+      "text": "[subtitle 100]",
+      "t0": 125.684,
+      "dur": 1.16,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S101",
+      "text": "[subtitle 101]",
+      "t0": 126.974,
+      "dur": 1.29,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S102",
+      "text": "[subtitle 102]",
+      "t0": 128.264,
+      "dur": 1.42,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S103",
+      "text": "[subtitle 103]",
+      "t0": 129.554,
+      "dur": 1.55,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S104",
+      "text": "[subtitle 104]",
+      "t0": 130.844,
+      "dur": 1.68,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S105",
+      "text": "[subtitle 105]",
+      "t0": 132.134,
+      "dur": 0.9,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S106",
+      "text": "[subtitle 106]",
+      "t0": 133.424,
+      "dur": 1.03,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S107",
+      "text": "[subtitle 107]",
+      "t0": 134.714,
+      "dur": 1.16,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S108",
+      "text": "[subtitle 108]",
+      "t0": 136.004,
+      "dur": 1.29,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S109",
+      "text": "[subtitle 109]",
+      "t0": 137.294,
+      "dur": 1.42,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S110",
+      "text": "[subtitle 110]",
+      "t0": 138.584,
+      "dur": 1.55,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S111",
+      "text": "[subtitle 111]",
+      "t0": 139.874,
+      "dur": 1.68,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S112",
+      "text": "[subtitle 112]",
+      "t0": 139.903,
+      "dur": 0.9,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S113",
+      "text": "[subtitle 113]",
+      "t0": 141.193,
+      "dur": 1.03,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S114",
+      "text": "[subtitle 114]",
+      "t0": 142.483,
+      "dur": 1.16,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S115",
+      "text": "[subtitle 115]",
+      "t0": 143.773,
+      "dur": 1.29,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S116",
+      "text": "[subtitle 116]",
+      "t0": 145.063,
+      "dur": 1.42,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S117",
+      "text": "[subtitle 117]",
+      "t0": 146.353,
+      "dur": 1.55,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S118",
+      "text": "[subtitle 118]",
+      "t0": 147.643,
+      "dur": 1.68,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S119",
+      "text": "[subtitle 119]",
+      "t0": 148.933,
+      "dur": 0.9,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S120",
+      "text": "[subtitle 120]",
+      "t0": 150.223,
+      "dur": 1.03,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S121",
+      "text": "[subtitle 121]",
+      "t0": 151.513,
+      "dur": 1.16,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S122",
+      "text": "[subtitle 122]",
+      "t0": 152.803,
+      "dur": 1.29,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S123",
+      "text": "[subtitle 123]",
+      "t0": 154.093,
+      "dur": 1.42,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S124",
+      "text": "[subtitle 124]",
+      "t0": 155.383,
+      "dur": 1.55,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S125",
+      "text": "[subtitle 125]",
+      "t0": 156.673,
+      "dur": 1.68,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S126",
+      "text": "[subtitle 126]",
+      "t0": 157.963,
+      "dur": 0.9,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S127",
+      "text": "[subtitle 127]",
+      "t0": 159.253,
+      "dur": 1.03,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S128",
+      "text": "[subtitle 128]",
+      "t0": 160.543,
+      "dur": 1.16,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S129",
+      "text": "[subtitle 129]",
+      "t0": 161.833,
+      "dur": 1.29,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S130",
+      "text": "[subtitle 130]",
+      "t0": 163.123,
+      "dur": 1.42,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S131",
+      "text": "[subtitle 131]",
+      "t0": 164.413,
+      "dur": 1.55,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S132",
+      "text": "[subtitle 132]",
+      "t0": 165.703,
+      "dur": 1.68,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S133",
+      "text": "[subtitle 133]",
+      "t0": 166.993,
+      "dur": 0.9,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S134",
+      "text": "[subtitle 134]",
+      "t0": 168.283,
+      "dur": 1.03,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S135",
+      "text": "[subtitle 135]",
+      "t0": 169.573,
+      "dur": 1.16,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    },
+    {
+      "id": "S136",
+      "text": "[subtitle 136]",
+      "t0": 170.863,
+      "dur": 1.29,
+      "kind": "narration",
+      "speaker": "SPK_01"
+    }
+  ]
+}

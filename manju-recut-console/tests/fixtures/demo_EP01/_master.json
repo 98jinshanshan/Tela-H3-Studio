@@ -1,0 +1,31 @@
+{
+  "project": "DEMO_EP01",
+  "source_video": "demo/media/source.mp4",
+  "total_dur": 240.798,
+  "fps": 30.0,
+  "canvas": {
+    "w": 1920,
+    "h": 1080,
+    "mode": "center_crop",
+    "platform": "demo",
+    "source": "DEMO.ADAPT"
+  },
+  "rules": {
+    "min_gap_sec": 0.02,
+    "tolerance_sec": 0.25
+  },
+  "event_counts": {
+    "V01_视频轨": 187,
+    "A01_旁白轨": 136,
+    "SUB_字幕轨": 136,
+    "TRN_转场轨": 21,
+    "TXT_花字标题": 0,
+    "A02_BGM": 1,
+    "A03_SFX": 30,
+    "FX_特效轨": 2,
+    "FLT_滤镜轨": 0,
+    "KFN_关键帧轨": 60,
+    "CARD_卡片轨": 2,
+    "A04_BEAT": 14
+  }
+}
