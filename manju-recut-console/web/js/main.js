@@ -10,6 +10,7 @@ import { renderTimeline } from "./timeline.js";
 import { renderInspector } from "./inspector.js";
 import { renderBgm } from "./bgm.js";
 import { renderSfx } from "./sfx.js";
+import { renderSfxKit } from "./sfx_kit.js";
 import { renderSchema } from "./schema.js";
 import { createTimelineEditor, summarizeResult } from "./edit/controller.js";
 
@@ -58,6 +59,14 @@ const panels = {
     panel: document.getElementById("panel-sfx"),
     body: document.getElementById("sfx-body"),
     render: renderSfx,
+  },
+  sfxKit: {
+    title: "音效库",
+    path: "/api/sfx/kit",
+    panel: document.getElementById("panel-sfx-kit"),
+    body: document.getElementById("sfx-kit-body"),
+    render: (options) =>
+      renderSfxKit({ ...options, getPlayhead: () => (editor ? editor.playhead : 0) }),
   },
   schema: {
     title: "A02 v2 校验",

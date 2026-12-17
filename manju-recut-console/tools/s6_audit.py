@@ -224,13 +224,13 @@ def audit_s6_01(root: Path, dom: Optional[str], chrome_missing: bool, dom_deep: 
             "reason": f"四态统计卡 {four} 个（期望 4）",
         }
     )
-    panels = {name: panel_state(dom, name) for name in ("timeline", "bgm", "sfx", "schema")}
+    panels = {name: panel_state(dom, name) for name in ("timeline", "bgm", "sfx", "sfx-kit", "schema")}
     bad = {k: v for k, v in panels.items() if v != "ready"}
     items.append(
         {
             "verdict": PASS if not bad else FAIL,
             "where": "E2E 面板状态",
-            "reason": f"四面板状态 {panels}" if not bad else f"未达 ready：{bad}",
+            "reason": f"五面板状态 {panels}" if not bad else f"未达 ready：{bad}",
         }
     )
 
@@ -247,7 +247,7 @@ def audit_s6_01(root: Path, dom: Optional[str], chrome_missing: bool, dom_deep: 
                 "reason": f"inspector={panel_state(dom_deep, 'inspector')} 原文={'有' if has_raw else '无'}",
             }
         )
-    return _verdict("S6-01", items, note=f"端到端：接口覆盖 + 9 轨/{slots} 块/4 态/4 面板 + 选中链路")
+    return _verdict("S6-01", items, note=f"端到端：接口覆盖 + 9 轨/{slots} 块/4 态/5 面板 + 选中链路")
 
 
 # --------------------------------------------------------------------------- #

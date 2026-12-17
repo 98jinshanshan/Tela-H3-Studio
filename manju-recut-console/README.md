@@ -99,13 +99,14 @@ manju-recut-console/
 ├── start.sh start.bat stop.sh   一键启动与停止（Windows / Linux / macOS）
 ├── config.json         host / port / 日志目录 / tela 入口与地址
 ├── requirements-desktop.txt   桌面壳唯一第三方依赖（pywebview==6.2）
-├── console_server.py   标准库 HTTP：10 个 GET + 5 个 POST（时间轴写回 + 队列透传 + 进程控制）
+├── console_server.py   标准库 HTTP：13 个 GET + 5 个 POST（时间轴写回 + 队列透传 + 进程控制 + 音效库）
 ├── desktop/            桌面壳：单实例 / 窗口几何 / WebView2 探测 / 关窗与 /api/shutdown
 ├── recut/
 │   ├── store.py        路径解析 / 原子写 / mtime 快照（路径穿越防线）
 │   ├── timeline.py     屏 6 聚合 + 镜槽四态 + at/target→V01 落点解析
 │   ├── edit.py         V01 编辑算子 + 锚点迁移 + revision/.bak 写回协议
 │   ├── derive.py       十轨↔6 文件契约适配（字段映射 / RECUT-3005 / 写回投影）
+│   ├── sfx_kit.py      sfx-kit 索引查询 / 落点 / 素材状态（只读）
 │   ├── bgm_features.py R-AUD-09：能量弧 / 测速（抗倍频）/ 拍点 / 结构边界
 │   ├── bgm_match.py    幕级滑窗相关 + 结构吸附 + 拍格锚定 + top3/无音乐基线
 │   ├── sfx_place.py    A04：六类映射 + 峰值补偿 + 峰值对拍 + 稀疏化
@@ -113,9 +114,9 @@ manju-recut-console/
 │   ├── tela_bridge.py  Tela 队列 HTTP 桥（可降级）
 │   ├── tela_process.py 外部 tela 真实进程控制（spawn / 存活 / 停止 / 日志）
 │   └── config.py       config.json + 环境变量配置
-├── web/                屏 6 前端（14 个 ES 模块 + 4 层 CSS，零构建）
-├── tools/              make_demo_project / gen_bgm_features / make_package / s8_audit / s6_audit / watchdog
-├── tests/              224 条 unittest + 38 条前端 node 测试（含只读 mtime、真实子进程、编辑写回、契约适配、桌面壳、S6/S8 门禁自检）
+├── web/                屏 6 前端（15 个 ES 模块 + 4 层 CSS，零构建）
+├── tools/              make_demo_project / gen_bgm_features / fetch_sfx_kit / make_package / s8_audit / s6_audit / watchdog
+├── tests/              235 条 unittest + 41 条前端 node 测试（含只读 mtime、真实子进程、编辑写回、契约适配、桌面壳、音效库、S6/S8 门禁自检）
 ├── data/demo/          演示项目（14 剪段 / 12 镜 / 7 幕 / 3 条 BGM 段）
 ├── third_party/tela_studio/  借用片段（含来源行号）
 └── docs/               ARCHITECTURE / UI_SPEC / EDIT_PROTOCOL / S6_CRITERIA / API_CONTRACT /

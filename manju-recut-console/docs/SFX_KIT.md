@@ -1,6 +1,7 @@
-# SFX Kit 元数据索引（P0）
+# SFX Kit 元数据索引（P0 / P1a）
 
-> 状态：**P0 仅索引与文档**。未新增 WAV，未修改 `recut/`、前端或混音/写入代码，未新增测试文件。
+> 状态：P0 索引与文档完成；P1a 增加只读查询、试听 API 与屏 5 音效库面板。
+> 仍未写 A04、未改混音/写入协议，也没有把 WAV 提交进仓库。
 > 本文件定义 sfx-kit 元数据如何接入 A04 卡点音效；实际落点/混音仍是后续实现项。
 
 ## 1. 来源与 pin
@@ -124,12 +125,31 @@ at            = 画面时刻 − (sync.at / r)
 - 目标总线是单声道：取 `(L+R)/2`，按约 −3 dB 汇总，再居中；
 - 同一事件不重复叠加左右声道副本；`under_voiceover_db` 只作用于整体增益。
 
-## 5. 风险与边界
+## 5. P1a 只读实现
+
+| 层 | 文件 | 行为 |
+|---|---|---|
+| 下载工具 | `tools/fetch_sfx_kit.py` | 按 pin commit 下载到 `assets/sfx_kit/`；`--check` 只校验；已存在且 sha256 一致跳过；`.part` + Range 断点；逐文件 sha256 |
+| 纯函数 | `recut/sfx_kit.py` | 加载索引、`filter_entries`、`placement`、`resolve_audio`；缺文件返回 `missing`，不猜 |
+| API | `console_server.py` | `GET /api/sfx/kit`、`GET /api/sfx/kit/{id}`、`GET /api/sfx/kit/audio/{id}`；音频支持 Range，只服务索引内 id |
+| 屏 5 | `web/js/sfx_kit.js` + `web/index.html` | 分类/搜索/时长/适配过滤；列表显示 id/category/duration/sync.at/under_voiceover_db；`<audio>` 试听；选中显示建议落点 |
+
+缺 WAV 时的降级：
+
+- 列表仍返回 320 条，每条 `audio.status` 为 `missing`，试听按钮禁用；
+- 详情仍 200，`audio.exists=false`；
+- 音频路由 404 `E_SFX_AUDIO_MISSING`，带 `hint` 提示运行下载工具；
+- 不生成假文件、不把缺失素材当成静音成功。
+
+`GET /api/sfx/kit/audio/{id}` 的 id 必须命中索引；含 `/`、`..`、大写或未知 id 分别返回 400/404，不拼接任意磁盘路径。
+
+## 6. 风险与边界
 
 1. **上游活跃度低**：仅 2 个 commit，2026-10-20 后未更新；锁 `v1.0.0`，不追 `main`。
 2. **资产不入库**：67 MB WAV 只放 `assets/`（已被 `.gitignore` 排除），仓库只保存索引。
 3. **英文元数据**：`tags/use_for/avoid_for` 是英文；中文界面需要映射层，本轮不做。
 4. **缺字段**：201 条没有 `fits_seconds`，索引写 `null`，不反推、不伪造。
-5. **未实现**：本轮没有把 `source_id/sync_at/under_vo_db/sha256` 写入 A04 事件，
-   也没有改 `sfx_place.py`、混音器或前端；这些是 P1/P2 范围。
+5. **未实现（P1b/P2）**：P1a 只做到只读列表/试听/建议落点；没有把
+   `source_id/sync_at/under_vo_db/sha256` 写入 A04 事件，也没有改 `sfx_place.py`、
+   混音器或写入协议。
 6. **许可**：CC0-1.0 允许商用与再分发；仍建议在关于页保留来源与版本，便于追溯。

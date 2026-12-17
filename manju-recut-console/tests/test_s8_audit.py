@@ -61,7 +61,7 @@ class S8AuditCase(unittest.TestCase):
     def test_wrong_route_count_in_readme_fails_s8_02(self) -> None:
         root = self._copy()
         readme = root / "README.md"
-        readme.write_text(readme.read_text(encoding="utf-8").replace("10 个 GET", "11 个 GET"), encoding="utf-8")
+        readme.write_text(readme.read_text(encoding="utf-8").replace("13 个 GET", "14 个 GET"), encoding="utf-8")
         self.assertEqual(self._verdict(root, "S8-02"), "fail")
 
     # --- 负例：删掉一条需求追溯行 → S8-01 必须红 ----------------------------

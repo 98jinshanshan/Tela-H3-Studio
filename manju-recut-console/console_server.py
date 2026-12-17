@@ -30,6 +30,7 @@ from __future__ import annotations
 import argparse
 import json
 import mimetypes
+import re
 import sys
 from http import HTTPStatus
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -37,12 +38,19 @@ from pathlib import Path
 from typing import Any, Callable, Dict, Optional
 from urllib.parse import parse_qs, urlparse
 
-from recut import bgm_features, bgm_match, edit, schema, sfx_place, store, tela_bridge, tela_process, timeline
+from recut import bgm_features, bgm_match, edit, schema, sfx_kit, sfx_place, store, tela_bridge, tela_process, timeline
 from third_party.tela_studio import launcher
 
 ROOT = Path(__file__).resolve().parent
 WEB_DIR = ROOT / "web"
 DEFAULT_PROJECT = "demo"
+SFX_KIT_LIST = "/api/sfx/kit"
+SFX_KIT_PREFIX = "/api/sfx/kit/"
+SFX_KIT_AUDIO_PREFIX = "/api/sfx/kit/audio/"
+DYNAMIC_GET_ROUTE_PATHS = (
+    "/api/sfx/kit/{id}",
+    "/api/sfx/kit/audio/{id}",
+)
 
 
 def _json(handler: SimpleHTTPRequestHandler, status: int, payload: Any) -> None:
@@ -180,6 +188,188 @@ def _api_tela_stop(query: Dict[str, list], body: Dict[str, Any]) -> Dict[str, An
     return tela_process.stop()
 
 
+def _query_one(query: Dict[str, list], key: str) -> Optional[str]:
+    value = (query.get(key) or [None])[0]
+    return value if isinstance(value, str) and value != "" else None
+
+
+def _query_float(query: Dict[str, list], key: str) -> Optional[float]:
+    raw = _query_one(query, key)
+    if raw is None:
+        return None
+    try:
+        value = float(raw)
+    except ValueError as exc:
+        raise sfx_kit.SfxKitError("E_SFX_BAD_QUERY", f"{key} 必须是数字：{raw}") from exc
+    return value
+
+
+def _query_int(query: Dict[str, list], key: str, default: int, minimum: int, maximum: int) -> int:
+    raw = _query_one(query, key)
+    if raw is None:
+        return default
+    try:
+        value = int(raw)
+    except ValueError as exc:
+        raise sfx_kit.SfxKitError("E_SFX_BAD_QUERY", f"{key} 必须是整数：{raw}") from exc
+    if value < minimum or value > maximum:
+        raise sfx_kit.SfxKitError("E_SFX_BAD_QUERY", f"{key} 超出范围 [{minimum}, {maximum}]：{value}")
+    return value
+
+
+def _query_bool(query: Dict[str, list], key: str) -> bool:
+    raw = (_query_one(query, key) or "").lower()
+    return raw in ("1", "true", "yes", "on")
+
+
+def _api_sfx_kit(query: Dict[str, list]) -> Dict[str, Any]:
+    data = sfx_kit.load_index()
+    category = _query_one(query, "category")
+    q = _query_one(query, "q")
+    tag = _query_one(query, "tag")
+    use_for = _query_one(query, "use_for")
+    avoid_for = _query_one(query, "avoid_for")
+    min_duration = _query_float(query, "min_duration")
+    max_duration = _query_float(query, "max_duration")
+    fit = _query_float(query, "fit")
+    limit = _query_int(query, "limit", 500, 1, 1000)
+    offset = _query_int(query, "offset", 0, 0, 100000)
+    filtered = sfx_kit.filter_entries(
+        sfx_kit.entries_of(data),
+        category=category,
+        q=q,
+        tag=tag,
+        use_for=use_for,
+        avoid_for=avoid_for,
+        min_duration=min_duration,
+        max_duration=max_duration,
+        fit=fit,
+    )
+    page = filtered[offset : offset + limit]
+    return {
+        "ok": True,
+        "read_only": True,
+        "source": sfx_kit.index_meta(data),
+        "categories": sfx_kit.categories_of(data),
+        "filters": {
+            "category": category,
+            "q": q,
+            "tag": tag,
+            "use_for": use_for,
+            "avoid_for": avoid_for,
+            "min_duration": min_duration,
+            "max_duration": max_duration,
+            "fit": fit,
+            "limit": limit,
+            "offset": offset,
+        },
+        "total": len(filtered),
+        "count": len(page),
+        "offset": offset,
+        "limit": limit,
+        "entries": [sfx_kit.decorate(entry, data) for entry in page],
+    }
+
+
+def _api_sfx_kit_detail(entry_id: str, query: Dict[str, list]) -> Dict[str, Any]:
+    data = sfx_kit.load_index()
+    entry = sfx_kit.get_entry(entry_id, data)
+    if entry is None:
+        raise sfx_kit.SfxKitError("E_SFX_NOT_FOUND", f"未知音效 id：{entry_id}", 404)
+    moment = _query_float(query, "moment")
+    detail = {
+        "ok": True,
+        "read_only": True,
+        "source": sfx_kit.index_meta(data),
+        "entry": sfx_kit.decorate(entry, data),
+        "placement": None,
+    }
+    if moment is not None:
+        detail["placement"] = sfx_kit.placement(
+            entry,
+            moment,
+            covered_by_voiceover=_query_bool(query, "voiceover"),
+        )
+    return detail
+
+
+def _range_of(header: Optional[str], size: int) -> tuple:
+    if size <= 0:
+        return 416, 0, 0
+    if not header:
+        return 200, 0, size - 1
+    match = re.fullmatch(r"bytes=(\d*)-(\d*)", header.strip())
+    if match is None:
+        return 416, 0, 0
+    start_raw, end_raw = match.groups()
+    if not start_raw and not end_raw:
+        return 416, 0, 0
+    if not start_raw:
+        suffix = int(end_raw)
+        if suffix <= 0:
+            return 416, 0, 0
+        return 206, max(size - suffix, 0), size - 1
+    start = int(start_raw)
+    end = int(end_raw) if end_raw else size - 1
+    if start >= size or end < start:
+        return 416, 0, 0
+    return 206, start, min(end, size - 1)
+
+
+def _serve_audio(handler: SimpleHTTPRequestHandler, path: Path) -> None:
+    size = path.stat().st_size
+    status, start, end = _range_of(handler.headers.get("Range"), size)
+    if status == 416:
+        handler.send_response(HTTPStatus.REQUESTED_RANGE_NOT_SATISFIABLE)
+        handler.send_header("Content-Range", f"bytes */{size}")
+        handler.send_header("Content-Length", "0")
+        handler.end_headers()
+        return
+    length = end - start + 1
+    handler.send_response(status)
+    handler.send_header("Content-Type", "audio/wav")
+    handler.send_header("Accept-Ranges", "bytes")
+    handler.send_header("Cache-Control", "no-store")
+    handler.send_header("Content-Length", str(length))
+    if status == 206:
+        handler.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+    handler.end_headers()
+    if handler.command == "HEAD":
+        return
+    with path.open("rb") as handle:
+        handle.seek(start)
+        remaining = length
+        while remaining > 0:
+            chunk = handle.read(min(64 * 1024, remaining))
+            if not chunk:
+                break
+            handler.wfile.write(chunk)
+            remaining -= len(chunk)
+
+
+def _api_sfx_kit_audio(handler: SimpleHTTPRequestHandler, entry_id: str) -> None:
+    status = sfx_kit.resolve_audio(entry_id)
+    if status["status"] == "bad_id":
+        _json(handler, HTTPStatus.BAD_REQUEST, {"ok": False, "code": "E_SFX_BAD_ID", "error": "音效 id 不合法"})
+        return
+    if status["status"] == "unknown_id":
+        _json(handler, HTTPStatus.NOT_FOUND, {"ok": False, "code": "E_SFX_NOT_FOUND", "error": f"未知音效 id：{entry_id}"})
+        return
+    if not status["exists"]:
+        _json(
+            handler,
+            HTTPStatus.NOT_FOUND,
+            {
+                "ok": False,
+                "code": "E_SFX_AUDIO_MISSING",
+                "error": f"素材未下载：{status['path']}",
+                "hint": status.get("hint") or "运行 python3 tools/fetch_sfx_kit.py",
+            },
+        )
+        return
+    _serve_audio(handler, sfx_kit.audio_path(entry_id))
+
+
 def _api_tools_probe(query: Dict[str, list]) -> Dict[str, Any]:
     """依赖自检：真实跑一次 ffmpeg -version，返回退出码与首行。"""
     return {"ffmpeg": tela_process.probe_program(["ffmpeg", "-version"])}
@@ -295,6 +485,7 @@ GET_ROUTES: Dict[str, Callable[[Dict[str, list]], Dict[str, Any]]] = {
     "/api/bgm/features": _api_bgm_features,
     "/api/bgm/candidates": _api_bgm_candidates,
     "/api/sfx/place": _api_sfx_place,
+    "/api/sfx/kit": _api_sfx_kit,
     "/api/schema/a02": _api_schema_a02,
     "/api/tela/queue": _api_tela_queue,
     "/api/tela/process": _api_tela_process,
@@ -327,6 +518,22 @@ class ConsoleHandler(SimpleHTTPRequestHandler):
     def do_GET(self) -> None:  # noqa: N802
         parsed = urlparse(self.path)
         route = parsed.path.rstrip("/") or "/"
+        if route == SFX_KIT_LIST or route.startswith(SFX_KIT_PREFIX):
+            query = parse_qs(parsed.query)
+            try:
+                if route == SFX_KIT_LIST:
+                    _json(self, HTTPStatus.OK, _api_sfx_kit(query))
+                elif route.startswith(SFX_KIT_AUDIO_PREFIX):
+                    _api_sfx_kit_audio(self, route[len(SFX_KIT_AUDIO_PREFIX) :])
+                else:
+                    _json(
+                        self,
+                        HTTPStatus.OK,
+                        _api_sfx_kit_detail(route[len(SFX_KIT_PREFIX) :], query),
+                    )
+            except sfx_kit.SfxKitError as exc:
+                _json(self, exc.status, exc.payload())
+            return
         if route in GET_ROUTES:
             query = parse_qs(parsed.query)
             try:

@@ -154,6 +154,8 @@ class ApiCase(unittest.TestCase):
             "/api/bgm/features?project=demo",
             "/api/bgm/candidates?project=demo",
             "/api/sfx/place?project=demo",
+            "/api/sfx/kit",
+            "/api/sfx/kit/whoosh-fast-hard",
             "/api/schema/a02?project=demo",
             "/api/tela/queue",
         ):

@@ -9,7 +9,7 @@
 - 默认主机端口：`127.0.0.1:17920`（被占用时从 17920 起取第一个空闲端口）
 - 项目参数：`?project=<id>`，ID 只允许 `[A-Za-z0-9_-]`，缺省 `demo`
 
-## 一、路由总表（10 GET + 5 POST）
+## 一、路由总表（13 GET + 5 POST）
 
 | # | 方法 | 路径 | 读写 | 参数 | 响应关键字段 |
 |---|---|---|---|---|---|
@@ -19,15 +19,18 @@
 | 4 | GET | `/api/bgm/features` | 只读 | `project` | `feature_version`, `bucket_s`, `track_count`, `failed_count`, `tracks[]` |
 | 5 | GET | `/api/bgm/candidates` | 只读 | `project` | `acts[]`（幕级 top-3 + 无音乐基线），无特征时 `note` |
 | 6 | GET | `/api/sfx/place` | 只读 | `project` | `project_id`, `events[]`（A04），`read_only` |
-| 7 | GET | `/api/schema/a02` | 只读 | `project` | `ok`, `issues[{level,code,event_id,message}]`, `project_id` |
-| 8 | GET | `/api/tela/queue` | 只读 | - | `reachable`, `degrade`, `base_url`, `paused`, `active`, `pending_count`, `pending[]` |
-| 9 | GET | `/api/tela/process` | 只读 | - | `pid`, `alive`, `reachable`, `base_url`, `queue`, `log_path`, `log_tail`, `candidates[]`, `state` |
-| 10 | GET | `/api/tools/probe` | 只读 | - | `ffmpeg{ok,exit_code,first_line,error}` |
-| 11 | POST | `/api/timeline/apply` | 写（本地真源） | body `{"base_revision": "...", "command": {...}}` | `ok`, `revision`, `changed[]`, `summary`, `warnings[]`, `docs`, `timeline` |
-| 12 | POST | `/api/tela/pause` | 写（透传） | body `{"paused": bool}` | `reachable`, `paused`, `queue` 或 `degrade` |
-| 13 | POST | `/api/tela/cancel` | 写（透传） | body `{}` | `reachable`, `cancelled`, `queue` 或 `degrade` |
-| 14 | POST | `/api/tela/launch` | 写（进程） | body `{"name": "studio"}`，仅接受候选名 | `ok`, `pid`, `alive`, `reachable`, `log_tail`, `candidates[]` |
-| 15 | POST | `/api/tela/stop` | 写（进程） | body `{}` | `ok`, `stopped`, `pid`, `signal` |
+| 7 | GET | `/api/sfx/kit` | 只读 | `category`, `q`, `tag`, `use_for`, `avoid_for`, `min_duration`, `max_duration`, `fit`, `limit`, `offset` | `source{version,commit,license,entry_count}`, `categories[]`, `filters`, `total`, `count`, `entries[]`（12 字段 + `audio{status,exists,path}`） |
+| 8 | GET | `/api/sfx/kit/{id}` | 只读 | 路径 `id`；可选 `moment`, `voiceover=1` | `entry`（12 字段 + `audio`）, `placement{moment,sync_at,at,gain_db}` 或 `null` |
+| 9 | GET | `/api/sfx/kit/audio/{id}` | 只读（二进制） | 路径 `id`；可选 `Range: bytes=` | `audio/wav`，200 或 206；缺失 404；非法 id 400 |
+| 10 | GET | `/api/schema/a02` | 只读 | `project` | `ok`, `issues[{level,code,event_id,message}]`, `project_id` |
+| 11 | GET | `/api/tela/queue` | 只读 | - | `reachable`, `degrade`, `base_url`, `paused`, `active`, `pending_count`, `pending[]` |
+| 12 | GET | `/api/tela/process` | 只读 | - | `pid`, `alive`, `reachable`, `base_url`, `queue`, `log_path`, `log_tail`, `candidates[]`, `state` |
+| 13 | GET | `/api/tools/probe` | 只读 | - | `ffmpeg{ok,exit_code,first_line,error}` |
+| 14 | POST | `/api/timeline/apply` | 写（本地真源） | body `{"base_revision": "...", "command": {...}}` | `ok`, `revision`, `changed[]`, `summary`, `warnings[]`, `docs`, `timeline` |
+| 15 | POST | `/api/tela/pause` | 写（透传） | body `{"paused": bool}` | `reachable`, `paused`, `queue` 或 `degrade` |
+| 16 | POST | `/api/tela/cancel` | 写（透传） | body `{}` | `reachable`, `cancelled`, `queue` 或 `degrade` |
+| 17 | POST | `/api/tela/launch` | 写（进程） | body `{"name": "studio"}`，仅接受候选名 | `ok`, `pid`, `alive`, `reachable`, `log_tail`, `candidates[]` |
+| 18 | POST | `/api/tela/stop` | 写（进程） | body `{}` | `ok`, `stopped`, `pid`, `signal` |
 
 `/api/timeline/apply` 只写 `timeline/` 下 5 个白名单文件（V01 + 4 个事件文档），
 命令集 `trim / split / move / ripple_delete / remove_range / restore`（V01）+
@@ -46,6 +49,8 @@
 | 400 | POST body 不是合法 JSON | `{"ok": false, "error": "请求体不是合法 JSON"}` |
 | 400 | 静态路径含 `..` | `{"ok": false, "error": "非法路径"}` |
 | 404 | 项目不存在 | `{"ok": false, "error": "项目不存在：…"}` |
+| 404 | sfx-kit id 不在索引 / WAV 未下载 | `{"ok": false, "code": "E_SFX_NOT_FOUND"}` / `{"ok": false, "code": "E_SFX_AUDIO_MISSING", "hint": …}` |
+| 400 | sfx-kit id 非法（含 `..`、大写、斜杠）或筛选参数不是数字 | `{"ok": false, "code": "E_SFX_BAD_ID"}` / `{"ok": false, "code": "E_SFX_BAD_QUERY"}` |
 | 404 | 未注册的 POST 路径 / 要编辑的剪段不存在 | `{"ok": false, "error": "未知接口：…"}` / `{"ok": false, "code": "E_NO_UNIT", …}` |
 | 405 | DELETE 等写方法 | `{"ok": false, "error": "控制台不提供写接口"}` |
 | 409 | `base_revision` 与磁盘现状不一致（编辑写回） | `{"ok": false, "code": "E_REVISION", "revision": "<当前>"}` |
@@ -63,7 +68,9 @@ Tela 未启动或端口不对时，队列类接口**不报错**：返回 `reacha
 | 被锁定的性质 | 用例 |
 |---|---|
 | 健康信号五项齐备 | `tests/test_api.py::test_health` |
-| 10 条 GET 全部只读（读前后 mtime 不变） | `tests/test_api.py::test_get_routes_are_read_only` |
+| 13 条 GET 全部只读（读前后 mtime 不变） | `tests/test_api.py::test_get_routes_are_read_only` |
+| sfx-kit 列表/详情只读、缺 WAV 404、非法 id 400 | `tests/test_sfx_kit.py` |
+| sfx-kit 音频支持 Range（206）且只服务索引内 id | `tests/test_sfx_kit.py` |
 | 降级不是错误（HTTP 200 + DEGRADE_PASS） | `tests/test_api.py::test_tela_degrade_not_error` |
 | 未注册 POST → 404；DELETE → 405 | `tests/test_api.py::test_unknown_post`, `tests/test_api.py::test_delete_refused` |
 | 路径穿越被拒 | `tests/test_api.py::test_path_traversal_blocked` |

@@ -76,7 +76,11 @@ def count_routes(root: Path) -> Tuple[List[str], List[str]]:
     src = read(root, "console_server.py")
     get_block = re.search(r"GET_ROUTES[^{]*\{(.*?)\n\}", src, re.S)
     post_block = re.search(r"POST_ROUTES[^{]*\{(.*?)\n\}", src, re.S)
+    dynamic_block = re.search(r"DYNAMIC_GET_ROUTE_PATHS\s*=\s*\((.*?)\)", src, re.S)
     gets = re.findall(r'"(/api/[^"]+)"', get_block.group(1)) if get_block else []
+    if dynamic_block:
+        gets.extend(re.findall(r'"(/api/[^"]+)"', dynamic_block.group(1)))
+    gets = list(dict.fromkeys(gets))
     posts = re.findall(r'"(/api/[^"]+)"', post_block.group(1)) if post_block else []
     return gets, posts
 
