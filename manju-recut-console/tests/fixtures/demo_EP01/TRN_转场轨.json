@@ -1,0 +1,154 @@
+{
+  "track": "TRN_转场轨",
+  "type": "transition",
+  "route": "demo",
+  "events": [
+    {
+      "id": "T001",
+      "type": "hard_cut",
+      "dur": 0.033,
+      "at": "V001",
+      "target": "V002"
+    },
+    {
+      "id": "T002",
+      "type": "hard_cut",
+      "dur": 0.033,
+      "at": "V002",
+      "target": "V003"
+    },
+    {
+      "id": "T003",
+      "type": "hard_cut",
+      "dur": 0.033,
+      "at": "V003",
+      "target": "V004"
+    },
+    {
+      "id": "T004",
+      "type": "hard_cut",
+      "dur": 0.033,
+      "at": "V004",
+      "target": "V005"
+    },
+    {
+      "id": "T005",
+      "type": "hard_cut",
+      "dur": 0.033,
+      "at": "V005",
+      "target": "V006"
+    },
+    {
+      "id": "T006",
+      "type": "hard_cut",
+      "dur": 0.033,
+      "at": "V006",
+      "target": "V007"
+    },
+    {
+      "id": "T007",
+      "type": "hard_cut",
+      "dur": 0.033,
+      "at": "V007",
+      "target": "V008"
+    },
+    {
+      "id": "T008",
+      "type": "hard_cut",
+      "dur": 0.033,
+      "at": "V008",
+      "target": "V009"
+    },
+    {
+      "id": "T009",
+      "type": "hard_cut",
+      "dur": 0.033,
+      "at": "V009",
+      "target": "V010"
+    },
+    {
+      "id": "T010",
+      "type": "hard_cut",
+      "dur": 0.033,
+      "at": "V010",
+      "target": "V011"
+    },
+    {
+      "id": "T011",
+      "type": "hard_cut",
+      "dur": 0.033,
+      "at": "V011",
+      "target": "V012"
+    },
+    {
+      "id": "T012",
+      "type": "hard_cut",
+      "dur": 0.033,
+      "at": "V012",
+      "target": "V013"
+    },
+    {
+      "id": "T013",
+      "type": "hard_cut",
+      "dur": 0.033,
+      "at": "V013",
+      "target": "V014"
+    },
+    {
+      "id": "T014",
+      "type": "hard_cut",
+      "dur": 0.033,
+      "at": "V014",
+      "target": "V015"
+    },
+    {
+      "id": "T015",
+      "type": "hard_cut",
+      "dur": 0.033,
+      "at": "V015",
+      "target": "V016"
+    },
+    {
+      "id": "T016",
+      "type": "hard_cut",
+      "dur": 0.033,
+      "at": "V016",
+      "target": "V017"
+    },
+    {
+      "id": "T017",
+      "type": "hard_cut",
+      "dur": 0.033,
+      "at": "V017",
+      "target": "V018"
+    },
+    {
+      "id": "T018",
+      "type": "hard_cut",
+      "dur": 0.033,
+      "at": "V018",
+      "target": "V019"
+    },
+    {
+      "id": "T019",
+      "type": "hard_cut",
+      "dur": 0.033,
+      "at": "V019",
+      "target": "V020"
+    },
+    {
+      "id": "T020",
+      "type": "hard_cut",
+      "dur": 0.033,
+      "at": "V020",
+      "target": "V021"
+    },
+    {
+      "id": "T021",
+      "type": "hard_cut",
+      "dur": 0.033,
+      "at": "V021",
+      "target": "V022"
+    }
+  ]
+}

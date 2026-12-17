@@ -70,17 +70,19 @@ B4_ARRAYS: Tuple[str, ...] = ("kfn", "trn", "fx", "flt")
 
 #: 真实项目可能使用的文件名；按顺序取第一个存在的。
 CANDIDATES: Dict[str, Tuple[str, ...]] = {
-    "V01": (V01, "timeline/V01.json", "V01_cuts.json", "V01.json"),
+    "V01": (V01, "timeline/V01_视频轨.json", "V01_视频轨.json", "timeline/V01.json", "V01_cuts.json", "V01.json"),
     "B4": (B4, "B4_events.json"),
-    "KFN": ("timeline/KFN.json", "timeline/KFN_keyframes.json", "KFN.json", "KFN_keyframes.json"),
-    "TRN": ("timeline/TRN.json", "timeline/TRN_transitions.json", "TRN.json"),
-    "FX": ("timeline/FX.json", "timeline/FX_cards.json", "FX.json"),
-    "FLT": ("timeline/FLT.json", "timeline/FLT_filters.json", "FLT.json"),
-    "A01": (A01, "timeline/A01.json", "A01_narration.json", "A01.json"),
-    "A02": (A02, "timeline/A02.json", "A02_bgm.json", "A02.json"),
-    "A03": (A03, "timeline/A03.json", "A03_sfx.json", "A03.json"),
-    "A04": (A04, "timeline/A04.json", "A04_beat_sfx.json", "A04.json"),
-    "SUB": (SUB, "timeline/SUB.json", "timeline/subtitles.json", "SUB_subtitles.json", "SUB.json"),
+    "KFN": ("timeline/KFN_关键帧轨.json", "KFN_关键帧轨.json", "timeline/KFN.json", "timeline/KFN_keyframes.json", "KFN.json", "KFN_keyframes.json"),
+    "TRN": ("timeline/TRN_转场轨.json", "TRN_转场轨.json", "timeline/TRN.json", "timeline/TRN_transitions.json", "TRN.json"),
+    "FX": ("timeline/FX_特效轨.json", "FX_特效轨.json", "timeline/FX.json", "timeline/FX_cards.json", "FX.json"),
+    "CARD": ("timeline/CARD_卡片轨.json", "CARD_卡片轨.json", "timeline/CARD.json", "CARD.json"),
+    "FLT": ("timeline/FLT_滤镜轨.json", "FLT_滤镜轨.json", "timeline/FLT.json", "timeline/FLT_filters.json", "FLT.json"),
+    "A01": (A01, "timeline/A01_旁白轨.json", "A01_旁白轨.json", "timeline/A01.json", "A01_narration.json", "A01.json"),
+    "A02": (A02, "timeline/A02_BGM.json", "A02_BGM.json", "timeline/A02.json", "A02_bgm.json", "A02.json"),
+    "A03": (A03, "timeline/A03_SFX.json", "A03_SFX.json", "timeline/A03.json", "A03_sfx.json", "A03.json"),
+    "A04": (A04, "timeline/A04_BEAT.json", "A04_BEAT.json", "timeline/A04.json", "A04_beat_sfx.json", "A04.json"),
+    "SUB": (SUB, "timeline/SUB_字幕轨.json", "SUB_字幕轨.json", "timeline/SUB.json", "timeline/subtitles.json", "SUB_subtitles.json", "SUB.json"),
+    "TXT": ("timeline/TXT_花字标题.json", "TXT_花字标题.json", "timeline/TXT.json", "TXT.json"),
 }
 
 #: 字段映射表（也是文档 docs/CONTRACT_ADAPTER.md 的机器可读版本）。
@@ -96,7 +98,7 @@ FIELD_MAP: Dict[str, Dict[str, Any]] = {
             "src_dur": "src_out_s = src_t0 + src_dur",
             "t0": "t0",
             "dur": "dur",
-            "speed": "speed（可选，原样保留）",
+            "speed": "speed（可选；原版 speed = dur / src_dur，即 src_dur = dur / speed）",
             "crop": "crop（可选，原样保留）",
             "jitter": "_unknown.jitter",
             "trimmed": "_unknown.trimmed",
@@ -109,7 +111,7 @@ FIELD_MAP: Dict[str, Dict[str, Any]] = {
             "src_out_s": "src_dur = src_out_s - src_in_s",
             "t0": "t0",
             "dur": "dur",
-            "speed": "speed（可选）",
+            "speed": "speed（可选；src_dur = dur / speed）",
             "crop": "crop（可选）",
             "_unknown": "原样合入（jitter/trimmed/自定义字段）",
         },
@@ -124,6 +126,9 @@ FIELD_MAP: Dict[str, Dict[str, Any]] = {
             "attr=scale + to==from": "kind=hold",
             "attr=rotation/shake/translate/x/y/position": "kind=shake",
             "attr=hold/freeze": "kind=hold",
+            "prop=*.zoom/scale + keys 上升": "kind=push_in（真实样例 crop.zoom）",
+            "prop=*.shake / overlay.x|y": "kind=shake（真实样例 screen.shake / overlay.x）",
+            "prop=alpha（opacity 淡入淡出）": "_unmapped（三种预设没有淡入淡出，不猜）",
             "attr 无法判定": "_unmapped（保留原条目 + warning，不猜）",
             "t/at/target/offset_s/dur": "同名字段（秒）",
             "其余字段": "_unknown",
@@ -140,7 +145,7 @@ FIELD_MAP: Dict[str, Dict[str, Any]] = {
         "description": "TRN 的 type ↔ kind",
         "ten_to_six": {
             "id": "event_id",
-            "type": "kind（cut/dissolve/fade；见 _normalize_trn）",
+            "type": "kind（cut/dissolve/fade；hard_cut/fast_switch/crossfade 有同义映射）",
             "未知 type": "_unmapped（保留原条目 + warning，不猜）",
             "at/target/t/offset_s/dur": "同名字段（秒）",
             "其余字段": "_unknown",
@@ -184,6 +189,7 @@ FIELD_MAP: Dict[str, Dict[str, Any]] = {
             "src_in_s|src_t0": "in_s",
             "src_out_s": "out_s",
             "in_s+dur（缺 out_s 时）": "out_s（可唯一推出才补）",
+            "volume": "gain（真实样例 A02 用 volume）",
             "t0/dur/gain/fade_*/hard_cut/track_key/continuity": "同名字段（秒）",
             "其余字段": "_unknown",
         },
@@ -194,7 +200,7 @@ FIELD_MAP: Dict[str, Dict[str, Any]] = {
         "six_to_ten": {"event_id": "id", "kind": "type", "at/target/t/t0/offset_s/dur": "同名字段（秒）", "origin/src/sfx_id/class/gain": "同名字段", "_unknown": "原样合入"},
     },
     "A04": {
-        "ten_to_six": {"id": "event_id", "type": "kind", "at/target/t/t0/offset_s/visual_t/onset_t/dur": "同名字段（秒）", "其余字段": "_unknown"},
+        "ten_to_six": {"id": "event_id", "type": "kind", "at/target/t/t0/offset_s/visual_t/onset_t/dur": "同名字段（秒）", "sfx": "sfx_id（真实样例 A04 用 sfx）", "其余字段": "_unknown"},
         "six_to_ten": {"event_id": "id", "kind": "type", "at/target/t/t0/offset_s/visual_t/onset_t/dur": "同名字段（秒）", "_unknown": "原样合入"},
     },
     "SUB": {
@@ -211,12 +217,12 @@ WRITE_WHITELIST: Dict[str, Tuple[str, ...]] = {
     "V01": ("id", "lens", "src", "src_t0", "src_dur", "dur", "t0", "speed", "crop"),
     "KFN": ("id", "lens", "t", "at", "target", "offset_s", "dur", "kind", "preset", "attr", "attribute", "property", "prop", "from", "to", "value", "ease"),
     "TRN": ("id", "at", "target", "t", "offset_s", "type", "kind", "dur"),
-    "FX": ("id", "at", "target", "t", "offset_s", "type", "kind", "card", "text", "name", "dur"),
-    "FLT": ("id", "at", "target", "t", "offset_s", "type", "kind", "name", "dur"),
+    "FX": ("id", "at", "target", "t", "t0", "offset_s", "type", "kind", "card", "text", "name", "dur"),
+    "FLT": ("id", "at", "target", "t", "t0", "offset_s", "type", "kind", "name", "dur"),
     "A01": ("id", "at", "target", "t", "t0", "offset_s", "dur", "text", "lens", "lens_id", "voice_id", "rate", "words"),
-    "A02": ("id", "at", "target", "t", "t0", "offset_s", "dur", "src", "in_s", "out_s", "gain", "fade_in_s", "fade_out_s", "hard_cut", "track_key", "continuity", "type", "kind"),
-    "A03": ("id", "at", "target", "t", "t0", "offset_s", "dur", "type", "kind", "origin", "src", "sfx_id", "class", "gain"),
-    "A04": ("id", "at", "target", "t", "t0", "offset_s", "visual_t", "onset_t", "dur", "type", "kind", "sfx_id", "class", "gain"),
+    "A02": ("id", "at", "target", "t", "t0", "offset_s", "dur", "src", "in_s", "out_s", "gain", "volume", "fade_in_s", "fade_out_s", "hard_cut", "track_key", "continuity", "type", "kind"),
+    "A03": ("id", "at", "target", "t", "t0", "offset_s", "dur", "type", "kind", "origin", "src", "sfx_id", "sfx", "class", "gain"),
+    "A04": ("id", "at", "target", "t", "t0", "offset_s", "visual_t", "onset_t", "dur", "type", "kind", "sfx_id", "sfx", "class", "gain"),
     "SUB": ("id", "at", "target", "t", "start", "start_s", "t0", "dur", "text", "content", "speaker", "words"),
 }
 
@@ -227,6 +233,8 @@ TRN_SYNONYMS = {
     "none": "cut",
     "hard_cut": "cut",
     "hardcut": "cut",
+    "fast_switch": "cut",
+    "fastswitch": "cut",
     "dissolve": "dissolve",
     "crossfade": "dissolve",
     "cross_fade": "dissolve",
@@ -321,16 +329,27 @@ def _doc_array(doc: Any, key: str) -> List[Any]:
         if isinstance(value, list):
             return copy.deepcopy(value)
         events = doc.get("events")
-        if key == "events" and isinstance(events, list):
+        if isinstance(events, list):
             return copy.deepcopy(events)
+    return []
+
+
+def _v01_units(doc: Any) -> List[Any]:
+    """V01 既有 6 文件的 ``units``，也有原版十轨的 ``events``。"""
+    if not isinstance(doc, dict):
+        return []
+    for key in ("units", "events"):
+        value = doc.get(key)
+        if isinstance(value, list):
+            return value
     return []
 
 
 def _detect_mode(raw: Mapping[str, Any]) -> str:
     """判断源契约：``ten`` / ``six`` / ``empty``。"""
     v01 = raw.get("v01")
-    units = v01.get("units") if isinstance(v01, dict) else None
-    if not isinstance(units, list) or not units:
+    units = _v01_units(v01)
+    if not units:
         return "empty"
     six = sum(1 for u in units if isinstance(u, dict) and ("unit_id" in u or "src_in_s" in u))
     ten = sum(
@@ -369,8 +388,25 @@ def read_source(base: Path | str) -> Dict[str, Any]:
 
     project_path = base / "project.json"
     project = store.read_json(project_path) or {}
-    if not project_path.is_file():
-        warnings.append(_warn("PROJECT_META_MISSING", "project.json", "缺 project.json，fps 按 24、时长按 V01 推导"))
+    # 原版项目没有 project.json，元信息在 timeline/EP01/_master.json。
+    master_path = _first_file(base, ("_master.json", "timeline/_master.json", "timeline/EP01/_master.json"))
+    master = store.read_json(master_path) if master_path is not None else None
+    if isinstance(master, dict):
+        if not isinstance(project, dict) or not project:
+            project = {
+                "project_id": base.name,
+                "title": master.get("project") or base.name,
+                "fps": master.get("fps"),
+                "duration_s": master.get("total_dur"),
+                "canvas": master.get("canvas"),
+            }
+        else:
+            project = copy.deepcopy(project)
+            project.setdefault("fps", master.get("fps"))
+            project.setdefault("duration_s", master.get("total_dur"))
+            project.setdefault("canvas", master.get("canvas"))
+    if not project_path.is_file() and not isinstance(master, dict):
+        warnings.append(_warn("PROJECT_META_MISSING", "project.json", "缺 project.json/_master.json，fps 按 24、时长按 V01 推导"))
     fps = _fps_of(project)
     time_unit = project.get("time_unit") or "s"
     scale, unit_warning = _unit_scale(time_unit, fps)
@@ -385,7 +421,9 @@ def read_source(base: Path | str) -> Dict[str, Any]:
                 warnings.append(_warn("MISSING_FILE", "V01", "缺少 V01 剪段文件；适配层拒绝静默空轴"))
             elif track != "SUB":
                 missing.append(CANDIDATES[track][0])
-                warnings.append(_warn("MISSING_FILE", track, f"缺少 {CANDIDATES[track][0]}，该轨不派生（不伪造）"))
+                warnings.append(
+                    _warn("MISSING_FILE", track, f"缺少 {' / '.join(CANDIDATES[track][:3])}，该轨不派生（不伪造）")
+                )
             continue
         files[track] = path
         raw[track.lower()] = store.read_json(path)
@@ -398,14 +436,33 @@ def read_source(base: Path | str) -> Dict[str, Any]:
     else:
         raw["b4"] = {}
 
-    for track in ("KFN", "TRN", "FX", "FLT"):
+    for track in ("KFN", "TRN", "FX", "CARD", "FLT", "TXT"):
         path = _first_file(base, CANDIDATES[track])
         if path is None:
             continue
         files[track] = path
         raw[track.lower()] = _doc_array(store.read_json(path), track.lower())
 
-    if b4_path is None and not any(track in files for track in ("KFN", "TRN", "FX", "FLT")):
+    # 原版 CARD_卡片轨 与 FX_特效轨 是同一套 overlay 卡片；只在 FX 缺失时作为别名，
+    # 两份都在且内容不同则明确告警，不静默二选一。
+    if isinstance(raw.get("card"), list):
+        if not isinstance(raw.get("fx"), list):
+            raw["fx"] = copy.deepcopy(raw["card"])
+            files["FX"] = files["CARD"]
+            warnings.append(_warn("TRACK_ALIAS", "CARD", "CARD_卡片轨 作为 FX 轨别名接入（原版没有独立 FX 数据）"))
+        elif raw["fx"] != raw["card"]:
+            warnings.append(_warn("DUPLICATE_TRACK", "CARD", "CARD_卡片轨 与 FX_特效轨 内容不同；按 FX 接入，CARD 事件保留在源文件不写回"))
+
+    if isinstance(raw.get("txt"), list) and raw["txt"]:
+        warnings.append(
+            _warn(
+                "UNSUPPORTED_TRACK",
+                "TXT",
+                f"TXT_花字标题 有 {len(raw['txt'])} 条事件，但 6 文件契约没有 TXT 落点；不映射、不伪造，源文件保留",
+            )
+        )
+
+    if b4_path is None and not any(track in files for track in ("KFN", "TRN", "FX", "CARD", "FLT")):
         missing.append(CANDIDATES["B4"][0])
         warnings.append(_warn("MISSING_FILE", "B4", "缺少 B4_events.json / 单轨 KFN/TRN/FX/FLT，视觉事件轨为空"))
 
@@ -445,7 +502,10 @@ def _six_docs(bundle: Mapping[str, Any]) -> Dict[str, Any]:
     raw = bundle.get("raw") or {}
     docs: Dict[str, Any] = {}
     if isinstance(raw.get("v01"), dict):
-        docs[V01] = copy.deepcopy(raw["v01"])
+        v01 = copy.deepcopy(raw["v01"])
+        if not isinstance(v01.get("units"), list) and isinstance(v01.get("events"), list):
+            v01["units"] = v01.pop("events")
+        docs[V01] = v01
     b4 = _merge_visual_arrays(bundle)
     if any(b4.get(key) for key in B4_ARRAYS) or isinstance(raw.get("b4"), dict):
         docs[B4] = b4
@@ -489,17 +549,17 @@ def _map_v01_unit(unit: Mapping[str, Any], scale: float) -> Optional[Dict[str, A
     src_t0 = _time_value(unit.get("src_t0", unit.get("src_in_s")), scale)
     src_dur = _num(unit.get("src_dur"))
     src_out = _num(unit.get("src_out_s"))
-    if src_t0 is None:
+    dur = _time_value(unit.get("dur"), scale)
+    t0 = _time_value(unit.get("t0"), scale)
+    if src_t0 is None or dur is None or t0 is None:
         return None
     if src_dur is not None:
         src_out = src_t0 + _r(src_dur * scale)
     elif src_out is not None:
         src_out = _r(src_out * scale)
+    elif _is_num(unit.get("speed")) and float(unit["speed"]) > 0:
+        src_out = _r(src_t0 + dur / float(unit["speed"]))
     else:
-        return None
-    dur = _time_value(unit.get("dur"), scale)
-    t0 = _time_value(unit.get("t0"), scale)
-    if dur is None or t0 is None:
         return None
 
     out: Dict[str, Any] = {
@@ -566,6 +626,36 @@ def _preset_from_attr(event: Mapping[str, Any]) -> Optional[str]:
     return None
 
 
+def _preset_from_keys(prop: Any, keys: Any) -> Optional[str]:
+    """原版 KFN 的 ``prop + keys[{t,v}]`` → 三种预设。"""
+    if not isinstance(prop, str) or not isinstance(keys, list) or not keys:
+        return None
+    name = prop.strip().lower()
+    values = []
+    for key in keys:
+        if isinstance(key, dict):
+            value = _num(key.get("v", key.get("value")))
+            if value is not None:
+                values.append(value)
+    if "shake" in name:
+        return "shake"
+    if "rotate" in name or "rotation" in name:
+        return "shake"
+    if name.endswith(".x") or name.endswith(".y") or "position" in name or "translate" in name:
+        # overlay.x / overlay.y 是位置关键帧；三种预设里只有 shake 能表达运动。
+        return "shake" if len(values) >= 2 and values[-1] != values[0] else "hold"
+    if "zoom" in name or "scale" in name:
+        if len(values) >= 2:
+            if values[-1] > values[0]:
+                return "push_in"
+            if values[-1] == values[0]:
+                return "hold"
+        return None
+    if "hold" in name or "freeze" in name:
+        return "hold"
+    return None
+
+
 def _map_kfn(event: Mapping[str, Any], scale: float) -> Optional[Dict[str, Any]]:
     event_id = event.get("id", event.get("event_id"))
     if not isinstance(event_id, str) or not event_id:
@@ -576,12 +666,24 @@ def _map_kfn(event: Mapping[str, Any], scale: float) -> Optional[Dict[str, Any]]
     if kind not in KFN_PRESETS:
         kind = _preset_from_attr(event)
     if kind not in KFN_PRESETS:
+        kind = _preset_from_keys(event.get("prop"), event.get("keys"))
+    if kind not in KFN_PRESETS:
         return None
 
     out: Dict[str, Any] = {"event_id": event_id, "kind": kind}
     lens = event.get("lens", event.get("lens_id"))
     if lens is not None:
         out["lens_id"] = lens
+    keys = event.get("keys") if isinstance(event.get("keys"), list) else []
+    # 原版 KFN 没有顶层 t/dur，时间在 keys[0].t / keys[-1].t。
+    if "t" not in event and keys and isinstance(keys[0], dict):
+        first_t = _time_value(keys[0].get("t"), scale)
+        if first_t is not None:
+            out["t"] = first_t
+        if len(keys) >= 2 and isinstance(keys[-1], dict):
+            last_t = _time_value(keys[-1].get("t"), scale)
+            if last_t is not None and last_t >= first_t:
+                out["dur"] = _r(last_t - first_t)
     for key in ("t", "offset_s", "dur"):
         if key in event:
             value = _time_value(event.get(key), scale)
@@ -625,6 +727,11 @@ def _map_trn(event: Mapping[str, Any], scale: float) -> Optional[Dict[str, Any]]
     unknown = _unknown_fields(
         event, {"id", "event_id", "type", "kind", "t", "at", "target", "offset_s", "dur"}
     )
+    # 6 文件契约要求 cut 的 dur=0；原版 hard_cut/fast_switch 常带 1 帧 dur。
+    # 原始值放 _source_dur 供写回投影还原，不让 edit 校验因 cut 非零时长拒绝整份文档。
+    if kind == "cut" and _is_num(out.get("dur")) and float(out["dur"]) > 0:
+        unknown["_source_dur"] = out["dur"]
+        out["dur"] = 0.0
     if unknown:
         out["_unknown"] = unknown
     return out
@@ -675,6 +782,8 @@ def _map_generic_event(event: Mapping[str, Any], track: str, scale: float) -> Op
                     out[key] = value
         if "gain" in event:
             out["gain"] = event["gain"]
+        elif "volume" in event:
+            out["gain"] = event["volume"]
         for key in ("in_s", "out_s"):
             if key in event:
                 value = _time_value(event.get(key), scale)
@@ -699,6 +808,7 @@ def _map_generic_event(event: Mapping[str, Any], track: str, scale: float) -> Op
             "t0",
             "dur",
             "gain",
+            "volume",
             "fade_in_s",
             "fade_out_s",
             "src",
@@ -726,6 +836,8 @@ def _map_generic_event(event: Mapping[str, Any], track: str, scale: float) -> Op
         for key in ("origin", "src", "sfx_id", "class", "gain"):
             if key in event:
                 out[key] = event[key]
+        if "sfx" in event and "sfx_id" not in out:
+            out["sfx_id"] = event["sfx"]
         consumed = {
             "id",
             "event_id",
@@ -742,6 +854,7 @@ def _map_generic_event(event: Mapping[str, Any], track: str, scale: float) -> Op
             "origin",
             "src",
             "sfx_id",
+            "sfx",
             "class",
             "gain",
         }
@@ -757,9 +870,11 @@ def _map_fx(event: Mapping[str, Any], scale: float, track: str) -> Optional[Dict
         return None
     out: Dict[str, Any] = {"event_id": event_id}
     kind = event.get("type", event.get("kind"))
+    if kind is None and track in ("fx", "card") and ("png" in event or "window" in event):
+        kind = "card"
     if kind is not None:
         out["kind"] = kind
-    for key in ("t", "offset_s", "dur"):
+    for key in ("t", "t0", "offset_s", "dur"):
         if key in event:
             value = _time_value(event.get(key), scale)
             if value is not None:
@@ -767,7 +882,7 @@ def _map_fx(event: Mapping[str, Any], scale: float, track: str) -> Optional[Dict
     for key in ("at", "target", "card", "text", "name"):
         if key in event:
             out[key] = event[key]
-    consumed = {"id", "event_id", "type", "kind", "t", "offset_s", "dur", "at", "target", "card", "text", "name"}
+    consumed = {"id", "event_id", "type", "kind", "t", "t0", "offset_s", "dur", "at", "target", "card", "text", "name"}
     unknown = _unknown_fields(event, consumed)
     if unknown:
         out["_unknown"] = unknown
@@ -815,7 +930,7 @@ def _ten_to_six(bundle: Mapping[str, Any]) -> Tuple[Dict[str, Any], List[Dict[st
     if isinstance(v01_raw, dict):
         units: List[Dict[str, Any]] = []
         unmapped: List[Any] = []
-        for index, unit in enumerate(v01_raw.get("units") or []):
+        for index, unit in enumerate(_v01_units(v01_raw)):
             if not isinstance(unit, dict):
                 unmapped.append(unit)
                 warnings.append(_warn("UNMAPPED_UNIT", f"units[{index}]", "V01 剪段不是对象，原样保留在 _unmapped"))
@@ -832,7 +947,7 @@ def _ten_to_six(bundle: Mapping[str, Any]) -> Tuple[Dict[str, Any], List[Dict[st
                 )
                 continue
             units.append(mapped)
-        doc = {key: copy.deepcopy(value) for key, value in v01_raw.items() if key != "units"}
+        doc = {key: copy.deepcopy(value) for key, value in v01_raw.items() if key not in ("units", "events")}
         doc["units"] = units
         if unmapped:
             doc["_unmapped"] = unmapped
@@ -993,8 +1108,8 @@ def to_six_files(source: Any, *, strict: bool = True) -> Dict[str, Any]:
     mode = bundle.get("mode") or "empty"
 
     v01 = (bundle.get("raw") or {}).get("v01")
-    units = v01.get("units") if isinstance(v01, dict) else None
-    if mode == "empty" or not isinstance(units, list) or not units:
+    units = _v01_units(v01)
+    if mode == "empty" or not units:
         error = ContractError(
             ERROR_EMPTY_AXIS,
             "V01 剪段为空或缺失，适配层拒绝静默空轴",
@@ -1069,6 +1184,8 @@ def _merge_unknown(item: MutableMapping[str, Any], source: Mapping[str, Any]) ->
     if not isinstance(unknown, dict):
         return
     for key, value in unknown.items():
+        if key.startswith("_"):
+            continue
         if key not in item:
             item[key] = copy.deepcopy(value)
 
@@ -1136,6 +1253,9 @@ def _project_trn(event: Mapping[str, Any], scale: float) -> Optional[Dict[str, A
     for key in ("at", "target"):
         if key in event:
             out[key] = event[key]
+    unknown = event.get("_unknown") if isinstance(event.get("_unknown"), dict) else {}
+    if event.get("kind") == "cut" and _is_num(unknown.get("_source_dur")):
+        out["dur"] = _time_out(float(unknown["_source_dur"]), scale)
     _merge_unknown(out, event)
     return out
 
@@ -1164,14 +1284,15 @@ def _project_generic_event(event: Mapping[str, Any], track: str, scale: float) -
             out["words"] = _project_words(event["words"], scale)
         _merge_unknown(out, event)
     elif track == "A02":
-        for key in ("t0", "dur", "gain", "fade_in_s", "fade_out_s", "in_s", "out_s"):
+        for key in ("t0", "dur", "fade_in_s", "fade_out_s", "in_s", "out_s"):
             if key in event:
-                if key in ("gain",):
-                    out[key] = event[key]
-                else:
-                    value = _time_out(event.get(key), scale)
-                    if value is not None:
-                        out[key] = value
+                value = _time_out(event.get(key), scale)
+                if value is not None:
+                    out[key] = value
+        unknown = event.get("_unknown") if isinstance(event.get("_unknown"), dict) else {}
+        if "gain" in event:
+            # 原版 A02 用 volume；写回时保持原字段名，避免 source 里同时出现 volume/gain。
+            out["volume" if "volume" in unknown else "gain"] = event["gain"]
         for key in ("src", "track_key", "continuity", "hard_cut", "at", "target"):
             if key in event:
                 out[key] = event[key]
@@ -1184,9 +1305,14 @@ def _project_generic_event(event: Mapping[str, Any], track: str, scale: float) -
                 value = _time_out(event.get(key), scale)
                 if value is not None:
                     out[key] = value
-        for key in ("at", "target", "origin", "src", "sfx_id", "class", "gain"):
+        for key in ("at", "target", "origin", "src", "class", "gain"):
             if key in event:
                 out[key] = event[key]
+        unknown = event.get("_unknown") if isinstance(event.get("_unknown"), dict) else {}
+        if "sfx" in unknown and "sfx_id" in event:
+            out["sfx"] = event["sfx_id"]
+        elif "sfx_id" in event:
+            out["sfx_id"] = event["sfx_id"]
         if event.get("kind") is not None:
             out["type"] = event["kind"]
         _merge_unknown(out, event)
@@ -1200,7 +1326,7 @@ def _project_fx(event: Mapping[str, Any], scale: float) -> Optional[Dict[str, An
     out: Dict[str, Any] = {"id": event_id}
     if event.get("kind") is not None:
         out["type"] = event["kind"]
-    for key in ("t", "offset_s", "dur"):
+    for key in ("t", "t0", "offset_s", "dur"):
         if key in event:
             value = _time_out(event.get(key), scale)
             if value is not None:
@@ -1264,8 +1390,8 @@ def to_ten_tracks(source: Any, *, time_unit: Optional[str] = None, fps: Optional
     v01_doc = docs.get(V01) if isinstance(docs, dict) else None
     if v01_doc is None and isinstance(docs, dict):
         v01_doc = docs.get("V01")
-    units = v01_doc.get("units") if isinstance(v01_doc, dict) else None
-    if not isinstance(units, list) or not units:
+    units = _v01_units(v01_doc)
+    if not units:
         error = ContractError(ERROR_EMPTY_AXIS, "V01 剪段为空，无法投影回十轨", warnings=warnings)
         if strict:
             raise error
@@ -1289,7 +1415,7 @@ def to_ten_tracks(source: Any, *, time_unit: Optional[str] = None, fps: Optional
             continue
         projected_units.append(projected)
     if isinstance(v01_doc, dict):
-        v01_out = {key: copy.deepcopy(value) for key, value in v01_doc.items() if key not in ("units", "_unmapped")}
+        v01_out = {key: copy.deepcopy(value) for key, value in v01_doc.items() if key not in ("units", "events", "_unmapped")}
         v01_out["units"] = projected_units
         for item in v01_doc.get("_unmapped") or []:
             v01_out["units"].append(copy.deepcopy(item))
@@ -1302,6 +1428,8 @@ def to_ten_tracks(source: Any, *, time_unit: Optional[str] = None, fps: Optional
     b4_out: Dict[str, Any] = {key: copy.deepcopy(value) for key, value in b4_doc.items() if key not in B4_ARRAYS + ("_unmapped",)}
     b4_unmapped = b4_doc.get("_unmapped") if isinstance(b4_doc.get("_unmapped"), dict) else {}
     for track in B4_ARRAYS:
+        if track not in b4_doc and track not in b4_unmapped:
+            continue
         source_items = b4_doc.get(track) if isinstance(b4_doc.get(track), list) else []
         projected_items: List[Any] = []
         for index, event in enumerate(source_items):
@@ -1421,6 +1549,35 @@ def is_ten_track_project(base: Path | str) -> bool:
         return read_source(base).get("mode") == "ten"
     except (ContractError, OSError, ValueError):
         return False
+
+
+def find_sidecar(base: Path | str, kind: str) -> Optional[Path]:
+    """真实项目把 state/ledger 放在 ``state/<id>/``、``ids/<id>/``，不是项目根。
+
+    ``kind`` 取 ``"state"`` / ``"ledger"``；只读查找，不创建目录。
+    """
+    base = Path(base)
+    pid = base.name
+    if kind == "state":
+        names = (
+            "state.json",
+            "_pipeline_state.json",
+            f"state/{pid}/_pipeline_state.json",
+            f"../state/{pid}/_pipeline_state.json",
+            f"../../state/{pid}/_pipeline_state.json",
+        )
+    else:
+        names = (
+            "ledger.json",
+            f"ids/{pid}/ledger.json",
+            f"../ids/{pid}/ledger.json",
+            f"../../ids/{pid}/ledger.json",
+        )
+    for name in names:
+        path = base / name
+        if path.is_file():
+            return path
+    return None
 
 
 def _revision_paths(bundle: Mapping[str, Any]) -> List[Path]:
@@ -1543,8 +1700,11 @@ def write_projection(base: Path | str, docs: Mapping[str, Any], *, expected_revi
         target = files.get("V01") or (base / V01)
         original_raw = store.read_json(target) or {}
         original = original_raw if isinstance(original_raw, dict) else {}
-        new_doc = {key: copy.deepcopy(value) for key, value in original.items() if key != "units"}
-        new_doc["units"] = _merge_items(original.get("units") or [], (tracks.get("V01") or {}).get("units") or [], WRITE_WHITELIST["V01"])
+        new_doc = {key: copy.deepcopy(value) for key, value in original.items() if key not in ("units", "events")}
+        # 原版 V01 用 events[]，6 文件用 units[]；按源文件实际形状写，不能新增一个平行数组。
+        array_key = "units" if isinstance(original.get("units"), list) else "events"
+        original_items = original.get(array_key) if isinstance(original.get(array_key), list) else []
+        new_doc[array_key] = _merge_items(original_items, (tracks.get("V01") or {}).get("units") or [], WRITE_WHITELIST["V01"])
         _write_if_changed(target, new_doc, changed, backups)
 
     if B4 in docs:
@@ -1568,11 +1728,15 @@ def write_projection(base: Path | str, docs: Mapping[str, Any], *, expected_revi
                 original_raw = store.read_json(target) or {}
                 original = original_raw if isinstance(original_raw, dict) else {}
                 new_doc = copy.deepcopy(original)
+                # 原版单轨文件用 events[]，6 文件 B4 用 kfn/trn/fx/flt[]；按源文件实际形状写。
                 if isinstance(new_doc.get(key), list):
-                    original_items = new_doc.get(key) or []
-                    new_doc[key] = _merge_items(original_items, b4_proj.get(key) or [], WRITE_WHITELIST[key.upper()])
+                    array_key = key
+                elif isinstance(new_doc.get("events"), list):
+                    array_key = "events"
                 else:
-                    new_doc[key] = _merge_items([], b4_proj.get(key) or [], WRITE_WHITELIST[key.upper()])
+                    array_key = key
+                original_items = new_doc.get(array_key) if isinstance(new_doc.get(array_key), list) else []
+                new_doc[array_key] = _merge_items(original_items, b4_proj.get(key) or [], WRITE_WHITELIST[key.upper()])
                 _write_if_changed(target, new_doc, changed, backups)
 
     for track in ("A01", "A02", "A03", "A04"):

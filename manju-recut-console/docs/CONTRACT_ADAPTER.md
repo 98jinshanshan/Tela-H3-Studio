@@ -17,7 +17,7 @@
 {unit_id, lens_id, src, src_in_s, src_out_s, t0, dur}
 ```
 
-两边字段名不同。直接把真实项目目录接到控制台时，`V01_cuts.json` 里没有 `unit_id`，
+两边字段名不同。直接把十轨项目目录接到控制台时，`V01_cuts.json` 里没有 `unit_id`，
 `_units_by_id()` 得到空字典，时间轴会**静默空轴**——页面不报错，只是什么都没有。
 本层把"字段名不同"变成显式契约：能映射的映射，不能映射的留 `_unknown` / `_unmapped`，
 空轴返回 `RECUT-3005`，缺文件进 `warnings[]`。
@@ -43,6 +43,9 @@
 
 ### 2.1 V01
 
+> 真实原版 V01 用 `events[]`，6 文件用 `units[]`；`_v01_units()` 两者都接受，写回按源文件
+> 实际数组名写，不新增平行数组。
+
 | 十轨字段 | 6 文件字段 | 说明 |
 |---|---|---|
 | `id` | `unit_id` | 必填；完全相同 |
@@ -52,7 +55,7 @@
 | `src_dur` | `src_out_s` | `src_out_s = src_t0 + src_dur` |
 | `t0` | `t0` | 成片时间，秒 |
 | `dur` | `dur` | 成片时长，秒 |
-| `speed` | `speed` | 可选，原样保留；`speed != 1` 时 `src_dur = dur × speed` |
+| `speed` | `speed` | 可选；原版语义 `speed = dur / src_dur`，即 `src_dur = dur / speed` |
 | `crop` | `crop` | 可选，原样保留 |
 | `jitter` | `_unknown.jitter` | 6 文件没有对应字段，写回时还原 |
 | `trimmed` | `_unknown.trimmed` | 同上 |
@@ -70,8 +73,8 @@ speed/crop 若 6 文件里有则原样带回
 _unknown 中的 jitter/trimmed/自定义字段原样合入
 ```
 
-`validate_v01` 的不变式扩展为：`src_out_s - src_in_s == dur × speed`，`speed` 缺省为 1，
-因此旧的 1x 数据行为完全不变。
+`validate_v01` 的不变式扩展为：`src_out_s - src_in_s == dur / speed`，`speed` 缺省为 1，
+因此旧的 1x 数据行为完全不变。合成同构 EP01 样本的 187 条 V01 均满足该式（V001：0.506 ≈ 0.527 / 1.0425）。
 
 ### 2.2 KFN（属性关键帧 vs 三种预设）
 
@@ -84,10 +87,13 @@ _unknown 中的 jitter/trimmed/自定义字段原样合入
 | 同上，`to == from` | 不变 | `hold` |
 | `attr=rotation/rotate/shake/translate/x/y/position/offset` | 位移/旋转 | `shake` |
 | `attr=hold/freeze/none` | 保持 | `hold` |
-| 其它属性（如 `opacity`）或 `to/from` 缺失 | **无法判定** | 不映射，进 `_unmapped` + warning |
+| `prop=crop.zoom` / `*.zoom` / `*.scale`，`keys[].v` 上升 | 放大 | `push_in` |
+| `prop=screen.shake` / `*.shake` | 抖动 | `shake` |
+| `prop=overlay.x` / `overlay.y` | 位置运动 | `shake`（若 keys 值不变则 `hold`） |
+| `prop=alpha`（opacity 淡入淡出） | 三种预设无法表达 | 不映射，进 `_unmapped` + warning |
 
-属性关键帧的 `attr/from/to/ease` 原样放进条目的 `_unknown`；写回时保留原属性，并额外写
-`preset = kind`，供能读预设的引擎使用。本层**不会**替用户编造 `from/to` 曲线。
+属性关键帧的 `attr/from/to/ease`、`prop/keys` 原样放进条目的 `_unknown`；写回时保留原属性，
+并额外写 `preset = kind`，供能读预设的引擎使用。本层**不会**替用户编造 `from/to` 曲线。
 
 ### 2.3 TRN（type vs kind）
 
@@ -97,15 +103,26 @@ _unknown 中的 jitter/trimmed/自定义字段原样合入
 | `type` | `kind` |
 | `at / target / t / offset_s / dur` | 同名（秒） |
 
-取值映射：`crossfade / cross_fade / dissolve → dissolve`，`none / hard_cut → cut`，
+取值映射：`crossfade / cross_fade / dissolve → dissolve`，`none / hard_cut / fast_switch → cut`，
 `fade_in / fade_out / black / dip_to_black → fade`。未知 `type` 不猜，整条进 `_unmapped` + warning。
+原版 `hard_cut/fast_switch` 常带 1 帧 `dur`（EP01 为 0.033s）；6 文件 cut 需要 `dur=0`，原始值存
+`_unknown._source_dur`，写回时还原。
 
 写回时输出 `type`（不是 `kind`），保持十轨源文件命名。
 
-### 2.4 FX / FLT
+### 2.4 FX / FLT / CARD
 
-`id → event_id`，`type → kind`，`at/target/t/offset_s/dur` 同名字段；`card/text/name` 原样保留，
-其余字段进 `_unknown`。写回输出 `type`。
+`id → event_id`，`type → kind`，`t/t0/offset_s/dur` 同名（秒）；`card/text/name` 原样保留，
+其余字段进 `_unknown`。真实 `FX_特效轨` 没有事件级 `type`，但带 `png/window`，适配层补
+`kind="card"`；`t0` 直接映射（不再只靠 `at` 反解）。写回输出 `type`。
+
+原版 `CARD_卡片轨` 与 `FX_特效轨` 是同一套 overlay 卡片：
+- 只有 CARD 没有 FX → CARD 作为 FX 别名接入；
+- 两者都有且内容相同 → 只按 FX 接入，不重复；
+- 两者都有但内容不同 → `DUPLICATE_TRACK` warning，按 FX 接入，CARD 源文件保留不写回。
+
+`TXT_花字标题` 目前没有 6 文件落点：0 条事件时静默通过；非空时 `UNSUPPORTED_TRACK` warning，
+不映射、不伪造、源文件保留。
 
 ### 2.5 A01（新增可选 voice_id / rate / words[]）
 
@@ -123,11 +140,14 @@ _unknown 中的 jitter/trimmed/自定义字段原样合入
 ### 2.6 A02 / A03 / A04
 
 - A02：`id → event_id`；`src_in_s/src_t0 → in_s`，`src_out_s → out_s`；缺 `out_s` 且
-  `in_s/dur` 都在时按 `out_s = in_s + dur` 唯一推出；`t0/dur/gain/fade_*/hard_cut/track_key/
-  continuity` 同名字段。
+  `in_s/dur` 都在时按 `out_s = in_s + dur` 唯一推出；`volume → gain`（写回仍输出 `volume`）；
+  `t0/dur/fade_*/hard_cut/track_key/continuity` 同名字段。合成样本的 A02 是整轨 BGM，
+  只有 `src/t0/dur/volume/role/duck`，**没有 `in_s/out_s`**；适配层不猜源入点，保留缺失并由
+  时间轴 `BGM_NO_IN_POINT` warning 提示。
 - A03：`id → event_id`，`type → kind`，`at/target/t/t0/offset_s/dur` 同名字段，
-  `origin/src/sfx_id/class/gain` 原样保留。
-- A04：`id → event_id`，`type → kind`，`visual_t/onset_t` 秒，其余同名字段。
+  `origin/src/sfx_id/class/gain` 原样保留；真实 `src_t/rms_db` 进 `_unknown`。
+- A04：`id → event_id`，`type → kind`，`sfx → sfx_id`（写回仍输出 `sfx`），
+  `visual_t/onset_t` 秒，其余同名字段；真实 `event_ref/src_event/snapped/why` 进 `_unknown`。
 
 ### 2.7 SUB（新增可选文件）
 
@@ -157,19 +177,22 @@ _unknown 中的 jitter/trimmed/自定义字段原样合入
 
 按以下顺序找文件（找到第一个即用；单轨文件优先于 B4 合订本）：
 
-| 轨 | 候选路径 |
+| 轨 | 候选路径（真实原版名在前） |
 |---|---|
-| V01 | `timeline/V01_cuts.json`、`timeline/V01.json`、`V01_cuts.json`、`V01.json` |
+| V01 | `timeline/V01_视频轨.json`、`V01_视频轨.json`、`timeline/V01_cuts.json`、`timeline/V01.json`、`V01_cuts.json` |
 | B4 | `timeline/B4_events.json`、`B4_events.json` |
-| KFN | `timeline/KFN.json`、`timeline/KFN_keyframes.json`、`KFN.json` |
-| TRN | `timeline/TRN.json`、`timeline/TRN_transitions.json`、`TRN.json` |
-| FX | `timeline/FX.json`、`timeline/FX_cards.json`、`FX.json` |
-| FLT | `timeline/FLT.json`、`timeline/FLT_filters.json`、`FLT.json` |
-| A01 | `timeline/A01_narration.json`、`timeline/A01.json`、`A01_narration.json` |
-| A02 | `timeline/A02_bgm.json`、`timeline/A02.json`、`A02_bgm.json` |
-| A03 | `timeline/A03_sfx.json`、`timeline/A03.json`、`A03_sfx.json` |
-| A04 | `timeline/A04_beat_sfx.json`、`timeline/A04.json`、`A04_beat_sfx.json` |
-| SUB | `timeline/SUB_subtitles.json`、`timeline/SUB.json`、`timeline/subtitles.json` |
+| KFN | `timeline/KFN_关键帧轨.json`、`KFN_关键帧轨.json`、`timeline/KFN.json`、`KFN.json` |
+| TRN | `timeline/TRN_转场轨.json`、`TRN_转场轨.json`、`timeline/TRN.json`、`TRN.json` |
+| FX | `timeline/FX_特效轨.json`、`FX_特效轨.json`、`timeline/FX.json`、`FX.json` |
+| CARD | `timeline/CARD_卡片轨.json`、`CARD_卡片轨.json`（FX 别名） |
+| FLT | `timeline/FLT_滤镜轨.json`、`FLT_滤镜轨.json`、`timeline/FLT.json`、`FLT.json` |
+| A01 | `timeline/A01_旁白轨.json`、`A01_旁白轨.json`、`timeline/A01_narration.json` |
+| A02 | `timeline/A02_BGM.json`、`A02_BGM.json`、`timeline/A02_bgm.json` |
+| A03 | `timeline/A03_SFX.json`、`A03_SFX.json`、`timeline/A03_sfx.json` |
+| A04 | `timeline/A04_BEAT.json`、`A04_BEAT.json`、`timeline/A04_beat_sfx.json` |
+| SUB | `timeline/SUB_字幕轨.json`、`SUB_字幕轨.json`、`timeline/SUB_subtitles.json` |
+| TXT | `timeline/TXT_花字标题.json`、`TXT_花字标题.json`（无 6 文件落点） |
+| 元信息 | `project.json`；缺失时回退 `_master.json`（fps/total_dur/canvas） |
 
 契约模式自动判定：V01 单位里出现 `unit_id/src_in_s` → `six`；出现 `id/src_t0/src_dur` 且没有
 `unit_id` → `ten`。两种模式都走 `to_six_files`；`six` 模式原样返回，不做二次改名。
@@ -178,12 +201,15 @@ _unknown 中的 jitter/trimmed/自定义字段原样合入
 
 | code | 级别 | 触发 | 行为 |
 |---|---|---|---|
-| `RECUT-3005` | error | V01 文件缺失，或 `units` 为空，或没有任何一条可映射剪段 | `to_six_files(strict=True)` 抛 `ContractError`；`strict=False` 返回 `{ok:false, code}`；时间轴额外写 `RECUT-3005` warning，不静默空轴 |
+| `RECUT-3005` | error | V01 文件缺失，或 `units/events` 为空，或没有任何一条可映射剪段 | `to_six_files(strict=True)` 抛 `ContractError`；`strict=False` 返回 `{ok:false, code}`；时间轴额外写 `RECUT-3005` warning，不静默空轴 |
 | `RECUT-3006` | error | 源目录不存在 / 不是十轨时要求反向投影 | `ContractError`，不写盘 |
 | `E_REVISION` | error（409） | 写回时 `expected_revision` 与当前源文件摘要不一致 | 拒绝写回，返回当前 `revision` |
 | `MISSING_FILE` | warning | 可选的 A01–A04 / B4 文件缺失 | 该轨不派生，`warnings[]` + `missing[]` 列出，不伪造空事件 |
-| `PROJECT_META_MISSING` | warning | 缺 `project.json` | fps 按 24，时长按 V01 推导 |
+| `PROJECT_META_MISSING` | warning | `project.json` 与 `_master.json` 都缺 | fps 按 24，时长按 V01 推导 |
 | `TIME_UNIT_UNKNOWN` | warning | `time_unit` 不在支持表 | 按秒处理，并明确告警 |
+| `TRACK_ALIAS` | warning | 只有 CARD、没有 FX | CARD 作为 FX 别名接入 |
+| `DUPLICATE_TRACK` | warning | CARD 与 FX 内容不同 | 按 FX 接入，CARD 源文件保留，不静默二选一 |
+| `UNSUPPORTED_TRACK` | warning | TXT 有事件 | 6 文件无落点，不映射、不伪造 |
 | `UNMAPPED_UNIT` | warning | V01 单位缺 `id/src_t0/src_dur/dur/t0` | 原条目进 `_unmapped`，不猜 |
 | `UNMAPPED_EVENT` | warning | 事件缺 id，或 KFN 属性无法判定，或 TRN type 未收录 | 原条目进 `_unmapped`，不猜 |
 
@@ -231,51 +257,126 @@ derive.write_projection(base, six_docs, expected_revision=rev)
   `E_SPEED_UNSUPPORTED`（422），避免把源入点/出点算错；
 - 读取、时间轴聚合、`restore` 校验不受影响（`validate_v01` 支持 `speed` 不变式）。
 
-## 7. 真实项目接入
+## 7. 十轨项目接入
 
 ```bash
+# 合成同构样本（由生成器确定性重建）
+python3 -m recut.derive inspect tests/fixtures/demo_EP01
+
 # 只读诊断：模式/文件/轨道计数/缺失
-python3 -m recut.derive inspect "G:/WEB CRAWLER/<项目目录>"
+python3 -m recut.derive inspect "<十轨项目目录>"
 
 # 派生 6 文件到独立目录（源目录只读）
-python3 -m recut.derive derive "G:/WEB CRAWLER/<项目目录>" --out /tmp/six
+python3 -m recut.derive derive "<十轨项目目录>" --out /tmp/six
 
 # 6 文件反向投影（纯计算，打印十轨 JSON）
 python3 -m recut.derive project /tmp/six
 
 # 把 6 文件写回十轨源目录（revision + .bak + 原子写）
-python3 -m recut.derive write "G:/WEB CRAWLER/<项目目录>" --out /tmp/six/docs.json --revision <rev>
+python3 -m recut.derive write "<十轨项目目录>" --out /tmp/six/docs.json --revision <rev>
 ```
 
-控制台侧更简单：`RECUT_DATA_ROOT` 指向真实项目父目录，项目目录名符合
+控制台侧更简单：`RECUT_DATA_ROOT` 指向十轨项目父目录，项目目录名符合
 `[A-Za-z0-9_-]` 即可在页面下拉框选中。V01 不再是空轴；`warnings[]` 会如实列出缺失文件。
+十轨项目的 `state/<id>/_pipeline_state.json` 与 `ids/<id>/ledger.json` 由
+`derive.find_sidecar()` 自动发现（项目根、`state/<id>`、`../state/<id>`、`ids/<id>` 等），
+只读，不写。
 
-## 8. 已知缺口（刻意不做）
+## 8. 合成同构样例验证
+
+样例由 `tools/make_desensitized_fixtures.py` 确定性生成，固化为 `tests/fixtures/demo_EP01/`。
+13 个十轨 JSON（V01/A01-A04/CARD/KFN/FX/TRN/FLT/SUB/TXT/_master）与合成
+`state/EP01/_pipeline_state.json`、`ids/EP01/ledger.json` 保留原审计样例的结构与计数，
+但项目名、角色名、台词、字幕与本机路径全部替换为 `DEMO_*` / `SPK_01` / `[line nnn]` /
+`[subtitle nnn]` / `demo/...`。
+
+| 轨 | 事件数 | 映射结果 | 进入 `_unknown` / `_unmapped` | 字段缺失 |
+|---|---:|---|---|---|
+| V01 | 187（154 镜） | ✅ 187/187 | `jitter`、`trimmed` | 无（`speed` 全部保留） |
+| A01 | 136 | ✅ 136/136 | `src`、`sentence_idx`、`kind`、`speaker` | 无（voice/rate/words 合成样本没有） |
+| A02 | 1 | ✅ 1/1 | `role`、`duck` | **`in_s/out_s` 合成样本没有**，不猜 |
+| A03 | 30 | ✅ 30/30 | — | 无（`origin/src/sfx_id/class/gain` 均映射） |
+| A04 | 14 | ✅ 14/14 | `event_ref`、`snapped`、`why` | 无 |
+| CARD | 2 | ✅ 2/2（与 FX 同源） | `png`、`anchor`、`w_ratio`、`window` | 无 |
+| KFN | 60 | ⚠️ 58/60 | 58 条 `prop/keys` 全进 `_unknown`；2 条 `alpha` 进 `_unmapped` | `alpha` 无三种预设对应 |
+| FX | 2 | ✅ 2/2 | `png`、`anchor`、`w_ratio`、`window` | 无（补 `kind=card`、`t0`） |
+| TRN | 21 | ✅ 21/21 | cut 原 `dur` 存 `_source_dur` | 无 |
+| FLT | 0 | ✅（空轨） | — | — |
+| SUB | 136 | ✅ 136/136 | `kind` | 无 |
+| TXT | 0 | ✅（空轨，无落点） | 非空才会 `UNSUPPORTED_TRACK` | 6 文件契约暂无 TXT 落点 |
+| _master | — | ✅ 元信息回退 | 作为 `project.json` 缺失时的 fps/时长来源 | 无 |
+
+汇总：
+
+- **V01 空轴消失**：`timeline.build_timeline("EP01")` 得到 `counts.v01=187`、`slots_total=154`；
+  `contract.mode=ten`、`has_sub=true`、`missing=[]`。
+- **十轨通过率**：事件级映射为 V01 187 + A01 136 + A02 1 + A03 30 + A04 14 + KFN 58 +
+  FX 2 + TRN 21 + SUB 136 = 585；未映射 2 条 KFN alpha，
+  **通过率 585/587 ≈ 99.66%**，按事件数；空轨 FLT/TXT 不计失败。CARD 与 FX 同源，不重复计数。
+- **speed**：187 条 V01 全部保留 `speed`；`dur ≈ (src_out-src_in) × speed`，即
+  `src_out-src_in ≈ dur/speed`（V001：0.506 vs 0.527/1.0425=0.5055）。
+- **crop**：合成样本 13 个 JSON 中没有 `crop` 字段；适配层只在源出现时原样保留，因此
+  **crop 通过“可选字段不破坏”验证，但没有正样本**。
+- **写回**：V01 只改白名单字段，`events[]` 不被替换成 `units[]`；`jitter/trimmed` 保留；
+  `.bak` 生成；state/ledger sha256 前后不变。
+- **B4 写回**：`KFN_关键帧轨.json` 写回仍保持 `events[]`，60 条全保留，`alpha` 未丢；
+  `TRN_转场轨.json` 的 `cut` 写回恢复 `dur=0.033`。
+- **时间轴告警**：`UNMAPPED_EVENT`（K002/K004 alpha）+ `BGM_NO_IN_POINT`（A02 无源入点）；
+  没有 `RECUT-3005`。
+
+## 9. 审计清单形状（MISSING_MANIFEST / PUSH_REPORT）
+
+`tests/fixtures/demo_EP01/MISSING_MANIFEST.md` 与 `PUSH_REPORT.md` 由生成器确定性产出，
+保留原审计报告的**可解析形状**，但内容全部是合成占位，不代表任何真实项目结论：
+
+- 主表 20 项口径：12 FOUND / 3 PARTIAL / 4 MISSING / 1「有意未推」；
+- 次表 7 项：3 FOUND / 2 PARTIAL / 2 MISSING；
+- `PUSH_REPORT.md` 保留 5 项人裁编号。
+
+对适配层的含义：
+
+- 十轨 schema 仍应优先用 `FIELD_MAP` + 合成样本 + `tests/test_derive_contract.py` 做验收，
+  不需要再写一份手写文档。
+- 合成样本只用标准库 JSON，不引入 numpy/Pillow，也不依赖 Windows 专用模块；
+  真实项目重建后的引擎侧依赖仍需单独验证。
+- 换项目前必须重跑 `inspect`，重点看文件名、KFN `prop` 枚举、A02 字段、CARD/TXT 是否存在。
+
+## 10. 已知缺口（刻意不做）
 
 1. **KFN 属性曲线不做数值反演**：`kind` 改成 `shake` 时不会自动生成 `from/to` 曲线，只写
    `preset` 并保留原属性；需要引擎侧按 preset 解释，或人工补曲线。
-2. **`speed != 1` 不可编辑**：只读派生、写回投影、时间轴聚合支持；现有编辑算子只支持 1x，
-   遇到 speed 单位明确拒绝（`E_SPEED_UNSUPPORTED`），不做隐式归一。
-3. **A03 不在 5 文件编辑白名单**：`A03_sfx.json` 会被派生/读取，但不参与 `POST /api/timeline/apply`
-   的写回（保持现有 edit 内核行为）。
-4. **SUB 只读**：新增文件会出现在时间轴 `sub` 轨，但当前没有字幕编辑算子。
-5. **没有真实 154 镜项目样本**：仓库不含用户本机的真实片源数据，测试用合成十轨样本覆盖
-   十轨字段、空轴、未知字段、往返、写回与目录接入；真实项目接入后仍需按
-   `inspect` 的 `warnings[]` 逐条确认。
-6. **单位不猜**：只有 `project.json.time_unit` 显式声明时才换算；没有声明一律按秒。
+2. **2 条 KFN `alpha` 无落点**：合成同构 EP01 样本的 K002/K004 是 opacity 淡入淡出，三种预设没有
+   对应项，进 `_unmapped`，写回保留原事件。
+3. **`speed != 1` 不可编辑**：只读派生、写回投影、时间轴聚合支持；现有编辑算子只支持 1x，
+   遇到 speed 单位明确拒绝（`E_SPEED_UNSUPPORTED`），不做隐式归一。合成样本的 187 条 V01
+   speed 全部非 1（1.03–1.31），所以**当前编辑内核不能直接编辑该样本**，会先在 speed 闸门拒绝。
+4. **合成 V01 有 2 条亚帧剪段**：V045=0.027s、V111=0.029s < 1/30s；即使绕过 speed 闸门，
+   `edit.validate_docs` 仍报 `E_BAD_DOC`。需要人裁是否允许亚帧剪段/吸附到 1 帧，适配层不擅自
+   改真实时长。结论：合成样本 **时间轴可读、写回投影可用，现有编辑算子不可直接落地**。
+5. **A02 缺源入点**：合成样本的 A02 是整轨 BGM，没有 `in_s/out_s`；时间轴给
+   `BGM_NO_IN_POINT`，适配层不猜 0。
+6. **A03 不在 5 文件编辑白名单**：`A03_sfx.json` 会被派生/读取，但不参与
+   `POST /api/timeline/apply` 的写回（保持现有 edit 内核行为）。
+7. **SUB 只读**：新增文件会出现在时间轴 `sub` 轨，但当前没有字幕编辑算子。
+8. **TXT 无 6 文件落点**：合成样本 TXT 为空；非空时只告警 + 保留源文件。
+9. **crop 无正样本**：合成样本 13 个 JSON 没有 crop；只验证了可选字段不破坏，未验证真实裁剪。
+10. **单位不猜**：只有 `project.json.time_unit` 显式声明时才换算；`_master.json` 不声明单位，
+    合成样本按秒。
 
-## 9. 测试证据
+## 11. 测试证据
 
-`tests/test_derive_contract.py`（16 条）：
+`tests/test_derive_contract.py`（15 条，全部基于 `tests/fixtures/demo_EP01/`）：
 
-- V01 字段映射 + `_unknown` 保留；
-- V01/KFN/TRN/FX/FLT/A01/A02/A03/A04/SUB 十轨全覆盖；
-- 缺可选文件 → `MISSING_FILE` warning，不生成假事件；
-- 空 V01 / 缺 V01 → `RECUT-3005`；
-- 6 ↔ 十往返幂等；
-- 未知字段（`jitter/trimmed/project_flag`、未映射 KFN 属性）往返保留；
+- 合成 V01 187 条 / 154 镜字段、speed 不变式、`_unknown`；
+- 合成 A01/A02/A03/A04/CARD/KFN/FX/TRN/FLT/SUB/TXT 逐轨计数与字段；
+- KFN `prop+keys` 映射（crop.zoom→push_in、screen.shake/overlay.x→shake、alpha→`_unmapped`）；
+- TRN `hard_cut/fast_switch→cut` 且 `_source_dur=0.033`；
+- 缺 A03 → `MISSING_FILE` warning，不生成假事件；
+- 空 V01 → `RECUT-3005`；
+- 合成 6↔十往返幂等；
 - 只读派生 mtime 不变；
-- `ms → 秒 → ms` 单位归一；
-- 写回只改白名单字段 + `.bak` + revision 闸门 + `state/ledger` 不变；
-- 真实十轨目录接入后 `timeline.build_timeline()` V01 非空；
-- `speed != 1` 派生成功、编辑明确拒绝。
+- 合成 V01/B4 写回白名单、`.bak`、revision 闸门、state/ledger sha256 不变；
+- 合成项目 `timeline.build_timeline()` V01 非空、154 槽、`sub` 轨；
+- 编辑内核亚帧缺口（`E_BAD_DOC`）与 no-op 不写盘；
+- 合成审计样本形状：13 JSON / 187 cuts / 154 lens / B3.shots=154 / ledger 537 行 /
+  PUSH_REPORT 5 项人裁。

@@ -1,0 +1,1573 @@
+{
+  "B3": {
+    "done": true,
+    "artifact": "demo/state/B3.json",
+    "shots": 154,
+    "pairs": 136,
+    "audio_measured": 136
+  },
+  "B4": {
+    "done": true,
+    "artifact": "demo/state/B4.json",
+    "counts": {
+      "KFN": 60,
+      "FX": 2,
+      "FLT": 0,
+      "TRN": 21
+    },
+    "measured_lines": 136
+  },
+  "GEN": {
+    "by_lens": {
+      "L0001": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0001"
+        ],
+        "selected": "DEMO.GEN-0001",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0001"
+      },
+      "L0002": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0002"
+        ],
+        "selected": "DEMO.GEN-0002",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0002"
+      },
+      "L0003": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0003"
+        ],
+        "selected": "DEMO.GEN-0003",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0003"
+      },
+      "L0004": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0004"
+        ],
+        "selected": "DEMO.GEN-0004",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0004"
+      },
+      "L0005": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0005"
+        ],
+        "selected": "DEMO.GEN-0005",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0005"
+      },
+      "L0006": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0006"
+        ],
+        "selected": "DEMO.GEN-0006",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0006"
+      },
+      "L0007": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0007"
+        ],
+        "selected": "DEMO.GEN-0007",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0007"
+      },
+      "L0008": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0008"
+        ],
+        "selected": "DEMO.GEN-0008",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0008"
+      },
+      "L0009": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0009"
+        ],
+        "selected": "DEMO.GEN-0009",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0009"
+      },
+      "L0010": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0010"
+        ],
+        "selected": "DEMO.GEN-0010",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0010"
+      },
+      "L0011": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0011"
+        ],
+        "selected": "DEMO.GEN-0011",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0011"
+      },
+      "L0012": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0012"
+        ],
+        "selected": "DEMO.GEN-0012",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0012"
+      },
+      "L0013": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0013"
+        ],
+        "selected": "DEMO.GEN-0013",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0013"
+      },
+      "L0014": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0014"
+        ],
+        "selected": "DEMO.GEN-0014",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0014"
+      },
+      "L0015": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0015"
+        ],
+        "selected": "DEMO.GEN-0015",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0015"
+      },
+      "L0016": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0016"
+        ],
+        "selected": "DEMO.GEN-0016",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0016"
+      },
+      "L0017": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0017"
+        ],
+        "selected": "DEMO.GEN-0017",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0017"
+      },
+      "L0018": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0018"
+        ],
+        "selected": "DEMO.GEN-0018",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0018"
+      },
+      "L0019": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0019"
+        ],
+        "selected": "DEMO.GEN-0019",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0019"
+      },
+      "L0020": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0020"
+        ],
+        "selected": "DEMO.GEN-0020",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0020"
+      },
+      "L0021": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0021"
+        ],
+        "selected": "DEMO.GEN-0021",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0021"
+      },
+      "L0022": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0022"
+        ],
+        "selected": "DEMO.GEN-0022",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0022"
+      },
+      "L0023": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0023"
+        ],
+        "selected": "DEMO.GEN-0023",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0023"
+      },
+      "L0024": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0024"
+        ],
+        "selected": "DEMO.GEN-0024",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0024"
+      },
+      "L0025": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0025"
+        ],
+        "selected": "DEMO.GEN-0025",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0025"
+      },
+      "L0026": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0026"
+        ],
+        "selected": "DEMO.GEN-0026",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0026"
+      },
+      "L0027": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0027"
+        ],
+        "selected": "DEMO.GEN-0027",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0027"
+      },
+      "L0028": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0028"
+        ],
+        "selected": "DEMO.GEN-0028",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0028"
+      },
+      "L0029": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0029"
+        ],
+        "selected": "DEMO.GEN-0029",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0029"
+      },
+      "L0030": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0030"
+        ],
+        "selected": "DEMO.GEN-0030",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0030"
+      },
+      "L0031": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0031"
+        ],
+        "selected": "DEMO.GEN-0031",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0031"
+      },
+      "L0032": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0032"
+        ],
+        "selected": "DEMO.GEN-0032",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0032"
+      },
+      "L0033": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0033"
+        ],
+        "selected": "DEMO.GEN-0033",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0033"
+      },
+      "L0034": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0034"
+        ],
+        "selected": "DEMO.GEN-0034",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0034"
+      },
+      "L0035": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0035"
+        ],
+        "selected": "DEMO.GEN-0035",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0035"
+      },
+      "L0036": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0036"
+        ],
+        "selected": "DEMO.GEN-0036",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0036"
+      },
+      "L0037": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0037"
+        ],
+        "selected": "DEMO.GEN-0037",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0037"
+      },
+      "L0038": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0038"
+        ],
+        "selected": "DEMO.GEN-0038",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0038"
+      },
+      "L0039": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0039"
+        ],
+        "selected": "DEMO.GEN-0039",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0039"
+      },
+      "L0040": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0040"
+        ],
+        "selected": "DEMO.GEN-0040",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0040"
+      },
+      "L0041": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0041"
+        ],
+        "selected": "DEMO.GEN-0041",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0041"
+      },
+      "L0042": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0042"
+        ],
+        "selected": "DEMO.GEN-0042",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0042"
+      },
+      "L0043": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0043"
+        ],
+        "selected": "DEMO.GEN-0043",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0043"
+      },
+      "L0044": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0044"
+        ],
+        "selected": "DEMO.GEN-0044",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0044"
+      },
+      "L0045": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0045"
+        ],
+        "selected": "DEMO.GEN-0045",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0045"
+      },
+      "L0046": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0046"
+        ],
+        "selected": "DEMO.GEN-0046",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0046"
+      },
+      "L0047": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0047"
+        ],
+        "selected": "DEMO.GEN-0047",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0047"
+      },
+      "L0048": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0048"
+        ],
+        "selected": "DEMO.GEN-0048",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0048"
+      },
+      "L0049": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0049"
+        ],
+        "selected": "DEMO.GEN-0049",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0049"
+      },
+      "L0050": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0050"
+        ],
+        "selected": "DEMO.GEN-0050",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0050"
+      },
+      "L0051": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0051"
+        ],
+        "selected": "DEMO.GEN-0051",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0051"
+      },
+      "L0052": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0052"
+        ],
+        "selected": "DEMO.GEN-0052",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0052"
+      },
+      "L0053": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0053"
+        ],
+        "selected": "DEMO.GEN-0053",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0053"
+      },
+      "L0054": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0054"
+        ],
+        "selected": "DEMO.GEN-0054",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0054"
+      },
+      "L0055": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0055"
+        ],
+        "selected": "DEMO.GEN-0055",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0055"
+      },
+      "L0056": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0056"
+        ],
+        "selected": "DEMO.GEN-0056",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0056"
+      },
+      "L0057": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0057"
+        ],
+        "selected": "DEMO.GEN-0057",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0057"
+      },
+      "L0058": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0058"
+        ],
+        "selected": "DEMO.GEN-0058",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0058"
+      },
+      "L0059": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0059"
+        ],
+        "selected": "DEMO.GEN-0059",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0059"
+      },
+      "L0060": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0060"
+        ],
+        "selected": "DEMO.GEN-0060",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0060"
+      },
+      "L0061": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0061"
+        ],
+        "selected": "DEMO.GEN-0061",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0061"
+      },
+      "L0062": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0062"
+        ],
+        "selected": "DEMO.GEN-0062",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0062"
+      },
+      "L0063": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0063"
+        ],
+        "selected": "DEMO.GEN-0063",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0063"
+      },
+      "L0064": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0064"
+        ],
+        "selected": "DEMO.GEN-0064",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0064"
+      },
+      "L0065": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0065"
+        ],
+        "selected": "DEMO.GEN-0065",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0065"
+      },
+      "L0066": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0066"
+        ],
+        "selected": "DEMO.GEN-0066",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0066"
+      },
+      "L0067": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0067"
+        ],
+        "selected": "DEMO.GEN-0067",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0067"
+      },
+      "L0068": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0068"
+        ],
+        "selected": "DEMO.GEN-0068",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0068"
+      },
+      "L0069": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0069"
+        ],
+        "selected": "DEMO.GEN-0069",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0069"
+      },
+      "L0070": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0070"
+        ],
+        "selected": "DEMO.GEN-0070",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0070"
+      },
+      "L0071": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0071"
+        ],
+        "selected": "DEMO.GEN-0071",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0071"
+      },
+      "L0072": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0072"
+        ],
+        "selected": "DEMO.GEN-0072",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0072"
+      },
+      "L0073": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0073"
+        ],
+        "selected": "DEMO.GEN-0073",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0073"
+      },
+      "L0074": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0074"
+        ],
+        "selected": "DEMO.GEN-0074",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0074"
+      },
+      "L0075": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0075"
+        ],
+        "selected": "DEMO.GEN-0075",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0075"
+      },
+      "L0076": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0076"
+        ],
+        "selected": "DEMO.GEN-0076",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0076"
+      },
+      "L0077": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0077"
+        ],
+        "selected": "DEMO.GEN-0077",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0077"
+      },
+      "L0078": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0078"
+        ],
+        "selected": "DEMO.GEN-0078",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0078"
+      },
+      "L0079": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0079"
+        ],
+        "selected": "DEMO.GEN-0079",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0079"
+      },
+      "L0080": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0080"
+        ],
+        "selected": "DEMO.GEN-0080",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0080"
+      },
+      "L0081": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0081"
+        ],
+        "selected": "DEMO.GEN-0081",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0081"
+      },
+      "L0082": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0082"
+        ],
+        "selected": "DEMO.GEN-0082",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0082"
+      },
+      "L0083": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0083"
+        ],
+        "selected": "DEMO.GEN-0083",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0083"
+      },
+      "L0084": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0084"
+        ],
+        "selected": "DEMO.GEN-0084",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0084"
+      },
+      "L0085": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0085"
+        ],
+        "selected": "DEMO.GEN-0085",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0085"
+      },
+      "L0086": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0086"
+        ],
+        "selected": "DEMO.GEN-0086",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0086"
+      },
+      "L0087": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0087"
+        ],
+        "selected": "DEMO.GEN-0087",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0087"
+      },
+      "L0088": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0088"
+        ],
+        "selected": "DEMO.GEN-0088",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0088"
+      },
+      "L0089": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0089"
+        ],
+        "selected": "DEMO.GEN-0089",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0089"
+      },
+      "L0090": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0090"
+        ],
+        "selected": "DEMO.GEN-0090",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0090"
+      },
+      "L0091": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0091"
+        ],
+        "selected": "DEMO.GEN-0091",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0091"
+      },
+      "L0092": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0092"
+        ],
+        "selected": "DEMO.GEN-0092",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0092"
+      },
+      "L0093": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0093"
+        ],
+        "selected": "DEMO.GEN-0093",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0093"
+      },
+      "L0094": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0094"
+        ],
+        "selected": "DEMO.GEN-0094",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0094"
+      },
+      "L0095": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0095"
+        ],
+        "selected": "DEMO.GEN-0095",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0095"
+      },
+      "L0096": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0096"
+        ],
+        "selected": "DEMO.GEN-0096",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0096"
+      },
+      "L0097": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0097"
+        ],
+        "selected": "DEMO.GEN-0097",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0097"
+      },
+      "L0098": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0098"
+        ],
+        "selected": "DEMO.GEN-0098",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0098"
+      },
+      "L0099": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0099"
+        ],
+        "selected": "DEMO.GEN-0099",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0099"
+      },
+      "L0100": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0100"
+        ],
+        "selected": "DEMO.GEN-0100",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0100"
+      },
+      "L0101": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0101"
+        ],
+        "selected": "DEMO.GEN-0101",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0101"
+      },
+      "L0102": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0102"
+        ],
+        "selected": "DEMO.GEN-0102",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0102"
+      },
+      "L0103": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0103"
+        ],
+        "selected": "DEMO.GEN-0103",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0103"
+      },
+      "L0104": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0104"
+        ],
+        "selected": "DEMO.GEN-0104",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0104"
+      },
+      "L0105": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0105"
+        ],
+        "selected": "DEMO.GEN-0105",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0105"
+      },
+      "L0106": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0106"
+        ],
+        "selected": "DEMO.GEN-0106",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0106"
+      },
+      "L0107": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0107"
+        ],
+        "selected": "DEMO.GEN-0107",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0107"
+      },
+      "L0108": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0108"
+        ],
+        "selected": "DEMO.GEN-0108",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0108"
+      },
+      "L0109": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0109"
+        ],
+        "selected": "DEMO.GEN-0109",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0109"
+      },
+      "L0110": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0110"
+        ],
+        "selected": "DEMO.GEN-0110",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0110"
+      },
+      "L0111": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0111"
+        ],
+        "selected": "DEMO.GEN-0111",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0111"
+      },
+      "L0112": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0112"
+        ],
+        "selected": "DEMO.GEN-0112",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0112"
+      },
+      "L0113": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0113"
+        ],
+        "selected": "DEMO.GEN-0113",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0113"
+      },
+      "L0114": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0114"
+        ],
+        "selected": "DEMO.GEN-0114",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0114"
+      },
+      "L0115": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0115"
+        ],
+        "selected": "DEMO.GEN-0115",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0115"
+      },
+      "L0116": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0116"
+        ],
+        "selected": "DEMO.GEN-0116",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0116"
+      },
+      "L0117": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0117"
+        ],
+        "selected": "DEMO.GEN-0117",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0117"
+      },
+      "L0118": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0118"
+        ],
+        "selected": "DEMO.GEN-0118",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0118"
+      },
+      "L0119": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0119"
+        ],
+        "selected": "DEMO.GEN-0119",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0119"
+      },
+      "L0120": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0120"
+        ],
+        "selected": "DEMO.GEN-0120",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0120"
+      },
+      "L0121": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0121"
+        ],
+        "selected": "DEMO.GEN-0121",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0121"
+      },
+      "L0122": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0122"
+        ],
+        "selected": "DEMO.GEN-0122",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0122"
+      },
+      "L0123": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0123"
+        ],
+        "selected": "DEMO.GEN-0123",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0123"
+      },
+      "L0124": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0124"
+        ],
+        "selected": "DEMO.GEN-0124",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0124"
+      },
+      "L0125": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0125"
+        ],
+        "selected": "DEMO.GEN-0125",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0125"
+      },
+      "L0126": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0126"
+        ],
+        "selected": "DEMO.GEN-0126",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0126"
+      },
+      "L0127": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0127"
+        ],
+        "selected": "DEMO.GEN-0127",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0127"
+      },
+      "L0128": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0128"
+        ],
+        "selected": "DEMO.GEN-0128",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0128"
+      },
+      "L0129": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0129"
+        ],
+        "selected": "DEMO.GEN-0129",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0129"
+      },
+      "L0130": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0130"
+        ],
+        "selected": "DEMO.GEN-0130",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0130"
+      },
+      "L0131": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0131"
+        ],
+        "selected": "DEMO.GEN-0131",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0131"
+      },
+      "L0132": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0132"
+        ],
+        "selected": "DEMO.GEN-0132",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0132"
+      },
+      "L0133": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0133"
+        ],
+        "selected": "DEMO.GEN-0133",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0133"
+      },
+      "L0134": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0134"
+        ],
+        "selected": "DEMO.GEN-0134",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0134"
+      },
+      "L0135": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0135"
+        ],
+        "selected": "DEMO.GEN-0135",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0135"
+      },
+      "L0136": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0136"
+        ],
+        "selected": "DEMO.GEN-0136",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0136"
+      },
+      "L0137": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0137"
+        ],
+        "selected": "DEMO.GEN-0137",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0137"
+      },
+      "L0138": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0138"
+        ],
+        "selected": "DEMO.GEN-0138",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0138"
+      },
+      "L0139": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0139"
+        ],
+        "selected": "DEMO.GEN-0139",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0139"
+      },
+      "L0140": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0140"
+        ],
+        "selected": "DEMO.GEN-0140",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0140"
+      },
+      "L0141": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0141"
+        ],
+        "selected": "DEMO.GEN-0141",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0141"
+      },
+      "L0142": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0142"
+        ],
+        "selected": "DEMO.GEN-0142",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0142"
+      },
+      "L0143": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0143"
+        ],
+        "selected": "DEMO.GEN-0143",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0143"
+      },
+      "L0144": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0144"
+        ],
+        "selected": "DEMO.GEN-0144",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0144"
+      },
+      "L0145": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0145"
+        ],
+        "selected": "DEMO.GEN-0145",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0145"
+      },
+      "L0146": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0146"
+        ],
+        "selected": "DEMO.GEN-0146",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0146"
+      },
+      "L0147": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0147"
+        ],
+        "selected": "DEMO.GEN-0147",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0147"
+      },
+      "L0148": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0148"
+        ],
+        "selected": "DEMO.GEN-0148",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0148"
+      },
+      "L0149": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0149"
+        ],
+        "selected": "DEMO.GEN-0149",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0149"
+      },
+      "L0150": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0150"
+        ],
+        "selected": "DEMO.GEN-0150",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0150"
+      },
+      "L0151": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0151"
+        ],
+        "selected": "DEMO.GEN-0151",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0151"
+      },
+      "L0152": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0152"
+        ],
+        "selected": "DEMO.GEN-0152",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0152"
+      },
+      "L0153": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0153"
+        ],
+        "selected": "DEMO.GEN-0153",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0153"
+      },
+      "L0154": {
+        "route": "gen",
+        "candidates": [
+          "DEMO.GEN-0154"
+        ],
+        "selected": "DEMO.GEN-0154",
+        "probe": {},
+        "selected_cat": "GEN",
+        "selected_img": "DEMO.GEN-0154"
+      }
+    }
+  },
+  "ADAPT": {
+    "meta": {
+      "generated_at": "2026-01-01 00:00:00",
+      "project": "DEMO_EP01",
+      "platform_active": "demo",
+      "coverage_self_assess": 0.5,
+      "note": "synthetic fixture generated by tools/make_desensitized_fixtures.py"
+    }
+  }
+}

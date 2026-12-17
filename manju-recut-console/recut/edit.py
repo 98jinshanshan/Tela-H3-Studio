@@ -1023,9 +1023,9 @@ def validate_v01(doc: Dict[str, Any], fps: float) -> None:
         speed = unit.get("speed", 1.0)
         if not _is_num(speed) or float(speed) <= 0:
             raise EditError("E_BAD_DOC", f"{uid} 的 speed 必须是正数")
-        expected_src = dur * float(speed)
+        expected_src = dur / float(speed)
         if abs((src_out - src_in) - expected_src) > 0.05:
-            raise EditError("E_BAD_DOC", f"{uid} 的 dur×speed 与 src_out-src_in 不一致")
+            raise EditError("E_BAD_DOC", f"{uid} 的 dur/speed 与 src_out-src_in 不一致")
         spans.append((t0, _r(t0 + dur), uid))
     spans.sort()
     for (a_start, a_end, a_id), (b_start, _b_end, b_id) in zip(spans, spans[1:]):
@@ -1248,6 +1248,20 @@ def write_docs(base: Path, docs: Dict[str, Any], *, expected_revision: Optional[
             changed_docs = {
                 rel: doc for rel, doc in docs.items() if isinstance(rel, str) and doc != baseline.get(rel)
             }
+            # B4 是四条视觉轨合订本：只把本次变化的数组交给投影，
+            # 避免改 KFN 时把 TRN/FX/FLT 的字段顺序或别名顺手写回。
+            if isinstance(changed_docs.get(B4), dict) and isinstance(baseline.get(B4), dict):
+                changed_docs[B4] = {
+                    key: value
+                    for key, value in changed_docs[B4].items()
+                    if key in derive.B4_ARRAYS and value != baseline[B4].get(key)
+                } | {
+                    key: value
+                    for key, value in changed_docs[B4].items()
+                    if key not in derive.B4_ARRAYS and key not in ("_unmapped",)
+                }
+                if not any(key in derive.B4_ARRAYS for key in changed_docs[B4]):
+                    changed_docs.pop(B4, None)
             if not changed_docs:
                 return {"revision": revision_of(base), "changed": []}
             written = derive.write_projection(

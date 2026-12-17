@@ -73,8 +73,8 @@ def _load_bundle(project_id: str) -> Dict[str, Any]:
         "a03": docs.get(derive.A03) or {"events": []},
         "a04": docs.get(derive.A04) or {"events": []},
         "sub": docs.get(derive.SUB),
-        "state": store.read_json(base / "state.json") or {},
-        "ledger": store.read_json(base / "ledger.json") or {"events": []},
+        "state": store.read_json(derive.find_sidecar(base, "state") or (base / "state.json")) or {},
+        "ledger": store.read_json(derive.find_sidecar(base, "ledger") or (base / "ledger.json")) or {"events": []},
         "view": view,
         "warnings": list(view.get("warnings") or []),
     }

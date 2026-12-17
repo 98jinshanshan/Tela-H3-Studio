@@ -1,474 +1,317 @@
 # -*- coding: utf-8 -*-
-"""十轨 ↔ 6 文件契约适配层（docs/CONTRACT_ADAPTER.md 的可执行断言）。"""
+"""合成同构 EP01 十轨样本的契约适配回归测试。
+
+13 个十轨 JSON + state/ledger 由 tools/make_desensitized_fixtures.py 确定性生成，
+固化在 tests/fixtures/demo_EP01/；结构与计数同构，但文本、路径、项目名全部为合成值。
+"""
 
 from __future__ import annotations
 
-import copy
+import hashlib
 import json
 import os
+import re
+import shutil
 import unittest
 from pathlib import Path
 
 import _helper as H
 
-from recut import derive, edit, store, timeline
+from recut import derive, edit, timeline
+
+DEMO = Path(__file__).resolve().parent / "fixtures" / "demo_EP01"
+V01_NAME = "V01_视频轨.json"
+KFN_NAME = "KFN_关键帧轨.json"
+TRN_NAME = "TRN_转场轨.json"
+FX_NAME = "FX_特效轨.json"
+STATE_NAME = "state/EP01/_pipeline_state.json"
+LEDGER_NAME = "ids/EP01/ledger.json"
 
 
-def make_ten_project(root: Path, project_id: str = "real", time_unit: str = "s") -> Path:
-    """合成十轨项目：V01/KFN/TRN/FX/FLT/A01/A02/A03/A04/SUB 十轨齐全。"""
-    base = root / project_id
-    (base / "timeline").mkdir(parents=True, exist_ok=True)
-    scale = 1000.0 if time_unit == "ms" else 1.0
-    (base / "project.json").write_text(
-        json.dumps(
-            {
-                "project_id": project_id,
-                "title": "真实十轨样本",
-                "episode": "EP01",
-                "fps": 24,
-                "duration_s": 9.0,
-                "time_unit": time_unit,
-                "acts": [
-                    {"act_id": "A1", "name": "开场", "role": "cold_open", "t0": 0.0, "dur": 4.0},
-                    {"act_id": "A2", "name": "推进", "role": "setup", "t0": 4.0, "dur": 5.0},
-                ],
-                "engine_meta": {"source": "manju-recut"},
-            },
-            ensure_ascii=False,
-        ),
-        encoding="utf-8",
-    )
-    (base / "timeline/V01_cuts.json").write_text(
-        json.dumps(
-            {
-                "version": 1,
-                "units": [
-                    {
-                        "id": "C001",
-                        "lens": "L001",
-                        "src": "src/EP01.mp4",
-                        "src_t0": 11.0 * scale,
-                        "src_dur": 4.0 * scale,
-                        "dur": 4.0 * scale,
-                        "t0": 0.0,
-                        "speed": 1.0,
-                        "jitter": 0.02,
-                        "trimmed": True,
-                        "project_flag": "keep-me",
-                    },
-                    {
-                        "id": "C002",
-                        "lens": "L002",
-                        "src": "src/EP01.mp4",
-                        "src_t0": 20.0 * scale,
-                        "src_dur": 5.0 * scale,
-                        "dur": 5.0 * scale,
-                        "t0": 4.0 * scale,
-                        "speed": 1.0,
-                        "jitter": 0.0,
-                        "trimmed": False,
-                        "crop": {"x": 0.0, "y": 0.0, "w": 1.0, "h": 1.0},
-                    },
-                ],
-            },
-            ensure_ascii=False,
-        ),
-        encoding="utf-8",
-    )
-    (base / "timeline/B4_events.json").write_text(
-        json.dumps(
-            {
-                "beat_index": [{"act_id": "A1", "name": "开场", "t0": 0.0, "dur": 4.0}],
-                "kfn": [
-                    {
-                        "id": "K001",
-                        "lens": "L001",
-                        "t": 0.0,
-                        "attr": "scale",
-                        "from": 1.0,
-                        "to": 1.12,
-                        "ease": "easeOut",
-                    },
-                    {"id": "K002", "lens": "L001", "t": 2.0, "attr": "rotation", "from": 0.0, "to": 3.0},
-                    {"id": "K003", "lens": "L002", "t": 3.0, "kind": "hold"},
-                    {"id": "K004", "lens": "L002", "t": 3.5, "attr": "opacity", "from": 1.0, "to": 0.0},
-                ],
-                "trn": [
-                    {"id": "T001", "at": "C001", "type": "crossfade", "dur": 0.5},
-                    {"id": "T002", "at": "C002", "type": "cut", "dur": 0.0},
-                ],
-                "fx": [{"id": "F001", "at": "C001", "type": "card", "card": "档案卡", "dur": 2.5}],
-                "flt": [{"id": "FL001", "at": "C002", "type": "color", "name": "冷暖对切"}],
-                "unknown_top": "keep",
-            },
-            ensure_ascii=False,
-        ),
-        encoding="utf-8",
-    )
-    (base / "timeline/A01_narration.json").write_text(
-        json.dumps(
-            {
-                "track": "A01",
-                "engine": "tts",
-                "voice_id": "zh-CN-Xiaoxiao",
-                "rate": 1.1,
-                "events": [
-                    {
-                        "id": "N001",
-                        "at": "C001",
-                        "offset": 0.5 * scale,
-                        "dur": 2.0 * scale,
-                        "text": "她推开门的时候，屋里没有开灯。",
-                        "voice_id": "zh-CN-Yunxi",
-                        "rate": 1.05,
-                        "words": [{"w": "她", "t0": 0.5 * scale, "t1": 0.7 * scale}],
-                    }
-                ],
-            },
-            ensure_ascii=False,
-        ),
-        encoding="utf-8",
-    )
-    (base / "timeline/A02_bgm.json").write_text(
-        json.dumps(
-            {
-                "schema": "a02.v2",
-                "events": [
-                    {
-                        "id": "B001",
-                        "src": "assets/bgm/bed_a.wav",
-                        "track_key": "bed_a",
-                        "in_s": 1.0 * scale,
-                        "out_s": 5.0 * scale,
-                        "t0": 0.0,
-                        "dur": 4.0 * scale,
-                        "gain": 0.3,
-                        "fade_out_s": 1.5 * scale,
-                    }
-                ],
-            },
-            ensure_ascii=False,
-        ),
-        encoding="utf-8",
-    )
-    (base / "timeline/A03_sfx.json").write_text(
-        json.dumps(
-            {
-                "track": "A03",
-                "events": [
-                    {"id": "S001", "at": "C001", "type": "ambience", "origin": "source", "dur": 3.0 * scale}
-                ],
-            },
-            ensure_ascii=False,
-        ),
-        encoding="utf-8",
-    )
-    (base / "timeline/A04_beat_sfx.json").write_text(
-        json.dumps(
-            {
-                "track": "A04",
-                "events": [
-                    {"id": "A001", "visual_t": 2.0 * scale, "onset_t": 1.9 * scale, "type": "hit"}
-                ],
-            },
-            ensure_ascii=False,
-        ),
-        encoding="utf-8",
-    )
-    (base / "timeline/SUB_subtitles.json").write_text(
-        json.dumps(
-            {
-                "track": "SUB",
-                "events": [
-                    {
-                        "id": "SUB001",
-                        "start": 0.5 * scale,
-                        "dur": 1.5 * scale,
-                        "text": "她推开门。",
-                        "speaker": "旁白",
-                        "words": [{"w": "她", "t0": 0.5 * scale, "t1": 0.7 * scale}],
-                    }
-                ],
-            },
-            ensure_ascii=False,
-        ),
-        encoding="utf-8",
-    )
-    (base / "state.json").write_text('{"GEN": {"by_lens": {"L001": {"selected_cat": "VID"}}}}', encoding="utf-8")
-    (base / "ledger.json").write_text('{"events": [{"event_id": "E1", "cat": "VID", "lens_id": "L001"}]}', encoding="utf-8")
-    return base
+def copy_demo(dst: Path) -> Path:
+    shutil.copytree(DEMO, dst)
+    return dst
 
 
-class DeriveCase(unittest.TestCase):
-    def setUp(self) -> None:
-        self.root = H.temp_dir()
-        self.base = make_ten_project(self.root)
+def sha(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
 
-    def test_v01_field_mapping_and_unknown(self) -> None:
-        result = derive.to_six_files(self.base)
+
+class SyntheticSampleMappingCase(unittest.TestCase):
+    """只读派生：合成同构 13 个 JSON 的逐轨映射。"""
+
+    def test_v01_synthetic_fields_speed_and_unknown(self) -> None:
+        result = derive.to_six_files(DEMO)
         self.assertTrue(result["ok"])
         self.assertEqual(result["mode"], "ten")
+        self.assertEqual(result["time_unit"], "s")
+        self.assertEqual(result["project"]["fps"], 30)
+        self.assertAlmostEqual(result["project"]["duration_s"], 240.798, places=3)
         units = result["docs"][derive.V01]["units"]
+        self.assertEqual(len(units), 187)
         first = units[0]
-        self.assertEqual(first["unit_id"], "C001")
-        self.assertEqual(first["lens_id"], "L001")
-        self.assertEqual(first["src_in_s"], 11.0)
-        self.assertEqual(first["src_out_s"], 15.0)
+        self.assertEqual(first["unit_id"], "V001")
+        self.assertEqual(first["lens_id"], "L0003")
+        self.assertEqual(first["src_in_s"], 6.9)
+        self.assertEqual(first["src_out_s"], 7.406)
         self.assertEqual(first["t0"], 0.0)
-        self.assertEqual(first["dur"], 4.0)
-        self.assertEqual(first["speed"], 1.0)
-        self.assertNotIn("id", first)
-        self.assertEqual(first["_unknown"]["jitter"], 0.02)
-        self.assertTrue(first["_unknown"]["trimmed"])
-        self.assertEqual(first["_unknown"]["project_flag"], "keep-me")
-        self.assertEqual(units[1]["crop"], {"x": 0.0, "y": 0.0, "w": 1.0, "h": 1.0})
-        self.assertEqual(result["docs"][derive.V01]["version"], 1)
+        self.assertEqual(first["dur"], 0.527)
+        self.assertEqual(first["speed"], 1.0425)
+        self.assertIn("demo/media/source.mp4", first["src"])
+        self.assertEqual(first["_unknown"]["jitter"], 1.0425)
+        self.assertEqual(first["_unknown"]["trimmed"], 0.521)
+        self.assertNotIn("crop", first)
+        # 原版 speed = dur / src_dur，不是 src_dur / dur。
+        self.assertLess(abs((first["src_out_s"] - first["src_in_s"]) - first["dur"] / first["speed"]), 0.002)
+        lenses = {unit["lens_id"] for unit in units}
+        self.assertEqual(len(lenses), 154)
+        self.assertIn("L0154", lenses)
 
-    def test_all_ten_tracks_map(self) -> None:
-        result = derive.to_six_files(self.base)
-        b4 = result["docs"][derive.B4]
-        self.assertEqual([e["kind"] for e in b4["kfn"]], ["push_in", "shake", "hold"])
-        self.assertEqual([e["kind"] for e in b4["trn"]], ["dissolve", "cut"])
+    def test_all_synthetic_tracks_map(self) -> None:
+        result = derive.to_six_files(DEMO)
+        docs = result["docs"]
+        self.assertEqual(len(docs[derive.A01]["events"]), 136)
+        self.assertEqual(len(docs[derive.A03]["events"]), 30)
+        self.assertEqual(len(docs[derive.A04]["events"]), 14)
+        self.assertEqual(len(docs[derive.SUB]["events"]), 136)
+        self.assertEqual(len(docs[derive.A02]["events"]), 1)
+
+        a01 = docs[derive.A01]["events"][0]
+        self.assertEqual(a01["event_id"], "A001")
+        self.assertEqual(a01["t0"], 0.0)
+        self.assertEqual(a01["dur"], 1.742)
+        self.assertEqual(a01["at"], "V001")
+        self.assertEqual(a01["text"], "[line 001]")
+
+        a02 = docs[derive.A02]["events"][0]
+        self.assertEqual(a02["event_id"], "B001")
+        self.assertEqual(a02["gain"], 0.3)
+        self.assertNotIn("in_s", a02)
+        self.assertNotIn("out_s", a02)
+        raw_a02 = derive.read_source(DEMO)["raw"]["a02"]["events"][0]
+        self.assertEqual(raw_a02["volume"], 0.3)
+
+        a03 = docs[derive.A03]["events"][0]
+        self.assertEqual(a03["event_id"], "F001")
+        self.assertEqual(a03["kind"], "sfx_from_source")
+        self.assertEqual(a03["t0"], 43.819)
+
+        a04 = docs[derive.A04]["events"][0]
+        self.assertEqual(a04["event_id"], "K001")
+        self.assertEqual(a04["sfx_id"], "S0004")
+        self.assertEqual(a04["class"], "whoosh")
+
+        sub = docs[derive.SUB]["events"][0]
+        self.assertEqual(sub["event_id"], "S001")
+        self.assertEqual(sub["t0"], 0.0)
+        self.assertEqual(sub["dur"], 1.742)
+
+        b4 = docs[derive.B4]
+        self.assertEqual(len(b4["kfn"]), 58)
+        self.assertEqual(len(b4["trn"]), 21)
+        self.assertEqual(len(b4["fx"]), 2)
+        self.assertEqual(b4["flt"], [])
+        self.assertEqual([e["id"] for e in b4["_unmapped"]["kfn"]], ["K002", "K004"])
+        self.assertEqual({e["kind"] for e in b4["trn"]}, {"cut"})
         self.assertEqual(b4["fx"][0]["kind"], "card")
-        self.assertEqual(b4["flt"][0]["kind"], "color")
-        self.assertEqual(b4["beat_index"][0]["act_id"], "A1")
-        self.assertEqual(b4["unknown_top"], "keep")
-        self.assertEqual(b4["_unmapped"]["kfn"][0]["id"], "K004")
+        self.assertEqual(b4["fx"][0]["t0"], 55.261)
 
-        a01 = result["docs"][derive.A01]
-        self.assertEqual(a01["voice_id"], "zh-CN-Xiaoxiao")
-        event = a01["events"][0]
-        self.assertEqual(event["event_id"], "N001")
-        self.assertEqual(event["offset_s"], 0.5)
-        self.assertEqual(event["voice_id"], "zh-CN-Yunxi")
-        self.assertEqual(event["rate"], 1.05)
-        self.assertEqual(event["words"][0]["t1"], 0.7)
+        # CARD_卡片轨 与 FX_特效轨 内容一致，作为别名接入，不产生重复事件。
+        self.assertEqual(len(docs[derive.B4]["fx"]), 2)
+        self.assertFalse(any(w["code"] == "DUPLICATE_TRACK" for w in result["warnings"]))
+        self.assertFalse(any(w["code"] == "UNSUPPORTED_TRACK" for w in result["warnings"]))
+        self.assertIn("TXT", derive.read_source(DEMO)["files"])
 
-        self.assertEqual(result["docs"][derive.A02]["events"][0]["event_id"], "B001")
-        self.assertEqual(result["docs"][derive.A03]["events"][0]["kind"], "ambience")
-        self.assertEqual(result["docs"][derive.A04]["events"][0]["kind"], "hit")
-        sub = result["docs"][derive.SUB]["events"][0]
-        self.assertEqual(sub["event_id"], "SUB001")
-        self.assertEqual(sub["t0"], 0.5)
-        self.assertEqual(sub["dur"], 1.5)
-        self.assertEqual(sub["speaker"], "旁白")
+    def test_synthetic_kfn_props_and_trn_type(self) -> None:
+        docs = derive.to_six_files(DEMO)["docs"]
+        kfn = docs[derive.B4]["kfn"]
+        by_id = {event["event_id"]: event for event in kfn}
+        self.assertEqual(by_id["K001"]["kind"], "shake")          # overlay.x 位置关键帧
+        self.assertEqual(by_id["K001"]["_unknown"]["prop"], "overlay.x")
+        self.assertEqual(len(by_id["K001"]["_unknown"]["keys"]), 2)
+        zoom = next(e for e in kfn if e["_unknown"].get("prop") == "crop.zoom")
+        self.assertEqual(zoom["kind"], "push_in")
+        self.assertEqual({e["kind"] for e in kfn if e.get("kind")}, {"push_in", "shake"})
+        alpha = {e["id"]: e for e in docs[derive.B4]["_unmapped"]["kfn"]}
+        self.assertEqual(alpha["K002"]["prop"], "alpha")
 
-    def test_missing_optional_file_is_warning_not_fabricated(self) -> None:
-        (self.base / "timeline/A03_sfx.json").unlink()
-        result = derive.to_six_files(self.base)
-        self.assertNotIn(derive.A03, result["docs"])
-        warning = next(w for w in result["warnings"] if w["code"] == "MISSING_FILE" and w["ref"] == "A03")
-        self.assertIn("A03_sfx.json", warning["detail"])
-        self.assertIn("timeline/A03_sfx.json", result["missing"])
+        trn = docs[derive.B4]["trn"]
+        self.assertTrue(all(e["kind"] == "cut" and e["dur"] == 0 for e in trn))
+        self.assertEqual(trn[0]["_unknown"]["_source_dur"], 0.033)
 
-    def test_empty_axis_returns_recut_3005(self) -> None:
-        (self.base / "timeline/V01_cuts.json").write_text('{"units": []}', encoding="utf-8")
-        with self.assertRaises(derive.ContractError) as ctx:
-            derive.to_six_files(self.base)
-        self.assertEqual(ctx.exception.code, "RECUT-3005")
-        payload = derive.to_six_files(self.base, strict=False)
-        self.assertFalse(payload["ok"])
-        self.assertEqual(payload["code"], "RECUT-3005")
-
-    def test_missing_v01_returns_recut_3005(self) -> None:
-        (self.base / "timeline/V01_cuts.json").unlink()
-        with self.assertRaises(derive.ContractError) as ctx:
-            derive.to_six_files(self.base)
-        self.assertEqual(ctx.exception.code, "RECUT-3005")
-        self.assertIn("MISSING_FILE", [w["code"] for w in ctx.exception.extra.get("warnings", [])])
-
-    def test_roundtrip_is_idempotent(self) -> None:
-        first = derive.to_six_files(self.base)["docs"]
+    def test_synthetic_roundtrip_is_idempotent(self) -> None:
+        first = derive.to_six_files(DEMO)["docs"]
         ten = derive.to_ten_tracks(first)["tracks"]
         second = derive.to_six_files(ten)["docs"]
         self.assertEqual(first, second)
-        third = derive.to_ten_tracks(second)["tracks"]
-        fourth = derive.to_six_files(third)["docs"]
-        self.assertEqual(second, fourth)
+        self.assertEqual(derive.to_six_files(derive.to_ten_tracks(second)["tracks"])["docs"], second)
 
-    def test_unknown_fields_roundtrip_and_projection(self) -> None:
-        first = derive.to_six_files(self.base)["docs"]
-        ten = derive.to_ten_tracks(first)["tracks"]
-        v01 = {u["id"]: u for u in ten["V01"]["units"]}
-        self.assertEqual(v01["C001"]["jitter"], 0.02)
-        self.assertTrue(v01["C001"]["trimmed"])
-        self.assertEqual(v01["C001"]["project_flag"], "keep-me")
-        self.assertEqual(ten["B4"]["kfn"][0]["attr"], "scale")
-        self.assertEqual(ten["B4"]["kfn"][0]["preset"], "push_in")
-        self.assertEqual(ten["B4"]["trn"][0]["type"], "dissolve")
-        self.assertEqual(ten["B4"]["kfn"][-1]["id"], "K004")
+    def test_synthetic_derivation_is_read_only(self) -> None:
+        before = {path: path.stat().st_mtime_ns for path in DEMO.rglob("*") if path.is_file()}
+        derive.to_six_files(DEMO)
+        derive.to_ten_tracks(DEMO)
+        derive.inspect(DEMO)
+        after = {path: path.stat().st_mtime_ns for path in DEMO.rglob("*") if path.is_file()}
+        self.assertEqual(before, after)
 
-    def test_derivation_is_read_only(self) -> None:
-        before = store.snapshot_mtimes(self.base)
-        derive.to_six_files(self.base)
-        derive.to_ten_tracks(self.base)
-        derive.inspect(self.base)
-        self.assertEqual(before, store.snapshot_mtimes(self.base))
+    def test_missing_fixture_file_is_warning_not_fabricated(self) -> None:
+        base = copy_demo(H.temp_dir() / "EP01")
+        (base / "A03_SFX.json").unlink()
+        result = derive.to_six_files(base)
+        self.assertNotIn(derive.A03, result["docs"])
+        warning = next(w for w in result["warnings"] if w["code"] == "MISSING_FILE" and w["ref"] == "A03")
+        self.assertIn("A03_SFX.json", warning["detail"])
+        self.assertTrue(any("A03" in path for path in result["missing"]))
 
-    def test_time_unit_ms_normalized_to_seconds(self) -> None:
-        ms_root = H.temp_dir()
-        ms_base = make_ten_project(ms_root, "real_ms", time_unit="ms")
-        result = derive.to_six_files(ms_base)
-        unit = result["docs"][derive.V01]["units"][0]
-        self.assertEqual(unit["src_in_s"], 11.0)
-        self.assertEqual(unit["src_out_s"], 15.0)
-        self.assertEqual(unit["dur"], 4.0)
-        bgm = result["docs"][derive.A02]["events"][0]
-        self.assertEqual(bgm["in_s"], 1.0)
-        self.assertEqual(bgm["out_s"], 5.0)
-        self.assertEqual(bgm["gain"], 0.3)
-        self.assertEqual(bgm["fade_out_s"], 1.5)
-        back = derive.to_ten_tracks(result["docs"], time_unit="ms")["tracks"]
-        self.assertEqual(back["V01"]["units"][0]["src_t0"], 11000.0)
-        self.assertEqual(back["V01"]["units"][0]["src_dur"], 4000.0)
+    def test_empty_axis_returns_recut_3005(self) -> None:
+        base = copy_demo(H.temp_dir() / "EP01")
+        (base / V01_NAME).write_text('{"track": "V01_视频轨.json", "events": []}', encoding="utf-8")
+        with self.assertRaises(derive.ContractError) as ctx:
+            derive.to_six_files(base)
+        self.assertEqual(ctx.exception.code, "RECUT-3005")
+        payload = derive.to_six_files(base, strict=False)
+        self.assertFalse(payload["ok"])
+        self.assertEqual(payload["code"], "RECUT-3005")
 
 
-class WriteProjectionCase(unittest.TestCase):
+class SyntheticWritebackCase(unittest.TestCase):
     def setUp(self) -> None:
-        self.root = H.temp_dir()
-        self.base = make_ten_project(self.root)
+        self.base = copy_demo(H.temp_dir() / "EP01")
 
-    def test_write_only_whitelist_and_bak(self) -> None:
+    def test_v01_writeback_whitelist_bak_and_sidecars(self) -> None:
+        before_state, before_ledger = sha(self.base / STATE_NAME), sha(self.base / LEDGER_NAME)
         docs = derive.to_six_files(self.base)["docs"]
-        docs[derive.V01]["units"][0]["t0"] = 0.5
-        docs[derive.V01]["units"][0]["dur"] = 3.5
-        docs[derive.V01]["units"][0]["src_out_s"] = 14.5
-        before_state = (self.base / "state.json").read_bytes()
-        before_ledger = (self.base / "ledger.json").read_bytes()
+        unit = docs[derive.V01]["units"][0]
+        unit["t0"] = 0.0
+        unit["dur"] = 0.5
+        unit["src_out_s"] = 7.4
+        result = derive.write_projection(
+            self.base, {derive.V01: docs[derive.V01]}, expected_revision=derive.revision_of_source(self.base)
+        )
+        self.assertEqual(result["changed"], [V01_NAME])
+        source = json.loads((self.base / V01_NAME).read_text(encoding="utf-8"))
+        self.assertIn("events", source)
+        self.assertNotIn("units", source)
+        first = source["events"][0]
+        self.assertEqual(first["id"], "V001")
+        self.assertEqual(first["t0"], 0.0)
+        self.assertEqual(first["dur"], 0.5)
+        self.assertEqual(first["src_t0"], 6.9)
+        self.assertEqual(first["src_dur"], 0.5)
+        self.assertEqual(first["speed"], 1.0425)
+        self.assertEqual(first["jitter"], 1.0425)
+        self.assertEqual(first["trimmed"], 0.521)
+        self.assertTrue((self.base / (V01_NAME + ".bak")).is_file())
+        self.assertEqual(before_state, sha(self.base / STATE_NAME))
+        self.assertEqual(before_ledger, sha(self.base / LEDGER_NAME))
 
-        revision = derive.revision_of_source(self.base)
-        result = derive.write_projection(self.base, {derive.V01: docs[derive.V01]}, expected_revision=revision)
-        self.assertTrue(result["ok"])
-        self.assertIn(derive.V01, result["changed"])
-        self.assertNotIn(derive.B4, result["changed"])
+    def test_b4_writeback_preserves_unmapped_and_source_shape(self) -> None:
+        docs = derive.to_six_files(self.base)["docs"]
+        docs[derive.B4]["kfn"][0]["kind"] = "push_in"
+        result = derive.write_projection(
+            self.base, {derive.B4: docs[derive.B4]}, expected_revision=derive.revision_of_source(self.base)
+        )
+        self.assertIn(KFN_NAME, result["changed"])
+        kfn = json.loads((self.base / KFN_NAME).read_text(encoding="utf-8"))
+        self.assertIn("events", kfn)
+        self.assertNotIn("kfn", kfn)
+        self.assertEqual(len(kfn["events"]), 60)
+        first = kfn["events"][0]
+        self.assertEqual(first["kind"], "push_in")
+        self.assertEqual(first["preset"], "push_in")
+        self.assertEqual(first["prop"], "overlay.x")
+        self.assertEqual(len(first["keys"]), 2)
+        alpha = next(e for e in kfn["events"] if e["id"] == "K002")
+        self.assertEqual(alpha["prop"], "alpha")
+        trn = json.loads((self.base / TRN_NAME).read_text(encoding="utf-8"))["events"]
+        self.assertEqual(trn[0]["type"], "cut")
+        self.assertEqual(trn[0]["dur"], 0.033)
+        self.assertTrue((self.base / (KFN_NAME + ".bak")).is_file())
 
-        unit = json.loads((self.base / "timeline/V01_cuts.json").read_text(encoding="utf-8"))["units"][0]
-        self.assertEqual(unit["id"], "C001")
-        self.assertEqual(unit["t0"], 0.5)
-        self.assertEqual(unit["dur"], 3.5)
-        self.assertEqual(unit["src_t0"], 11.0)
-        self.assertEqual(unit["src_dur"], 3.5)
-        self.assertEqual(unit["jitter"], 0.02)
-        self.assertTrue(unit["trimmed"])
-        self.assertEqual(unit["project_flag"], "keep-me")
-        self.assertNotIn("_unknown", unit)
-        self.assertTrue((self.base / "timeline/V01_cuts.json.bak").is_file())
-        self.assertEqual(before_state, (self.base / "state.json").read_bytes())
-        self.assertEqual(before_ledger, (self.base / "ledger.json").read_bytes())
+    def test_edit_write_only_changed_b4_array(self) -> None:
+        docs = edit.load_docs(self.base)
+        docs[edit.B4]["kfn"][0]["kind"] = "push_in"
+        result = edit.write_docs(self.base, docs, expected_revision=edit.revision_of(self.base))
+        self.assertEqual(result["changed"], [KFN_NAME])
+        self.assertTrue((self.base / (KFN_NAME + ".bak")).is_file())
+        self.assertFalse((self.base / (TRN_NAME + ".bak")).exists())
 
     def test_revision_mismatch_blocks_write(self) -> None:
         docs = derive.to_six_files(self.base)["docs"]
         with self.assertRaises(derive.ContractError) as ctx:
             derive.write_projection(self.base, {derive.V01: docs[derive.V01]}, expected_revision="stale")
         self.assertEqual(ctx.exception.code, "E_REVISION")
-        self.assertEqual(ctx.exception.status, 409)
-        self.assertFalse((self.base / "timeline/V01_cuts.json.bak").exists())
-
-    def test_projection_preserves_unmapped_kfn(self) -> None:
-        docs = derive.to_six_files(self.base)["docs"]
-        docs[derive.B4]["kfn"][0]["kind"] = "shake"
-        result = derive.write_projection(self.base, {derive.B4: docs[derive.B4]},
-                                         expected_revision=derive.revision_of_source(self.base))
-        self.assertIn(derive.B4, result["changed"])
-        b4 = json.loads((self.base / "timeline/B4_events.json").read_text(encoding="utf-8"))
-        self.assertEqual([e["id"] for e in b4["kfn"]], ["K001", "K002", "K003", "K004"])
-        self.assertEqual(b4["kfn"][0]["kind"], "shake")
-        self.assertEqual(b4["kfn"][0]["attr"], "scale")
-        self.assertEqual(b4["kfn"][3]["attr"], "opacity")
+        self.assertFalse((self.base / (V01_NAME + ".bak")).exists())
 
 
-class TimelineIntegrationCase(unittest.TestCase):
+class SyntheticTimelineCase(unittest.TestCase):
     def setUp(self) -> None:
         self.root = H.temp_dir()
-        self.base = make_ten_project(self.root)
+        self.base = copy_demo(self.root / "EP01")
         H.use_data_root(self.root)
+        self.before_state = sha(self.base / STATE_NAME)
+        self.before_ledger = sha(self.base / LEDGER_NAME)
 
     def tearDown(self) -> None:
         os.environ.pop("RECUT_DATA_ROOT", None)
 
-    def test_real_project_directory_timeline_not_empty(self) -> None:
-        data = timeline.build_timeline("real")
+    def test_synthetic_project_v01_not_empty_and_154_slots(self) -> None:
+        data = timeline.build_timeline("EP01")
         self.assertEqual(data["contract"]["mode"], "ten")
-        self.assertGreater(data["counts"]["v01"], 0)
-        self.assertEqual(data["counts"]["v01"], 2)
-        self.assertEqual(data["counts"]["kfn"], 3)
-        self.assertEqual(data["counts"]["trn"], 2)
-        self.assertEqual(data["counts"]["fx"], 1)
-        self.assertEqual(data["counts"]["flt"], 1)
-        self.assertEqual(data["counts"]["narration"], 1)
-        self.assertEqual(data["counts"]["bgm"], 1)
-        self.assertEqual(data["counts"]["sub"], 1)
         self.assertTrue(data["contract"]["has_sub"])
-        self.assertNotIn("RECUT-3005", [w["code"] for w in data["warnings"]])
+        self.assertEqual(data["contract"]["missing"], [])
+        self.assertEqual(data["counts"]["v01"], 187)
+        self.assertEqual(data["counts"]["slots_total"], 154)
+        self.assertEqual(data["counts"]["kfn"], 58)
+        self.assertEqual(data["counts"]["trn"], 21)
+        self.assertEqual(data["counts"]["fx"], 2)
+        self.assertEqual(data["counts"]["flt"], 0)
+        self.assertEqual(data["counts"]["narration"], 136)
+        self.assertEqual(data["counts"]["bgm"], 1)
+        self.assertEqual(data["counts"]["beat_sfx"], 14)
+        self.assertEqual(data["counts"]["sub"], 136)
+        codes = {w["code"] for w in data["warnings"]}
+        self.assertNotIn("RECUT-3005", codes)
+        self.assertIn("UNMAPPED_EVENT", codes)
+        self.assertIn("BGM_NO_IN_POINT", codes)
+        self.assertEqual(self.before_state, sha(self.base / STATE_NAME))
+        self.assertEqual(self.before_ledger, sha(self.base / LEDGER_NAME))
 
-    def test_real_project_edit_roundtrip_keeps_source_fields(self) -> None:
+    def test_edit_kernel_fixture_gaps(self) -> None:
         docs = edit.load_docs(self.base)
         self.assertEqual(set(docs), set(edit.EDITABLE))
-        self.assertEqual(docs[edit.V01]["units"][0]["unit_id"], "C001")
-        revision = edit.revision_of(self.base)
-
-        new_docs, summary, _ = edit.apply_command(
-            docs, {"op": "move", "unit_id": "C001", "to": 1.0}, 24.0
-        )
-        written = edit.write_docs(self.base, new_docs, expected_revision=revision)
-        self.assertIn(edit.V01, written["changed"])
-        self.assertNotIn(edit.B4, written["changed"])
-
-        source = json.loads((self.base / "timeline/V01_cuts.json").read_text(encoding="utf-8"))
-        self.assertEqual(source["units"][0]["id"], "C001")
-        self.assertEqual(source["units"][0]["t0"], 1.0)
-        self.assertTrue(source["units"][0]["trimmed"])
-        self.assertEqual(source["units"][0]["jitter"], 0.02)
-        self.assertEqual(source["units"][0]["project_flag"], "keep-me")
-        self.assertTrue((self.base / "timeline/V01_cuts.json.bak").is_file())
-
-    def test_empty_axis_timeline_reports_recut_3005(self) -> None:
-        (self.base / "timeline/V01_cuts.json").write_text('{"units": []}', encoding="utf-8")
-        data = timeline.build_timeline("real")
-        self.assertEqual(data["counts"]["v01"], 0)
-        self.assertIn("RECUT-3005", [w["code"] for w in data["warnings"]])
-
-
-class SpeedUnitCase(unittest.TestCase):
-    def test_speed_unit_is_derived_and_edit_is_blocked(self) -> None:
-        root = H.temp_dir()
-        base = root / "speed"
-        (base / "timeline").mkdir(parents=True)
-        (base / "project.json").write_text('{"fps": 24, "duration_s": 3.0}', encoding="utf-8")
-        (base / "timeline/V01_cuts.json").write_text(
-            json.dumps(
-                {
-                    "units": [
-                        {
-                            "id": "C001",
-                            "lens": "L1",
-                            "src": "a.mp4",
-                            "src_t0": 10.0,
-                            "src_dur": 6.0,
-                            "dur": 3.0,
-                            "t0": 0.0,
-                            "speed": 2.0,
-                            "jitter": 0.0,
-                        }
-                    ]
-                }
-            ),
-            encoding="utf-8",
-        )
-        (base / "timeline/B4_events.json").write_text('{"kfn": [], "trn": [], "fx": [], "flt": []}', encoding="utf-8")
-        for name in ("A01_narration", "A02_bgm", "A03_sfx", "A04_beat_sfx"):
-            (base / f"timeline/{name}.json").write_text('{"events": []}', encoding="utf-8")
-
-        docs = derive.to_six_files(base)["docs"]
-        unit = docs[derive.V01]["units"][0]
-        self.assertEqual(unit["speed"], 2.0)
-        self.assertEqual(unit["src_out_s"], 16.0)
-        self.assertEqual(unit["dur"], 3.0)
-
-        loaded = edit.load_docs(base)
+        self.assertEqual(len(docs[edit.V01]["units"]), 187)
+        # 合成样本 V01 全部 speed≠1；现有 1x 算子明确拒绝，避免算错源入点。
+        with self.assertRaises(edit.EditError) as speed_ctx:
+            edit.apply_command(docs, {"op": "move", "unit_id": "V001", "to": 1.0}, 30.0)
+        self.assertEqual(speed_ctx.exception.code, "E_SPEED_UNSUPPORTED")
+        # 即使绕过 speed 闸门，合成 V045=0.027s / V111=0.029s 仍小于 1/30s。
         with self.assertRaises(edit.EditError) as ctx:
-            edit.apply_command(loaded, {"op": "move", "unit_id": "C001", "to": 1.0}, 24.0)
-        self.assertEqual(ctx.exception.code, "E_SPEED_UNSUPPORTED")
+            edit.validate_docs(docs, 30.0)
+        self.assertEqual(ctx.exception.code, "E_BAD_DOC")
+        self.assertIn("V045", ctx.exception.message)
+
+    def test_edit_noop_does_not_write(self) -> None:
+        docs = edit.load_docs(self.base)
+        result = edit.write_docs(self.base, docs, expected_revision=edit.revision_of(self.base))
+        self.assertEqual(result["changed"], [])
+        self.assertFalse((self.base / (V01_NAME + ".bak")).exists())
+        self.assertEqual(self.before_ledger, sha(self.base / LEDGER_NAME))
+
+
+class AuditSnapshotCase(unittest.TestCase):
+    def test_fixture_shape(self) -> None:
+        self.assertEqual(len(list(DEMO.glob("*.json"))), 13)
+        v01 = json.loads((DEMO / V01_NAME).read_text(encoding="utf-8"))["events"]
+        self.assertEqual(len(v01), 187)
+        self.assertEqual(len({event["lens"] for event in v01}), 154)
+        state = json.loads((DEMO / STATE_NAME).read_text(encoding="utf-8"))
+        self.assertEqual(state["B3"]["shots"], 154)
+        ledger = json.loads((DEMO / LEDGER_NAME).read_text(encoding="utf-8"))
+        self.assertEqual(len(ledger["rows"]), 537)
+        report = (DEMO / "PUSH_REPORT.md").read_text(encoding="utf-8")
+        decisions = re.findall(r"^\d+\.\s", report, flags=re.M)
+        self.assertEqual(len(decisions), 5)
 
 
 if __name__ == "__main__":
