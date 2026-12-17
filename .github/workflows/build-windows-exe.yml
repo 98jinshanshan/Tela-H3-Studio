@@ -1,8 +1,21 @@
 name: build-windows-exe
 
-# 只手动触发：Windows 便携版 ManjuRecut.exe（PyInstaller onedir + pywebview）
+# Windows 便携版 ManjuRecut.exe（PyInstaller onedir + pywebview）
+#
+# 触发方式：
+# * workflow_dispatch：合并到默认分支后可在 Actions 页面手动跑；
+# * push（仅本分支 + 构建链文件）：workflow_dispatch 要求工作流先存在于默认分支，
+#   在未动 main 的前提下用这条路径触发真实 Windows 构建。
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feature/manju-recut-console
+    paths:
+      - ".github/workflows/build-windows-exe.yml"
+      - "manju-recut-console/desktop_entry.py"
+      - "manju-recut-console/build_exe.bat"
+      - "manju-recut-console/requirements-desktop.txt"
 
 permissions:
   contents: write
