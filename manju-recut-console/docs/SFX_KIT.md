@@ -134,6 +134,8 @@ at            = 画面时刻 − (sync.at / r)
 | API | `console_server.py` | `GET /api/sfx/kit`、`GET /api/sfx/kit/{id}`、`GET /api/sfx/kit/audio/{id}`；音频支持 Range，只服务索引内 id |
 | 屏 5 | `web/js/sfx_kit.js` + `web/index.html` | 分类/搜索/时长/适配过滤；列表显示 id/category/duration/sync.at/under_voiceover_db；`<audio>` 试听；选中显示建议落点 |
 
+真实浏览器验证截图：[screenshots/sfx-kit-screen5.png](screenshots/sfx-kit-screen5.png)。
+
 缺 WAV 时的降级：
 
 - 列表仍返回 320 条，每条 `audio.status` 为 `missing`，试听按钮禁用；
