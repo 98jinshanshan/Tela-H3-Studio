@@ -110,7 +110,12 @@ jobs:
           $archive = [System.IO.Compression.ZipFile]::OpenRead($zip.FullName)
           try {
             "zip_entries=$($archive.Entries.Count)"
-            "zip_wav=$(@($archive.Entries | Where-Object { $_.FullName -like "assets/sfx_kit/*.wav" }).Count)"
+            $zipWav = @($archive.Entries | Where-Object { $_.FullName -like "*/assets/sfx_kit/*.wav" }).Count
+            "zip_wav=$zipWav"
+            if ($zipWav -ne 320) { throw "zip 内 WAV 数量不是 320：$zipWav" }
+            $zipIndex = @($archive.Entries | Where-Object { $_.FullName -like "*/docs/sfx_kit/sounds.index.json" }).Count
+            "zip_index=$zipIndex"
+            if ($zipIndex -ne 1) { throw "zip 内缺少 sounds.index.json" }
             $hasExe = @($archive.Entries | Where-Object { $_.FullName -eq "ManjuRecut.exe" }).Count
             "zip_exe=$hasExe"
             if ($hasExe -ne 1) { throw "zip 根目录缺少 ManjuRecut.exe" }
