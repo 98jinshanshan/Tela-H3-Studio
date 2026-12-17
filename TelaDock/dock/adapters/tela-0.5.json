@@ -1,0 +1,30 @@
+{
+  "tela_range": ">=0.5.0 <0.6.0",
+  "slots": {
+    "topbar.right.before_settings": {
+      "selector": "header.topbar .top-r",
+      "mode": "prepend",
+      "fallback": "floating"
+    },
+    "topbar.left.after_gpu": {
+      "selector": "header.topbar .gpu-chip",
+      "mode": "after",
+      "fallback": "floating"
+    },
+    "settings.section": {
+      "selector": "#settingsModal .modal-body",
+      "mode": "append",
+      "fallback": "dock-page"
+    },
+    "dock.main": {
+      "selector": "#dock-slots",
+      "mode": "append",
+      "fallback": "dock-page"
+    }
+  },
+  "actions": {
+    "setTask": "setTask",
+    "setMode": "setMode",
+    "openModal": "openModal"
+  }
+}

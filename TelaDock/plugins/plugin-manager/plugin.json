@@ -1,0 +1,11 @@
+{
+  "id": "plugin-manager",
+  "name": "插件管理器",
+  "version": "0.1.0",
+  "type": "ui+service",
+  "enabled": true,
+  "description": "插件列表、启停、配置入口与状态面板。",
+  "ui": "ui/index.js",
+  "slots": ["topbar.right.before_settings", "dock.main"],
+  "permissions": ["plugins.read", "plugins.write", "events"]
+}

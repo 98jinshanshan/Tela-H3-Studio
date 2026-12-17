@@ -1,0 +1,9 @@
+{
+  "id": "headless-engine",
+  "name": "无界面引擎控制",
+  "version": "0.1.0",
+  "type": "service",
+  "enabled": true,
+  "description": "隐藏启动 Tela、按需唤醒、就绪探测与状态机。",
+  "permissions": ["lifecycle.engine", "events"]
+}

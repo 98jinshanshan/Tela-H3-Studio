@@ -1,0 +1,59 @@
+/* Minimal TelaDock styles; plugin UI is isolated in its own slots. */
+:root {
+  --dock-accent: #2563eb;
+  --dock-success: #16a34a;
+  --dock-danger: #dc2626;
+  --dock-muted: #6b7280;
+  --dock-surface: #ffffff;
+  --dock-border: #d1d5db;
+}
+
+html[data-theme="dark"] { --dock-surface: #1f2937; --dock-border: #4b5563; --dock-muted: #9ca3af; }
+
+.dock-page {
+  max-width: 880px;
+  margin: 40px auto;
+  padding: 24px;
+  background: var(--dock-surface);
+  border: 1px solid var(--dock-border);
+  border-radius: 14px;
+  font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+}
+.dock-page h1 { margin: 0 0 4px; font-size: 22px; }
+.dock-sub { color: var(--dock-muted); margin: 0 0 20px; font-size: 13px; }
+
+.dock-engine-summary {
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px 14px; margin-bottom: 16px;
+  border: 1px solid var(--dock-border); border-radius: 10px;
+  font-size: 13px;
+}
+.dock-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--dock-muted); display: inline-block; flex: none; }
+.dock-dot.ready { background: var(--dock-success); box-shadow: 0 0 0 4px rgba(22,163,74,.14); }
+.dock-dot.warming { background: #f59e0b; }
+.dock-dot.error { background: var(--dock-danger); }
+
+.dock-plugin-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.dock-plugin-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 12px; border: 1px solid var(--dock-border); border-radius: 10px; font-size: 13px;
+}
+.dock-plugin-name { font-weight: 600; }
+.dock-plugin-meta { color: var(--dock-muted); font-size: 12px; }
+.dock-btn {
+  border: 1px solid var(--dock-border); background: transparent; color: inherit;
+  border-radius: 8px; padding: 5px 10px; cursor: pointer; font-size: 12px;
+}
+.dock-btn:hover { border-color: var(--dock-accent); color: var(--dock-accent); }
+.dock-btn:disabled { opacity: .5; cursor: default; }
+
+.dock-topbar-button {
+  display: inline-flex; align-items: center; gap: 6px;
+  border: 1px solid var(--dock-border); background: transparent; color: inherit;
+  border-radius: 999px; padding: 5px 10px; cursor: pointer; font: inherit; font-size: 12px;
+  white-space: nowrap;
+}
+.dock-topbar-button:hover { border-color: var(--dock-accent); color: var(--dock-accent); }
+.dock-floating { position: fixed; right: 16px; bottom: 16px; z-index: 2147483000; }
+.dock-slot { display: contents; }
+.dock-error { color: var(--dock-danger); font-size: 12px; }
