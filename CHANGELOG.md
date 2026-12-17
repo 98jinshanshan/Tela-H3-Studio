@@ -6,6 +6,164 @@ All notable changes to **Tela Studio** are documented in this file.
 
 ---
 
+## v0.5.3 (2026-12-16)
+
+### Prompt `@` Autocomplete, Global Layout Hardening & Community PR/Issue Integrations
+- **Prompt `@` Autocomplete Overhaul & Lightbox Layering**:
+  - Fixed active-focus `<Picture N>` insertion failures when clicking autocomplete entries, and raised `.ref-pop` (`z-index: 115`) and lightbox (`z-index: 125`) stacking levels.
+  - Added `@` autocomplete to the Expand Prompt modal (`#promptExpandModal`) and Storyboard per-shot cards (`data-shot-idx`), enabled full-width `＠` trigger detection, and added context labels for `inpaint` canvas, `extend` video, `dub`, and Swap references.
+- **Long LoRA Name Flex Overflow Fix & Global Grid Hardening**:
+  - Fixed long filenames in extra/main LoRA selectors squeezing adjacent strength inputs and delete buttons out of bounds, and hardened `.ss-wrap` and `.g2/.g3/.g4` grid containers against horizontal overflow.
+- **`1MP–16MP` Image Resolution Ladder + Source Aspect / Pixels Follow-Reference ([PR #56](https://github.com/panxxpan/Tela-H3-Studio/pull/56), thanks [@fivemz](https://github.com/fivemz))**:
+  - Added full `1mp` / `2mp` / `4mp` / `6mp` / `8mp` / `12mp` / `16mp` presets (42 32px-aligned tiers) plus `source` aspect/pixel follow-reference with exact output downscaling to source dimensions (with L1 preflight guard when no reference image is uploaded).
+- **Hybrid Base & `ref2v_turbo` LoRA Detection + Built-in Turbo 6-Step Direct Run ([PR #63](https://github.com/panxxpan/Tela-H3-Studio/pull/63) / [Issue #61](https://github.com/panxxpan/Tela-H3-Studio/issues/61), [Issue #64](https://github.com/panxxpan/Tela-H3-Studio/issues/64), thanks [@jqiris](https://github.com/jqiris), [@kumo-31](https://github.com/kumo-31))**:
+  - Fixed `hybrid (fl2va+ref2va)` checkpoints with `lora=auto` falling back to 25 steps and `ref2v_turbo_8step/4step` accelerator LoRA recognition.
+  - Allowed built-in `Turbo` / `6step` / `4step` / `distill` checkpoints to run low-step passes without external LoRAs without being blocked by L3 guards.
+- **Upscale Source/Result Compare & Lightbox Zoom, Dialogue Highlighting, Image Caption Language Sync, Steps/Elapsed Readout & Model Manager Highlight ([PR #54](https://github.com/panxxpan/Tela-H3-Studio/pull/54), [#55](https://github.com/panxxpan/Tela-H3-Studio/pull/55), [#57](https://github.com/panxxpan/Tela-H3-Studio/pull/57), [#58](https://github.com/panxxpan/Tela-H3-Studio/pull/58), [#59](https://github.com/panxxpan/Tela-H3-Studio/pull/59), thanks [@fivemz](https://github.com/fivemz))**:
+  - Added Side-by-Side / Curtain / Onion-Skin before/after comparison on the Upscale stage plus scroll-to-zoom, drag-to-pan, and double-click `1:1 / 2×` lightbox controls.
+  - Added `+ Dialogue` template insertion, `(S1) says: <d>` syntax highlighting, and unclosed-tag / language-tag / character-budget hints in Video prompts.
+  - Aligned H3-Image AI caption/polish output language with the active UI locale, exposed steps and elapsed duration in stage metadata, and added click-to-highlight dependency navigation into Model Manager.
+
+---
+
+## v0.5.2 (2026-12-16)
+
+### Full `sfumato-ai/tela v0.5.22` Engine Adaptation (`BEST_TELA_VERSION = "0.5.22"`)
+- **Native FP16 Video VAE Decoding (`--quant vae-video-dec=fp16`)**:
+  - Added `--quant vae-video-dec=fp16` support across Pro Video and Swap workspaces, backed by the standalone FP16 3D Video VAE catalog entry (`minimax_h3_video_vae_fp16.safetensors`, 4.8 GB) and L1/L3 readiness guards.
+- **`TAEH3` Neural Live Preview & Unified `--preview` Modes**:
+  - Added the `TAEH3` 9.9 MB INT8 neural live preview decoder catalog entry (`vae_approx/`) and unified `--preview` modes (`auto` / `taeh3_12` / `taeh3_24` / `linear` / `off`). In `auto` mode, Tela Studio probes local `TAEH3` weights first and falls back to fast `linear` preview when absent to prevent domestic network download stalls.
+- **Text Quantization & `tela quantize` v2 Mixed-Precision Flags**:
+  - Added `--quant text=int4` prebuilt W4A8 compatibility guard and `--quant text=w4a16` CPU repack option, plus `tela quantize` v2 mixed-precision flags (`--av-lambda`, `--keep-int8-blocks`) in Model Manager.
+
+### Dual-Layer RSA-2048 + SHA-256 Official Integrity & Anti-Resale Guard
+- **Cryptographic Verification & Anti-Resale Protection (`studio/core/integrity_guard.py`, `studio/static/js/modals/anti-resale.js`)**:
+  - Adopted `Source-Available Community License v1.1` with a strict non-resale clause.
+  - Added dual-layer RSA-2048 + SHA-256 official manifest verification, a startup original-author & anti-scam full-refund notice modal (`Official Free · panxxpan` badge), per-task verification gate (`403` intercept), and a non-dismissible offline/tamper lockout alarm modal with online GitHub re-verification.
+
+---
+
+## v0.5.1 (2026-12-15)
+
+### Boot Reliability, ES-Module MIME Hardening & Cache-Busting
+- **Windows Registry `.js` MIME Override & Boot Hardening (`studio/app.py`, `studio/static/index.html`, `studio/static/js/*`)**:
+  - Overrode Windows Registry `.js` `text/plain` MIME mappings so FastAPI `StaticFiles` always serves native ES modules as `application/javascript`.
+  - Added a direct `studio/app.py` `sys.path` guard, older-Chromium polyfills (`Object.hasOwn`, `Array.prototype.at`, `String.prototype.replaceAll`), `?v=0.5.1` cache-busted static asset URLs, resilient modal opening (`openModal` error boundary), and an 8-second boot diagnostic watchdog.
+
+### Stage Memory Optimization, Thumbnails, Auto-Shutdown & Workflow Polish
+- **Lightweight JPEG Thumbnail Cache & Stage Video VRAM Release ([PR #50](https://github.com/panxxpan/Tela-H3-Studio/pull/50), thanks [@pokedo0](https://github.com/pokedo0))**:
+  - Added `/api/thumb` on-demand JPEG thumbnail caching for gallery cards (`<img loading="lazy">` with zero `<video>` tiles) plus PiP-safe stage `<video>` decoder VRAM release and DOM node reuse.
+- **Auto-Shutdown, Unified Notifications, `0.1 MP` Draft, Gallery Starring & Stage Params Panel ([PR #52](https://github.com/panxxpan/Tela-H3-Studio/pull/52), [PR #51](https://github.com/panxxpan/Tela-H3-Studio/pull/51), thanks [@pokedo0](https://github.com/pokedo0), [@chenyufei434-glitch](https://github.com/chenyufei434-glitch))**:
+  - Added post-queue auto-shutdown (`studio/services/auto_shutdown.py`) with a live countdown banner and one-click cancel, plus unified Windows WinRT Toast notifications and a 3-note completion chime (`video_done.wav`, using `<audio silent="true"/>` to avoid system sound clashes).
+  - Added a `0.1 MP` fast video draft preset, gallery item starring with a `★ Starred Only` (`★ 仅看收藏`) filter, and a collapsible stage parameter details panel.
+- **Kohya LoRA Recognition, Extra Model Dirs & Searchable LoRA Dropdowns ([PR #47](https://github.com/panxxpan/Tela-H3-Studio/pull/47), [PR #48](https://github.com/panxxpan/Tela-H3-Studio/pull/48), [PR #49](https://github.com/panxxpan/Tela-H3-Studio/pull/49), thanks [@MarsSovereign](https://github.com/MarsSovereign))**:
+  - Added Kohya-format H3 LoRA recognition, explicit ComfyUI grouped `w4/w6` (`weight_s_rel`) text-encoder warning, flat `.safetensors` extra model directory support, searchable LoRA dropdown selectors, and decimal typing preservation (`0.`) in numeric inputs.
+- **Video Swap Multi-Image Upload, Role Tags & AI Input Manager ([Issue #53](https://github.com/panxxpan/Tela-H3-Studio/issues/53), thanks [@Jimmy9511](https://github.com/Jimmy9511))**:
+  - Added `<Picture 2..7>` drag-and-drop multi-image upload in Video Swap, per-image asset role tags (`outfit`, `prop`, `bg`, `symbol`, `face`, `other`, `custom`), and a pre-AI-write input manager with scene/shot notes.
+
+---
+
+## v0.5.0 (2026-12-15)
+
+### Full `sfumato-ai/tela v0.5.21` Kernel Adaptation (`BEST_TELA_VERSION = "0.5.21"`)
+- **Lossless Video-to-Audio Dubbing (`--dub`) & Seamless Video+Audio Extension (`--extend`)**:
+  - Added lossless `-c:v copy` Video-to-Audio dubbing (`--dub`) and seamless multi-frame video+audio continuation (`--extend [:frames][:at=idx][:no-audio][:soft]`) submodes in the Video workspace with dedicated L1/L3 capability & mutex guards.
+- **Composable Guidance, Host Refiner Residency & Reproducible Metadata**:
+  - Added composable base-H3 guidance (`--guidance` & `--slg`), host text-refiner residency (`--refiner-residency host`, saving ~1.5 GiB VRAM on LoRA renders), and reproducible render metadata (`--metadata embed|sidecar|none`).
+- **Unpruned Comfy-Org H3 Checkpoints, Diagnostics & Safe-Path Staging**:
+  - Enabled direct loading of unpruned Comfy-Org H3 checkpoints (`minimax_h3_{fl2va,ref2va}_{bf16,int8_convrot}`) via load-time rank-8 AdaLN projection, added `tela doctor --json` CUDA kernel-image diagnostics (`kernel_image_ok`), and extended Windows non-ASCII safe-path staging to `--dub`, `--extend`, and `--from`.
+
+### Full-Stack Clean Architecture Refactoring (Backend Layered Architecture & Frontend Native ES Modules)
+- **Backend Layered Decomposition (`studio/core`, `studio/catalog`, `studio/schemas`, `studio/runtime`, `studio/compilers`, `studio/services`, `studio/routes`)**:
+  - Decomposed the 16,668-line `studio/app.py` monolith into a strictly unidirectional layered architecture while keeping a 199-line backward-compatible `studio/app.py` facade.
+  - Introduced composable Pydantic request mixins, a `DEPRECATED_FIELD_ALIASES` schema migrator, and `TASK_REGISTRY` for unified task dispatch.
+- **Frontend Native ES Modules (`studio/static/index.html`, `studio/static/css/*`, `studio/static/js/*`)**:
+  - Decomposed the 14,065-line HTML monolith into a 3,450-line HTML shell + 3 modular CSS stylesheets + 11 zero-build Native ES Modules (`core`, `components`, `workspaces`, `modals`).
+  - Added `StudioStore` transaction batching, a 3-guard `BindingEngine`, keyed `AbortController` preview cancellation, `<script type="importmap">`, and `/static/` `Cache-Control: no-cache`.
+- **Self-Updater Atomic Cleanup (`studio/updater.py`)**:
+  - Enhanced the self-updater with atomic whitelisted orphan-file and empty-directory pruning across upgrades and rollbacks.
+
+---
+
+## v0.4.15 (2026-12-14)
+
+### Community PR #42 & Multi-Route Fast Downloader, Gallery Pagination, Storyboard Raw Refs, SelfLift Refine, Auto-Save Settings & Prompt Editor
+- **Community PR #42 & Concurrent Model Downloader ([PR #42](https://github.com/panxxpan/Tela-H3-Studio/pull/42), thanks [@pokedo0](https://github.com/pokedo0))**:
+  - Merged multi-route download source selector (`auto` / `hf_mirror` / `huggingface` / `modelscope`) with persistent config (`model_download_source`), stdlib 8-connection HTTP Range downloader (`studio/fast_hf_downloader.py`) with resume bitmap & same-source SDK fallback, and official HF source for Singularity.
+- **Gallery Pagination, Stage Clear Preview & Brand Favicon ([Issue #40](https://github.com/panxxpan/Tela-H3-Studio/issues/40), [#38](https://github.com/panxxpan/Tela-H3-Studio/issues/38), thanks [@YN-WeiWei](https://github.com/YN-WeiWei), [@34262315716](https://github.com/34262315716))**:
+  - Removed the 24/40 cap in `GET /api/gallery` (now supporting up to 500 items and optional `page` / `page_size` pagination) and added client-side pagination controls (`12` per page per tab).
+  - Added **Clear Preview** across all 4 stages (`swap`, `video`, `image`, `upscale`) to clear media playback and restore empty placeholders without touching files on disk.
+  - Added vector favicon (`studio/static/favicon.svg`, `/favicon.ico`) and registered it in updater/release manifests.
+- **ComfyUI `unet` / `checkpoints` DiT Scan, Pillow Dependency & Visible VRAM Strategy ([Issue #37](https://github.com/panxxpan/Tela-H3-Studio/issues/37), [#35](https://github.com/panxxpan/Tela-H3-Studio/issues/35), [#39](https://github.com/panxxpan/Tela-H3-Studio/issues/39), thanks [@34262315716](https://github.com/34262315716), [@MarsSovereign](https://github.com/MarsSovereign))**:
+  - Scanned `models/unet/` and `models/checkpoints/` alongside `diffusion_models/` with resolved-path deduplication; updated `resolve_model_cli_spec()` to emit absolute paths for non-`diffusion_models/` entries.
+  - Added `pillow>=10.0.0` to `requirements.txt` and `studio/bootstrap.ps1`, plus clearer missing-Pillow logging in `_color_match_image()`.
+  - Added `_enrich_vram_plan_policy()` to surface exact emitted runtime flags (`--vram-budget`, `--qkv-chunk`, `--preload-codecs`, `--gpu-limit`, auto per-stage offload) directly inside the VRAM status bar in Beginner and Pro modes.
+- **Storyboard Raw References, SelfLift `refine` & Built-in Recipe Canvas Preservation ([Issue #44](https://github.com/panxxpan/Tela-H3-Studio/issues/44), [#41](https://github.com/panxxpan/Tela-H3-Studio/issues/41), [#43](https://github.com/panxxpan/Tela-H3-Studio/issues/43), thanks [@MarsSovereign](https://github.com/MarsSovereign), [@wanshengvip-svg](https://github.com/wanshengvip-svg), [@pokedo0](https://github.com/pokedo0))**:
+  - Exposed global (`shotsRefs` → `--ref`) and per-shot (`sh.ref[]`) raw reference image uploads in Storyboard (`--shots`) with `ref2va` role routing and full UI removal/preview chips.
+  - Unlocked `--shots` + `--latent-upscaler` on `tela v0.5.20+`, added L3 `latent_upscaler_split_window_mutex` guard (with one-click switch to `refine`), omitted `single_pass_lock_wf` when `split` is requested, and computed live Pass-2 Refine step estimates (`max(min(steps, 4), ceil(steps * denoise))`).
+  - Built-in Pro recipes (`r.builtin`) now default to `preserveCanvas: true` while custom saved recipes restore saved canvas geometry.
+- **Auto-Save Settings on Close, Workspace Persistence & Prompt Expand Editor**:
+  - `#settingsModal` now snapshots values on open and auto-saves dirty changes on `×` / backdrop / `Esc` close (with an explicit **Discard** button).
+  - Persists reusable workspace tuning parameters in `localStorage` (`tela.ui.workspace_prefs.v1`) across reloads without storing ephemeral uploaded file paths, paired with a **Reset Workspace Defaults** button.
+  - Added `#promptExpandModal` (`⤢ Expand`) for all prompt inputs (including dynamic Storyboard shot textareas) with real-time 2-way sync, `@` autocomplete, character/`||` beat counters, and `Ctrl+Enter` shortcut.
+
+---
+
+## v0.4.14 (2026-12-13)
+
+### Exact 5s Reference Video Duration Preservation & True OS CSPRNG Random Seeds
+- **5-Second Reference Video Duration Fix (`studio/app.py`, `studio/static/index.html`)**:
+  - Updated `SwapGenReq.start_sec`, MCP `run_swap` default, and Beginner/Pro Swap `#bSwapStart`/`#pSwapStart` from `4.0` to `0.0`, with automatic clamping on uploaded `swapVid` assets (`<= 5.5s -> 0.0`, or auto-shifted back when `< 5.17s` remains).
+  - Updated Swap `preview_5s` FFmpeg slicing from `-t 5.1` (122–123 frames floored by MiniMax-H3's `17k + 5` grid to `107 frames / 4.46s`) to exact `-frames:v 124 -t 5.18`.
+  - Added `_calc_h3_tail_pad_frames()`, `_pad_video_tail_frames()`, and `_trim_video_to_exact_frames()` to temporarily tail-clone non-`17k + 5` sources (e.g., exact `5.00s / 120 frames`) up to `124 frames` across Swap (compatible with `blur_mode`) and Video Inpaint (`canvas_path` + video `mask_path`, preserving native non-24fps FPS), then atomically trim the generated output back to exact `orig_frames` and record real probed `duration`/`frames` in `.meta.json`.
+- **True OS CSPRNG Random Seed Resolution (`studio/task_queue.py`, `studio/app.py`, `studio/static/index.html`, `locales/*.json`)**:
+  - Replaced hardcoded Swap seed `1489` in UI, payload builder, `SwapGenReq`, and MCP `run_swap` with `-1` (random), and unified `#psSeed` / `#puSeed` labels as `随机种子 (-1随机)`.
+  - Replaced stdlib `random.randint` in `expand_batch_seeds()` with `secrets.randbelow` (OS CSPRNG) while preserving its return contract, added `_resolve_runtime_seed()`, resolved distinct positive seeds in `_enqueue_render_batch()` and across all 4 workers (`image`, `video`, `swap`, `upscale` — ensuring standalone SeedVR2 emits `:seed=<N>` while deterministic RelayVSR omits it), assigned distinct per-shot CSPRNG seeds in storyboard `shots.json`, surfaced resolved `seed` in stage metadata bars, and preserved `params["seed"] = -1` for parameter reuse.
+- **Verification**:
+  - Verified with `SeedAndFiveSecondDurationFixTests` (including real FFmpeg 9.0.2 `120f -> 124f -> 120f` round-trip and blur-filter padding), 150/150 Python unit tests, 16/16 Node UI tests (`tests/i18n.test.cjs`), `tools/audit_i18n.py --json` (0 missing), and headless Chrome UI screenshot inspection.
+
+---
+
+## v0.4.13 (2026-12-12)
+
+### `sfumato-ai/tela v0.5.20` Adaptation, Independent SelfLift Layer (`3D-Conv v1` / `LMS v0.1`) & Sequential Pixel Upscale Chaining
+- **Upstream `tela v0.5.20` Capabilities & Diagnostics (`studio/app.py`, `studio/model_registry.py`)**:
+  - Updated `STUDIO_VERSION` to **`0.4.13`** and `BEST_TELA_VERSION` to **`0.5.20`**, preserving additive `tela doctor --json` capability flags (`relayvsr_x4`, `latent_upscaler`, `selflift`, `controlnet`, `dial`, `ref_match_max`, `ref_prompt_only`, `spark_reblock_reuse`, `turing_sm75`, `shots_upscaler_fixed`).
+  - Enabled Turing (`sm_75`) support on `tela v0.5.20+` while strictly gating `--quant attn=fp8` to Ada+ (`sm_89+`), added **RelayVSR ×4** (`relayvsr-x4`, paired with ×4 Flash VAE inspection), **Fun ControlNet-Union v2** (`--controlnet` + `--control`, block/tensor header validator, NVFP4/Remake/StepCache mutex guards), **Steering Vectors (`--dial`)** multi-item stacking (`strength` + `:hold`), `--ref` modifiers (`:match`, `:max`, `:prompt`), `--spark-reblock-reuse`, unblocked storyboard `--shots --upscaler` on `v0.5.20+`, and Windows ASCII-safe staging for all new `v0.5.20` file paths.
+- **Independent SelfLift Latent Upscaler Layer & Strict Two-Pass Execution Pipeline**:
+  - Split **`H3 3D-Conv v1`** (`latent_upscaler_3d_conv`) and **`H3 LMS v0.1`** (`latent_upscaler_lms_v01`) into independent pick-one catalog entries, Model Manager packages, and scanner variants (`available_latent_upscalers`).
+  - Promoted **Latent Upscaler (`SelfLift`)** to its own default-OFF layer strictly preceding Post-Render Pixel Upscaling in Pro Video (`05` before `06`), Pro Swap (`04` before `05`), and Beginner Video/Swap workspaces, with automatic step splitting (`S1+S2`, `4→3+1`, `6→4+2`, `8→6+2`, `15→10+5`, `25→17+8`) and clear mode labels (`split（换模型二采）`, `refine（同模型二采）`, `upscale_only（纯放大）`).
+  - Added automatic **2-pass sequential chaining** (`Pass 1: generate + --latent-upscaler` → VRAM freed on exit → `Pass 2: -i <stage2_tmp.mp4> --upscaler <spec>`) across `compile_video_plan()`, `compile_swap_plan()`, `_worker_gen_video()`, and `_worker_gen_swap()`, including 3-stage resolution previews, non-blocking `>4K` warnings (`chained_lu_upscaler_highres_warn`), and automatic temp file cleanup.
+- **UX Polish, Bound-File Hints & Clean Pro Folding (`studio/static/index.html`, `locales/*.json`)**:
+  - Kept ControlNet and Steering Vector (`Dial`) controls Pro-only, default-OFF, and folded by default so Beginner workspaces stay clean; auto-selected installed SelfLift variants when toggling on, targeted field error highlights to avoid highlighting `S1`/`S2` on missing checkpoints, and added live bound `.safetensors` filename/size/precision hints (`.pth` unsupported note).
+  - Verified with `tests/test_v0520_adaptation.py`, `tests/test_v051_features.py`, `tests/test_i18n.py`, `tests/i18n.test.cjs`, `tools/audit_i18n.py`, and headless Chrome visual checks.
+
+---
+
+## v0.4.12 (2026-12-12)
+
+### Community PRs (#31–#33), Extra Model Dirs (#34), Upload Dedup (#30), Custom W×H, Docked HW HUD & H3-Image Prompt Guide
+- **Community PR Integrations & Audit Fixes**:
+  - **Model Manager Calibration & Scan Separation ([PR #31](https://github.com/panxxpan/Tela-H3-Studio/pull/31), thanks [@98jinshanshan](https://github.com/98jinshanshan))**: Separated Model Manager calibration (`重新校准`) from local folder scan actions (`关联 / 扫描目录`) with dedicated clear controls and trilingual UI labels.
+  - **Per-Mode Model Readiness Strip ([PR #32](https://github.com/panxxpan/Tela-H3-Studio/pull/32), thanks [@98jinshanshan](https://github.com/98jinshanshan))**: Surfaced per-mode checkpoint/encoder/VAE readiness status right above Run & Queue actions, added download result summaries, and covered readiness validation in `tests/test_model_readiness.py`.
+  - **Swap Onion Skin Comparison Mode ([PR #33](https://github.com/panxxpan/Tela-H3-Studio/pull/33), thanks [@wangqianreally](https://github.com/wangqianreally))**: Added interactive Onion Skin overlay comparison alongside side-by-side and curtain swipe modes, with dual opacity sliders, synchronized playback controls, and trilingual localization (line-ending normalized and audited for conflict-free integration).
+- **Multi-Directory Extra Model Roots ([Issue #34](https://github.com/panxxpan/Tela-H3-Studio/issues/34), thanks [@jerryYuX](https://github.com/jerryYuX))**:
+  - Added configurable `extra_model_dirs` list in **Settings** and **Model Manager** (`POST /api/settings`) enabling read-only multi-root weight discovery across external drives and folders without duplicating or hardlinking model files.
+- **Upload SHA-256 Deduplication & Storage Cleanup ([Issue #30](https://github.com/panxxpan/Tela-H3-Studio/issues/30), thanks [@chenfanjey](https://github.com/chenfanjey))**:
+  - Added SHA-256 content-hash deduplication on uploads (`uploads/`), storage usage audit endpoints, and safe orphan-file cleanup that protects every asset referenced by active queue items or history records.
+- **Custom Output Resolution (`W × H`) Across Video, Swap & Image**:
+  - Added 32px-aligned custom `width × height` inputs across **Video**, **Character Swap**, and **Still Image** workspaces with instant `⇄` landscape/portrait flip, live MP calculation, L3 extreme-MP guards, MCP schema fields, and `.meta.json` workspace restoration.
+- **UI/UX Layout Architecture Overhaul & Community Workflow Tools** *(inspired by WeChat community workbench contributions)*:
+  - Locked sticky layout offsets (`--topbar-h`, `--rail-h`, `ResizeObserver`), centered `.task-tabs` permanently via symmetric 3-column CSS Grid, removed `.p-rail` horizontal scrollbars across Chinese & English, and added Light/Dark tinted header & active card highlights for expanded Pro pipeline modules.
+  - Added right-docked collapsible **Hardware Monitor HUD (`#hwDock`)** featuring 100% color-coded load bars (`GPU`, `VRAM`, `CPU`, `RAM` with `ok`/`warn`/`hot` heat thresholds) and `localStorage` persistence.
+  - Added task log auto-collapse on clean completion, Swap **AI Watch-Prompt (`AI 看片写词`, `/api/swap/watch-prompt`)**, video hard-cut detection (`检测切镜`, `/api/video/detect-cuts`), and **Reinhard Color Transfer (`色彩迁移`)** for Image generation.
+- **Prompt Reference Guide, H3-Image-PE Expansion & Smart Submode Templates**:
+  - Added top-bar (`#btnPromptGuideTop`) & per-card read-only collapsible **MiniMax H3 Prompt Reference Guide (`#promptGuideModal`)** with context-aware section auto-expansion and a dedicated **Chapter 7: H3-Image Still & Inpaint Prompt Rules**.
+  - Upgraded `mode="image"` AI prompt writing & polishing (`_build_h3_image_system_prompt`) to align with **MiniMax-H3-Image-PE** still-image caption rules (strictly isolated from the H3 video skill, handling pure T2I, `<Picture 1..9>` multi-ref, `inpaint`, and `--facefix`).
+  - Upgraded `fillImgTemplate()`, `fillVidTemplate()`, and added Pro Swap `结构模板` (`fillSwapTemplate()`) to generate accurate templates per submode/engine, while removing duplicate JS function definitions in `studio/static/index.html`.
+
+---
+
 ## v0.4.11 (2026-12-11)
 
 ### Official H3 Prompt Skill, GBK↔UTF-8 Fix, 21:9 Aspect, Multi-LoRA, Storyboard Split/Re-Roll, Scheduler Presets & Log Scroll Fix
