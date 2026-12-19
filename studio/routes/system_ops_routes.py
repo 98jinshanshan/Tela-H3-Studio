@@ -41,6 +41,7 @@ from studio.services.model_env_ops import (
     _worker_fix_ffmpeg,
     check_update_service,
     get_update_status_service,
+    git_safe_update_service,
     mcp_config_service,
     prepare_studio_update_service,
     restart_studio_update_service,
@@ -127,6 +128,11 @@ def api_update_check(force: bool = False) -> dict[str, Any]:
 @router.post("/api/update/prepare")
 def api_update_prepare(req: UpdatePrepareReq | None = None) -> dict[str, Any]:
     return prepare_studio_update_service(req)
+
+
+@router.post("/api/update/git-safe")
+def api_update_git_safe(req: UpdatePrepareReq | None = None) -> dict[str, Any]:
+    return git_safe_update_service(req)
 
 
 @router.post("/api/update/rollback")

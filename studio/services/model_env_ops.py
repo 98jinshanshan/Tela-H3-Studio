@@ -113,11 +113,17 @@ from studio.updater import (
     GITHUB_RELEASES_URL,
     TELA_RELEASES_URL,
     UPDATE_RESTART_EXIT_CODE,
+    GIT_SAFE_ACTION,
+    GIT_UPDATE_REF,
+    TELA_RELEASES_URL,
+    UPDATE_RESTART_EXIT_CODE,
+    apply_git_safe_update,
     apply_pending_update,
     check_remote_release,
     create_backup,
     download_release_archive,
     evaluate_tela_compatibility,
+    fetch_git_update_target,
     get_update_paths,
     is_git_repo,
     list_backups,
@@ -128,6 +134,8 @@ from studio.updater import (
     save_cached_check,
     stage_archive_for_apply,
     validate_update_archive,
+    write_git_restart_pending,
+    write_git_update_result,
 )
 
 
@@ -179,6 +187,7 @@ def _build_update_local_meta(cfg: dict[str, Any], doctor: dict[str, Any] | None 
         "skipped_update_version": cfg.get("skipped_update_version", ""),
         "backups": list_backups(root_dir),
         "unseen_result": unseen_res,
+        "git_result": last_res if (last_res and last_res.get("action") == GIT_SAFE_ACTION) else None,
         "tela_compat": tela_compat,
         "releases_url": GITHUB_RELEASES_URL,
         "tela_releases_url": TELA_RELEASES_URL,
@@ -220,12 +229,9 @@ def _enrich_update_check_response(
     res["supervised"] = supervised
     res["skipped"] = bool(update_avail and skipped_ver and latest_ver == skipped_ver)
     res["can_self_update"] = bool(update_avail and not git_managed and has_sha and has_asset)
+    res["can_git_safe_update"] = bool(update_avail and git_managed and latest_ver)
     if update_avail and git_managed:
-        res["block_reason"] = (
-            "检测到当前目录为 Git 仓库，官方一键更新已禁用（避免覆盖本地代码）。"
-            "请使用本弹窗中的「安全拉取仓库更新（保留本地修改）」按钮完成更新"
-            "（D7 起由 TelaDock update-git-safe 插件提供）。"
-        )
+        res["block_reason"] = "检测到当前目录为 Git 仓库：点击「安全拉取仓库更新（保留本地修改）」即可自动更新并重启，仅更新未改动的文件，不覆盖本地自修改内容。"
     elif update_avail and not has_asset:
         res["block_reason"] = "该版本未附带标准 Release 压缩包，请前往 GitHub Releases 手动下载。"
     elif update_avail and not has_sha:
@@ -234,6 +240,8 @@ def _enrich_update_check_response(
         res["block_reason"] = ""
     res["pending_apply"] = get_update_paths(root_dir)["pending_file"].is_file()
     res["backups"] = list_backups(root_dir)
+    last_res = read_last_result(root_dir)
+    res["git_result"] = last_res if (last_res and last_res.get("action") == GIT_SAFE_ACTION) else None
     res["tela_compat"] = evaluate_tela_compatibility(
         local_tela,
         tela_exists,
@@ -334,6 +342,83 @@ def _worker_prepare_studio_update(mirror_override: str | None) -> dict[str, Any]
         "supervised": os_mod.environ.get("TELA_SUPERVISED") == "1",
     }
 
+
+def _worker_git_safe_update(mirror_override: str | None) -> dict[str, Any]:
+    root_dir = Path(app_attr("ROOT_DIR", ROOT_DIR))
+    studio_ver = str(app_attr("STUDIO_VERSION", STUDIO_VERSION))
+    rec_tela = str(app_attr("RECOMMENDED_TELA_VERSION", RECOMMENDED_TELA_VERSION))
+    best_tela = str(app_attr("BEST_TELA_VERSION", BEST_TELA_VERSION))
+    git_fn = app_attr("is_git_repo", is_git_repo)
+    tasks = app_attr("TASKS", None)
+    os_mod = app_attr("os", os)
+    log_cb = tasks.log if tasks is not None else (lambda _m: None)
+
+    if not git_fn(root_dir):
+        raise RuntimeError("当前目录不是 Git 仓库，无法执行仓库安全更新。")
+    cfg = app_attr("load_config", load_config)()
+    mirror = normalize_update_mirror(
+        mirror_override if mirror_override is not None else str(cfg.get("update_mirror") or "")
+    )
+    log_cb("→ 正在核对 GitHub 最新正式版元数据...")
+    info = check_remote_release(
+        current_version=studio_ver,
+        default_min_tela=rec_tela,
+        default_best_tela=best_tela,
+        mirror=mirror,
+        timeout=12.0,
+    )
+    if not info.get("ok"):
+        raise RuntimeError(info.get("error") or "暂时无法连接 GitHub 获取更新信息。")
+    if not info.get("update_available"):
+        log_cb(f"✓ 当前已是最新版本 v{studio_ver}，无需更新。")
+        return {
+            "kind": "update",
+            "ready_to_restart": False,
+            "already_latest": True,
+            "from_version": studio_ver,
+            "to_version": info.get("latest_version") or studio_ver,
+        }
+    latest_ver = str(info["latest_version"]).strip().lstrip("vV")
+    tag = f"v{latest_ver}"
+    fetch_git_update_target(root_dir, tag, mirror=mirror, log_cb=log_cb)
+    log_cb("→ 正在比对上游差异：只更新未改动文件，本地修改自动保留或三方合并...")
+    res = apply_git_safe_update(
+        root_dir,
+        GIT_UPDATE_REF,
+        from_version=studio_ver,
+        to_version=latest_ver,
+        log_cb=log_cb,
+    )
+    updated_n = len(res.get("updated") or [])
+    merged_n = len(res.get("merged") or [])
+    deleted_n = len(res.get("deleted") or [])
+    preserved = res.get("preserved") or []
+    log_cb(
+        f"  ✓ 更新 {updated_n} 个文件、自动合并 {merged_n} 个、删除 {deleted_n} 个；保留本地修改 {len(preserved)} 个。"
+    )
+    for item in preserved:
+        log_cb(f"    保留本地文件：{item.get('path')}")
+    write_git_update_result(root_dir, res)
+    write_git_restart_pending(
+        root_dir,
+        from_version=studio_ver,
+        to_version=latest_ver,
+        requirements_changed=bool(res.get("requirements_changed")),
+        changed_count=int(res.get("changed_count") or 0),
+    )
+    log_cb(f"✓ 上游仓库 v{latest_ver} 已安全更新到本地，即将重启应用生效...")
+    return {
+        "kind": "update",
+        "ready_to_restart": True,
+        "from_version": studio_ver,
+        "to_version": latest_ver,
+        "action": GIT_SAFE_ACTION,
+        "version_applied": bool(res.get("app_updated")),
+        "updated_count": updated_n,
+        "merged_count": merged_n,
+        "preserved_count": len(preserved),
+        "supervised": os_mod.environ.get("TELA_SUPERVISED") == "1",
+    }
 
 
 def _schedule_server_exit(exit_code: int, delay_sec: float = 0.35) -> None:
@@ -1863,6 +1948,29 @@ def prepare_studio_update_service(req: UpdatePrepareReq | None = None) -> dict[s
     )
     return {"ok": True}
 
+
+def git_safe_update_service(req: UpdatePrepareReq | None = None) -> dict[str, Any]:
+    tasks = app_attr("TASKS", None)
+    queue_ctrl = app_attr("QUEUE_CTRL", None)
+    root_dir = Path(app_attr("ROOT_DIR", ROOT_DIR))
+    git_fn = app_attr("is_git_repo", is_git_repo)
+    if (tasks is not None and tasks.running) or (queue_ctrl is not None and queue_ctrl.is_any_busy()):
+        raise HTTPException(status_code=409, detail="当前有任务正在运行，请等待完成后再更新。")
+    if not git_fn(root_dir):
+        raise HTTPException(status_code=400, detail="当前目录不是 Git 仓库，无需使用仓库安全更新。")
+    mirror_override = req.mirror if req is not None else None
+    if mirror_override is not None:
+        try:
+            normalize_update_mirror(mirror_override)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+    tasks.start_task(
+        "update",
+        "安全拉取仓库更新并保留本地修改",
+        app_attr("_worker_git_safe_update", _worker_git_safe_update),
+        mirror_override,
+    )
+    return {"ok": True}
 
 
 def rollback_studio_update_service(req: UpdateRollbackReq) -> dict[str, Any]:
