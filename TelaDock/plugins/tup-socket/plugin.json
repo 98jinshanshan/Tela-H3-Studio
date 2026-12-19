@@ -1,0 +1,10 @@
+{
+  "id": "tup-socket",
+  "name": "TUP-1 万能插口",
+  "version": "0.1.0",
+  "type": "service",
+  "enabled": true,
+  "description": "TUP-1 插座骨架：hello、attach/detach/status、本地端口文件、公共资产代理与 legacy.v053 白名单透传。native.v1 / mcp.v1 / Locator 留待后续阶段。",
+  "permissions": ["dock.http", "tela.api", "tela.sse", "assets.read", "assets.write", "events"],
+  "requires": ["headless-engine"]
+}

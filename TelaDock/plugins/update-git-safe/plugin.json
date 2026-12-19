@@ -1,0 +1,11 @@
+{
+  "id": "update-git-safe",
+  "name": "仓库安全更新",
+  "version": "0.2.0",
+  "type": "ui+service",
+  "enabled": true,
+  "description": "D3/D5：git 3-way 安全更新以插件运行——排空引擎（draining）→ 拉取上游标签 → 白名单 3-way 合并（受保护文件跳过并保留本地）→ 备份 → 恢复重连。D5 起引擎代码自带（git_safe.py，自 studio/updater.py 迁出），官方基线零改动、官方签名不被重写；UI 按钮挂载官方更新弹窗。D6 起默认启用：Git 仓库模式下官方一键更新被保护性禁用，本插件是唯一可直接执行的更新入口。",
+  "ui": "ui/index.js",
+  "permissions": ["dock.http", "events", "lifecycle.restart"],
+  "requires": ["headless-engine"]
+}

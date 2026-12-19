@@ -1,0 +1,10 @@
+{
+  "id": "integrity-tools",
+  "name": "完整性工具",
+  "version": "0.1.0",
+  "type": "service",
+  "enabled": true,
+  "description": "D3：以插件运行的本地完整性辅助——只读校验提示（复用官方 integrity_guard，不替换官方保护机制）、同步边界检查（受保护文件/私钥/分支）、显式确认后的本地重签辅助。不修改 9 个受保护文件的内容。",
+  "permissions": ["dock.http", "events"],
+  "requires": []
+}

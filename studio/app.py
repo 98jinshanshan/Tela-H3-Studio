@@ -58,6 +58,7 @@ from studio.mcp_server import (
 )
 from studio.core import *  # noqa: F403
 from studio.core import context as _core_context
+from studio.dock_discovery import resolve_dock_url
 from studio.core.context import (
     _EXIT_CODE_OVERRIDE, _SEG_TMP_RE, _UVICORN_SERVER,
     _configure_utf8_stdio, _decode_text_bytes, _read_text_utf8_or_gbk,
@@ -180,8 +181,25 @@ def _resolve_listen_port() -> int:
     return _find_free_port(17860)
 
 
+def _unified_entry_url(direct_url: str) -> str:
+    """D7 统一入口：本机有存活 TelaDock 时把用户送到 Dock 反代页。
+
+    Dock 反代页会注入插件运行时（TelaDock SDK），git-safe 更新按钮、
+    引擎状态灯等插件 UI 只在那里渲染；直连引擎端口则永远看不到。
+    没有 Dock（原版安装）时回退直连地址，行为与官方一致。
+    """
+    try:
+        dock = resolve_dock_url()
+    except Exception:
+        dock = None
+    # Dock 反代已把引擎页面代理在自身根路径下，直接开 Dock 根地址即可
+    # （插件注入只发生在 Dock 反代的 HTML 上，不带任何引擎端口参数）。
+    return f"{dock}/" if dock else direct_url
+
+
 def _open_app_window(url: str) -> None:
     time.sleep(1.2)
+    url = _unified_entry_url(url)
     if os.name == "nt":
         browser_candidates = [
             Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) / r"Microsoft\Edge\Application\msedge.exe",

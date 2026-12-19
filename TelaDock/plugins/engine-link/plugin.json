@@ -1,0 +1,12 @@
+{
+  "id": "engine-link",
+  "name": "引擎状态灯",
+  "version": "0.1.0",
+  "type": "ui+service",
+  "enabled": true,
+  "description": "D2：顶栏三态灯胶囊 + 点击详情浮层 + 设置分区；SSE engine.state/task.updated 驱动刷新，/reconnect 主动探活。tep-server 被禁用时降级为只读探活灯。",
+  "ui": "ui/index.js",
+  "slots": ["topbar.right.before_settings", "settings.section"],
+  "permissions": ["dock.http", "events", "tela.api"],
+  "requires": ["tep-server"]
+}

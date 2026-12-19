@@ -796,4 +796,7 @@ __all__ = [
     "TelaHudParser",
     "_HUD_MILESTONE_RE",
     "fmt_elapsed",
+    # tests/test_model_readiness.py accesses it via `studio.app`（app 侧
+    # `from studio.runtime import *`），必须列入 __all__ 才会被再导出。
+    "DOWNLOAD_PROGRESS_RE",
 ]

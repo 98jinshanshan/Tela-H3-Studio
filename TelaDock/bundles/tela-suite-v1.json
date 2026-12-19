@@ -1,0 +1,88 @@
+{
+  "schema": "teladock-bundle/1",
+  "id": "tela-suite-v1",
+  "version": "1.0.0",
+  "host_api": ">=1.0",
+  "tela": ">=0.5.0 <0.6.0",
+  "plugins": [
+    {
+      "id": "headless-engine",
+      "version": "^0.1.0"
+    },
+    {
+      "id": "tup-socket",
+      "version": "^0.1.0",
+      "requires": [
+        "headless-engine"
+      ]
+    },
+    {
+      "id": "asset-bridge",
+      "version": "^0.1.0"
+    },
+    {
+      "id": "tep-server",
+      "version": "^0.1.0",
+      "requires": [
+        "tup-socket",
+        "asset-bridge"
+      ]
+    },
+    {
+      "id": "engine-link",
+      "version": "^0.1.0",
+      "requires": [
+        "tep-server"
+      ]
+    },
+    {
+      "id": "plugin-manager",
+      "version": "^0.1.0"
+    },
+    {
+      "id": "integrity-tools",
+      "version": "^0.1.0"
+    },
+    {
+      "id": "update-git-safe",
+      "version": "^0.2.0",
+      "requires": [
+        "headless-engine"
+      ]
+    },
+    {
+      "id": "model-status",
+      "version": "^0.1.0"
+    }
+  ],
+  "profiles": {
+    "creator": [
+      "engine-link",
+      "plugin-manager",
+      "model-status"
+    ],
+    "headless": [
+      "headless-engine",
+      "tup-socket",
+      "asset-bridge",
+      "tep-server",
+      "plugin-manager",
+      "integrity-tools"
+    ],
+    "full": [
+      "*"
+    ]
+  },
+  "notes": [
+    "D4 全家桶：install --bundle tela-suite-v1 按套餐启用；rollback 恢复安装前 registry 快照。",
+    "D5 基线归零：官方上游干净基线 + Dock/插件完整嵌合；git-safe 引擎随插件自带，官方签名不被覆盖。",
+    "D6：update-git-safe 改为默认启用——Git 仓库模式下官方「一键下载并更新」被保护性禁用（can_self_update=false），本插件是唯一可直接执行的更新入口，与官方探针联动。",
+    "D6 发布源绑定：source.repo 为权威分发仓库；外部引用方更新 = git-safe 拉取上游标签 + install --bundle 重装（版本锁校验），无需人工搬运 zip。"
+  ],
+  "source": {
+    "repo": "https://github.com/98jinshanshan/Tela-H3-Studio.git",
+    "branch": "codex/local-custom-v0.4.13",
+    "bundle_path": "TelaDock/bundles/tela-suite-v1.json",
+    "update_via": "update-git-safe 插件（git 三路合并，保留本地修改）"
+  }
+}

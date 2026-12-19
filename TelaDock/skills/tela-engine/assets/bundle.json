@@ -1,0 +1,33 @@
+{
+  "schema": "teladock-bundle/1",
+  "id": "tela-engine-fat",
+  "skill_version": "0.1.0",
+  "host_api": ">=1.0",
+  "tela": ">=0.5.0 <0.6.0",
+  "dock": {
+    "entry": "assets/teladock/run_dock.py",
+    "default_port": 17905,
+    "headless": true
+  },
+  "plugins": [
+    {"id": "headless-engine", "version": "^0.1.0"},
+    {"id": "tup-socket", "version": "^0.1.0", "requires": ["headless-engine"]},
+    {"id": "asset-bridge", "version": "^0.1.0"},
+    {"id": "tep-server", "version": "^0.1.0", "requires": ["tup-socket", "asset-bridge"]},
+    {"id": "engine-link", "version": "^0.1.0", "requires": ["tep-server"]},
+    {"id": "plugin-manager", "version": "^0.1.0"},
+    {"id": "integrity-tools", "version": "^0.1.0"},
+    {"id": "update-git-safe", "version": "^0.2.0", "requires": ["headless-engine"]},
+    {"id": "model-status", "version": "^0.1.0"}
+  ],
+  "profiles": {
+    "headless": ["headless-engine", "tup-socket", "asset-bridge", "tep-server", "plugin-manager", "integrity-tools"],
+    "creator": ["engine-link", "plugin-manager", "model-status"],
+    "full": ["*"]
+  },
+  "notes": [
+    "胖 Skill 首次触发幂等拉起 Dock；第二次触发探测到已有实例直接复用（单实例仲裁）。",
+    "D3：integrity-tools / update-git-safe 以插件运行旧定制；update-git-safe 默认禁用，按需启用。",
+    "D5：基线归零——git-safe 引擎迁入插件自带 git_safe.py，官方基线零改动、官方签名保留；model-status 承接模型状态刷新按钮。"
+  ]
+}

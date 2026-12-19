@@ -221,7 +221,11 @@ def _enrich_update_check_response(
     res["skipped"] = bool(update_avail and skipped_ver and latest_ver == skipped_ver)
     res["can_self_update"] = bool(update_avail and not git_managed and has_sha and has_asset)
     if update_avail and git_managed:
-        res["block_reason"] = "检测到当前目录为 Git 仓库，请使用 git pull 更新，避免覆盖本地代码库。"
+        res["block_reason"] = (
+            "检测到当前目录为 Git 仓库，官方一键更新已禁用（避免覆盖本地代码）。"
+            "请使用本弹窗中的「安全拉取仓库更新（保留本地修改）」按钮完成更新"
+            "（D7 起由 TelaDock update-git-safe 插件提供）。"
+        )
     elif update_avail and not has_asset:
         res["block_reason"] = "该版本未附带标准 Release 压缩包，请前往 GitHub Releases 手动下载。"
     elif update_avail and not has_sha:
@@ -249,7 +253,11 @@ def _worker_prepare_studio_update(mirror_override: str | None) -> dict[str, Any]
     os_mod = app_attr("os", os)
 
     if git_fn(root_dir):
-        raise RuntimeError("检测到当前目录为 Git 仓库，请使用 git pull 更新，避免覆盖本地代码库。")
+        raise RuntimeError(
+            "检测到当前目录为 Git 仓库，官方一键更新已禁用。"
+            "请使用更新弹窗中的「安全拉取仓库更新（保留本地修改）」按钮"
+            "（TelaDock update-git-safe 插件）完成更新，避免覆盖本地代码库。"
+        )
 
     cfg = app_attr("load_config", load_config)()
     mirror = normalize_update_mirror(
@@ -615,17 +623,45 @@ def _worker_fix_ffmpeg(force_upgrade: bool = False) -> dict[str, Any]:
     dl_stream_fn = app_attr("_download_file_stream", _download_file_stream)
     extract_zip_fn = app_attr("_extract_ffmpeg_zip_to_bin", _extract_ffmpeg_zip_to_bin)
 
+    # D6: 校准 = 探针优先。先探测本地已有 FFmpeg，探针过程必须可见
+    # （静默调用要有运行记录），且瞬时失败（exe 被占用/PATH 刷新抖动）
+    # 允许重试一次——绝不能因为一次探针抖动就直接掉进 196MB 下载。
+    def _probe_log(msg: str) -> None:
+        if tasks is not None:
+            tasks.log(msg)
+
+    def _probe_desc(c: dict[str, Any]) -> str:
+        return (
+            "🔎 本地探针：ffmpeg="
+            + (f"✓ {c.get('ffmpeg_path')}" if c.get("ffmpeg_path") else "✗ 未找到")
+            + " · ffprobe=" + ("✓" if c.get("ffprobe_path") else "✗")
+            + " · libx264=" + ("✓" if c.get("has_libx264") else "✗")
+            + " · 完整构建=" + ("✓" if c.get("is_full_build") else "✗")
+            + " · 用户PATH=" + ("✓" if c.get("in_user_path") else "✗")
+        )
+
+    _probe_log("🔎 开始探针本地 FFmpeg（查找 → 执行 -version → 校验 libx264）…")
     caps = probe_caps()
+    if not force_upgrade and not (caps.get("ok") and caps.get("has_libx264")):
+        _probe_log("  探针未通过，0.5s 后重试一次（防止瞬时占用误判）…")
+        time.sleep(0.5)
+        caps = probe_caps()
+    _probe_log(_probe_desc(caps) + ("" if force_upgrade else ""))
+
     if not force_upgrade and caps["ok"] and caps["has_libx264"] and caps["ffprobe_path"]:
         ff_dir = Path(caps["ffmpeg_path"]).resolve().parent
         path_added = add_path_fn(ff_dir)
+        _probe_log(
+            "✓ 探针通过，本地 FFmpeg 已就绪，无需下载"
+            + ("，并已确认写入系统用户 PATH。" if path_added else "。")
+        )
         if tasks is not None:
             tasks.log(
                 f"✓ FFmpeg 与 FFprobe 已就绪 ({caps['version'] or ff_dir})"
-                + ("，并已确认写入系统用户 PATH。" if path_added else "。")
             )
-        return {"ok": True, **probe_caps()}
+        return {**caps, "ok": True}
 
+    _probe_log("  探针未通过或非完整构建，转查本机其他现有环境（不联网）…")
     if not force_upgrade and borrow_fn(roots_fn()):
         add_path_fn(bin_dir)
         caps_after = probe_caps()
@@ -634,6 +670,7 @@ def _worker_fix_ffmpeg(force_upgrade: bool = False) -> dict[str, Any]:
         return {"ok": True, **caps_after}
 
     if os_mod.name == "nt":
+        _probe_log("⬇ 本地与本机环境均无可用完整版 FFmpeg，开始联网下载（此步骤流量较大）…")
         archive_path = bin_dir / "ffmpeg_latest_win64.zip"
         try:
             for src_label, url in FFMPEG_FULL_WINDOWS_SOURCES:
@@ -1806,7 +1843,11 @@ def prepare_studio_update_service(req: UpdatePrepareReq | None = None) -> dict[s
     if git_fn(root_dir):
         raise HTTPException(
             status_code=400,
-            detail="检测到当前目录为 Git 仓库，请使用 git pull 更新，避免覆盖本地代码库。",
+            detail=(
+                "检测到当前目录为 Git 仓库，官方一键更新已禁用。"
+                "请使用更新弹窗中的「安全拉取仓库更新（保留本地修改）」按钮"
+                "（TelaDock update-git-safe 插件）完成更新，避免覆盖本地代码库。"
+            ),
         )
     mirror_override = req.mirror if req is not None else None
     if mirror_override is not None:

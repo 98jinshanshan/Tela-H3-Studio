@@ -1,0 +1,11 @@
+{
+  "id": "model-status",
+  "name": "模型状态刷新",
+  "version": "0.1.0",
+  "type": "ui",
+  "enabled": true,
+  "description": "D5：以插件 UI 承接「刷新模型状态」按钮（原定制在受保护 index.html 上）。挂载模型管理弹窗工具行，调用官方 loadStatus 刷新下载/安装状态；不修改 9 个受保护文件。",
+  "ui": "ui/index.js",
+  "permissions": ["dock.http"],
+  "requires": []
+}

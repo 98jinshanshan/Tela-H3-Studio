@@ -1,0 +1,10 @@
+{
+  "id": "tep-server",
+  "name": "TEP-1 引擎标准接口",
+  "version": "0.1.0",
+  "type": "service",
+  "enabled": true,
+  "description": "TEP-1（TUP-1 S3 / native.v1 后端）：/engine/v1 的 manifest、sessions 协商、quote 预检、jobs 提交与状态机、SSE 事件、资产登记与 Range 下载。作业经 Tela 自身 /api/generate/* 队列执行，会出现在官方任务中心。",
+  "permissions": ["dock.http", "tela.api", "tela.sse", "assets.read", "assets.write", "events"],
+  "requires": ["tup-socket"]
+}

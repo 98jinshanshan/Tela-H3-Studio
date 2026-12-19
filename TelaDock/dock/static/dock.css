@@ -1,0 +1,110 @@
+/* Minimal TelaDock styles; plugin UI is isolated in its own slots. */
+:root {
+  --dock-accent: #2563eb;
+  --dock-success: #16a34a;
+  --dock-danger: #dc2626;
+  --dock-muted: #6b7280;
+  --dock-surface: #ffffff;
+  --dock-border: #d1d5db;
+}
+
+html[data-theme="dark"] { --dock-surface: #1f2937; --dock-border: #4b5563; --dock-muted: #9ca3af; }
+
+.dock-page {
+  max-width: 880px;
+  margin: 40px auto;
+  padding: 24px;
+  background: var(--dock-surface);
+  border: 1px solid var(--dock-border);
+  border-radius: 14px;
+  font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+}
+.dock-page h1 { margin: 0 0 4px; font-size: 22px; }
+.dock-sub { color: var(--dock-muted); margin: 0 0 20px; font-size: 13px; }
+.dock-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.dock-head .dock-sub { margin-bottom: 0; }
+
+.dock-engine-summary {
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px 14px; margin-bottom: 16px;
+  border: 1px solid var(--dock-border); border-radius: 10px;
+  font-size: 13px;
+}
+.dock-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--dock-muted); display: inline-block; flex: none; }
+.dock-dot.ready { background: var(--dock-success); box-shadow: 0 0 0 4px rgba(22,163,74,.14); }
+.dock-dot.warming { background: #f59e0b; }
+.dock-dot.error { background: var(--dock-danger); }
+
+.dock-plugin-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.dock-plugin-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 12px; border: 1px solid var(--dock-border); border-radius: 10px; font-size: 13px;
+}
+.dock-plugin-name { font-weight: 600; }
+.dock-plugin-meta { color: var(--dock-muted); font-size: 12px; }
+.dock-btn {
+  border: 1px solid var(--dock-border); background: transparent; color: inherit;
+  border-radius: 8px; padding: 5px 10px; cursor: pointer; font-size: 12px;
+}
+.dock-btn:hover { border-color: var(--dock-accent); color: var(--dock-accent); }
+.dock-btn:disabled { opacity: .5; cursor: default; }
+
+.dock-topbar-button {
+  display: inline-flex; align-items: center; gap: 6px;
+  border: 1px solid var(--dock-border); background: transparent; color: inherit;
+  border-radius: 999px; padding: 5px 10px; cursor: pointer; font: inherit; font-size: 12px;
+  white-space: nowrap;
+}
+.dock-topbar-button:hover { border-color: var(--dock-accent); color: var(--dock-accent); }
+.dock-floating { position: fixed; right: 16px; bottom: 16px; z-index: 2147483000; }
+.dock-slot { display: contents; }
+.dock-error { color: var(--dock-danger); font-size: 12px; }
+
+/* --- engine-link: three-state lamp, popover, settings section --- */
+.el-lamp-btn { gap: 7px; }
+.el-lamp {
+  width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none;
+  background: var(--dock-muted); transition: background .2s, box-shadow .2s;
+}
+.el-lamp[data-light="green"] { background: var(--dock-success); box-shadow: 0 0 0 4px rgba(22,163,74,.16); }
+.el-lamp[data-light="amber"] { background: #f59e0b; box-shadow: 0 0 0 4px rgba(245,158,11,.16); }
+.el-lamp[data-light="red"] { background: var(--dock-danger); box-shadow: 0 0 0 4px rgba(220,38,38,.16); }
+.el-lamp[data-light="grey"] { background: var(--dock-muted); }
+
+.el-popover {
+  position: fixed; z-index: 2147483001; width: 314px;
+  background: var(--dock-surface); color: inherit;
+  border: 1px solid var(--dock-border); border-radius: 12px;
+  box-shadow: 0 12px 30px rgba(0,0,0,.18);
+  padding: 12px 14px; font-size: 12px;
+  font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+}
+.el-pop-title { font-size: 13px; font-weight: 600; margin-bottom: 8px; }
+.el-pop-rows { margin: 0; }
+.el-pop-row { display: flex; gap: 8px; padding: 3px 0; align-items: baseline; }
+.el-pop-row dt { flex: none; width: 70px; color: var(--dock-muted); }
+.el-pop-row dd { margin: 0; word-break: break-all; }
+.el-pop-actions { display: flex; gap: 8px; margin-top: 10px; }
+.el-btn {
+  border: 1px solid var(--dock-border); background: transparent; color: inherit;
+  border-radius: 8px; padding: 5px 10px; cursor: pointer; font-size: 12px; font: inherit;
+}
+.el-btn:hover { border-color: var(--dock-accent); color: var(--dock-accent); }
+.el-btn:disabled { opacity: .5; cursor: default; }
+
+.el-settings {
+  border: 1px solid var(--dock-border); border-radius: 12px;
+  padding: 14px 16px; margin-top: 16px;
+  background: var(--dock-surface);
+}
+.el-settings-title { margin: 0 0 10px; font-size: 14px; }
+.el-kv {
+  display: flex; justify-content: space-between; gap: 12px;
+  padding: 5px 0; font-size: 12px; border-bottom: 1px dashed var(--dock-border);
+}
+.el-kv:last-of-type { border-bottom: none; }
+.el-kv span { color: var(--dock-muted); }
+.el-kv b { font-weight: 600; text-align: right; word-break: break-all; }
+.el-kv b[data-light="green"] { color: var(--dock-success); }
+.el-kv b[data-light="amber"] { color: #b45309; }
+.el-kv b[data-light="red"] { color: var(--dock-danger); }

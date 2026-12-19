@@ -14,8 +14,8 @@ import time
 from typing import Any
 import uuid
 
-from fastapi import APIRouter, File, HTTPException, Query, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
+from fastapi import APIRouter, File, HTTPException, Query, Request, UploadFile
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, StreamingResponse
 
 from studio.compilers.media_grid import validate_knots_csv
 from studio.core.config_store import (
@@ -66,8 +66,37 @@ router = APIRouter()
 
 
 @router.get("/", response_class=HTMLResponse)
-def index_page() -> FileResponse:
-    return FileResponse(Path(app_attr("STUDIO_DIR", STUDIO_DIR)) / "static" / "index.html")
+def index_page(request: Request) -> Any:
+    """首页（D7 统一入口）。
+
+    直连引擎端口的「浏览器导航」检测本机 TelaDock：Dock 存活则 307 跳到
+    Dock 反代根地址。插件 UI（git-safe 更新按钮、引擎状态灯等）只注入在
+    Dock 反代的 HTML 上，裸引擎端口永远看不到它们。
+
+    三类请求必须区分，否则会出事故：
+      - 经 Dock 代理（PROXIED_HEADER）：直接出页面，防反代↔引擎重定向死循环；
+      - 探测类（Dock 就绪探针 / launcher 扫端口，Accept 非 text/html）：
+        直接出页面，否则 307 会让所有健康检查误判引擎下线；
+      - 浏览器顶层导航（Accept 含 text/html）：Dock 存活才跳。
+    无 Dock 的原版安装行为完全不变。
+    """
+    from studio.dock_discovery import PROXIED_HEADER, resolve_dock_url
+
+    def _index() -> FileResponse:
+        return FileResponse(Path(app_attr("STUDIO_DIR", STUDIO_DIR)) / "static" / "index.html")
+
+    if request.headers.get(PROXIED_HEADER):
+        return _index()
+    accept = (request.headers.get("accept") or "").lower()
+    if "text/html" not in accept:
+        return _index()  # 探测/脚本请求，绝不重定向
+    try:
+        dock = resolve_dock_url()
+    except Exception:
+        dock = None
+    if dock:
+        return RedirectResponse(url=f"{dock}/", status_code=307)
+    return _index()
 
 
 @router.get("/favicon.ico", include_in_schema=False)

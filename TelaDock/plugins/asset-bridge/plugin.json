@@ -1,0 +1,10 @@
+{
+  "id": "asset-bridge",
+  "name": "资产桥",
+  "version": "0.1.0",
+  "type": "service",
+  "enabled": true,
+  "description": "TDK-1 数据面插件：虚拟资产目录（workspace 可读写 + outputs/uploads/tep-assets 只读）、列表浏览、上传导入、Range 下载、缩略图、路径逃逸防护与审计日志。上传会发布 assets.created 事件。",
+  "permissions": ["assets.read", "assets.write", "dock.http", "events"],
+  "requires": []
+}

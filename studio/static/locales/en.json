@@ -2219,6 +2219,8 @@
   "请在终端重新启动 Tela Studio 后点击下方刷新页面。": "Restart Tela Studio in your terminal, then click below to reload.",
   "请检查终端窗口状态；若服务已启动，请点击下方按钮手动刷新。": "Check the terminal window; if the server is running, click below to reload manually.",
   "检测到当前目录为 Git 仓库，请使用 git pull 更新，避免覆盖本地代码库。": "Git repository detected — please run `git pull` instead of overwriting local code.",
+  "检测到当前目录为 Git 仓库，官方一键更新已禁用（避免覆盖本地代码）。请使用本弹窗中的「安全拉取仓库更新（保留本地修改）」按钮完成更新（D7 起由 TelaDock update-git-safe 插件提供）。": "Git repository detected — the official one-click update is disabled to protect local code. Use the \"Safe repository update (keeps local changes)\" button in this dialog instead (provided by the TelaDock update-git-safe plugin since D7).",
+  "检测到当前目录为 Git 仓库，官方一键更新已禁用。请使用更新弹窗中的「安全拉取仓库更新（保留本地修改）」按钮（TelaDock update-git-safe 插件）完成更新，避免覆盖本地代码库。": "Git repository detected — the official one-click update is disabled. Use the \"Safe repository update (keeps local changes)\" button in this dialog (TelaDock update-git-safe plugin) to update without overwriting local code.",
   "检测到当前目录为 Git 仓库，请直接使用 git 命令切换版本。": "Git repository detected — please use git commands to switch versions.",
   "检测到当前目录为 Git 仓库，已拒绝覆盖文件。": "Git repository detected — refused to overwrite files.",
   "该版本未附带标准 Release 压缩包，请前往 GitHub Releases 手动下载。": "This release has no standard archive asset; please download manually from GitHub Releases.",

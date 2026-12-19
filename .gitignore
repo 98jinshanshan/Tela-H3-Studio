@@ -44,3 +44,9 @@ __pycache__/
 *.webp
 .DS_Store
 Thumbs.db
+
+# TelaDock 运行时数据与打包暂存（不入库；源码/测试/docs 入库）
+TelaDock/data/
+TelaDock/dist/_stage_*/
+**/__pycache__/
+.workbuddy/
