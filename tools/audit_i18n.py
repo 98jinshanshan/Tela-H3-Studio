@@ -206,7 +206,7 @@ def scan_python(path, text, found):
             candidates.extend(kw.value for kw in node.keywords if kw.arg in FIELDS)
         elif isinstance(node, ast.Dict):
             fields = FIELDS
-            if path.endswith("/model_registry.py") or any(
+            if path.endswith(("/model_registry.py", "/catalog/definitions.py")) or any(
                 isinstance(key, ast.Constant) and key.value == "builtin" for key in node.keys
             ):
                 fields = fields | CATALOG_FIELDS
@@ -245,7 +245,9 @@ def scan(sources):
 
 def source_file(path):
     parts = path.split("/")
+    # Exclude self-contained experimental infinite canvas bundle; canvas_routes.py & #btnOpenCanvas remain audited.
     return (parts[0] == "studio" and not IGNORED_DIRS.intersection(parts)
+            and not path.startswith("studio/static/canvas/")
             and (path.endswith((".py", ".ps1")) or
                  (path.startswith("studio/static/") and path.endswith((".html", ".js", ".mjs", ".cjs")))))
 
