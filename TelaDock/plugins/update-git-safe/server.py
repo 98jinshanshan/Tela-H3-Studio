@@ -207,7 +207,7 @@ def register(host) -> None:  # noqa: ANN001
             tag = f"v{str(info['latest_version']).strip().lstrip('vV')}"
         if ref and not eng._git_text(root, ["rev-parse", "--verify", f"{ref}^{{commit}}"]):
             raise HTTPException(400, detail=f"ref not found: {ref}")
-        to_version = str(body.get("to_version") or tag or ref)
+        to_version = str(body.get("to_version") or tag or ref).lstrip("vV")
 
         # Drain the engine so no job is mid-flight while files swap underneath.
         prev_state = host.engine.state
@@ -309,7 +309,13 @@ def register(host) -> None:  # noqa: ANN001
                                         os.kill(victim, _sig.SIGTERM)
                                     except OSError:
                                         pass
-                                await asyncio.sleep(1.5)
+                                # Wait until the port is really free, otherwise
+                                # ensure_started's probe would adopt the dying
+                                # old process and serve stale code.
+                                for _ in range(20):
+                                    await asyncio.sleep(0.5)
+                                    if _pid_listening(port_now) != victim:
+                                        break
                             host.engine.tela_port = 0
                             host.engine.pid = 0
                         snap = await host.engine.ensure_started()
