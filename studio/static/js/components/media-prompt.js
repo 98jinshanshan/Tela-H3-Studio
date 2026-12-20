@@ -383,7 +383,9 @@ export function applyUploadedFile(target, d) {
       if (vDur <= 5.5) invokeAction('syncSwapField', 'start', 0);
       else if ((state.swap.startSec || 0) + 5.17 > vDur) invokeAction('syncSwapField', 'start', Math.max(0, Math.floor((vDur - 5.2) * 2) / 2));
     }
+    state.swap.lastCutInfo = null;
     invokeAction('renderSwapDrops');
+    invokeAction('bwOnSwapVideoUploaded');
     invokeAction('renderSwapAiInputsSummary');
     invokeAction('syncSwapField', 'aspect', state.swap.aspect);
     if (state.swap.engine !== 'viggle_edit' && appStatus?.llm_enabled && appStatus?.config?.llm_auto_analyze) invokeAction('aiAnalyzeSwap', 'video');
@@ -703,9 +705,37 @@ export function _dropDimPill(meta) {
     : '';
 }
 
+export function _parseRefItemModifiers(raw) {
+  let rem = String(raw || '').trim();
+  if (!rem) return { path: '', sizeMode: '', promptOnly: false };
+  let sizeMode = '';
+  let promptOnly = false;
+  while (rem) {
+    const low = rem.toLowerCase();
+    if (low.endsWith(':prompt') && rem.length > 7) {
+      promptOnly = true;
+      rem = rem.slice(0, -7);
+      continue;
+    }
+    if (low.endsWith(':match') && rem.length > 6) {
+      sizeMode = 'match';
+      rem = rem.slice(0, -6);
+      continue;
+    }
+    if (low.endsWith(':max') && rem.length > 4) {
+      sizeMode = 'max';
+      rem = rem.slice(0, -4);
+      continue;
+    }
+    break;
+  }
+  return { path: rem.trim(), sizeMode, promptOnly };
+}
+
 export function _formatRefWithModifiers(it) {
   if (!it || !it.path) return '';
-  let out = String(it.path);
+  let out = _parseRefItemModifiers(it.path).path;
+  if (!out) return '';
   const sz = String(it.sizeMode || '').trim().toLowerCase();
   if (sz === 'match' || sz === 'max') out += ':' + sz;
   if (it.promptOnly) out += ':prompt';
@@ -1389,7 +1419,26 @@ export function buildSwapTemplateText({ style, target, role, subjectLead, resolv
   return `Replace ${target} in <Video 1> with ${role} from <Picture 1>${extraClause}, keeping the exact face, hairstyle, skin tone, and clothing from <Picture 1> consistent in every frame, repeating the same actions and timing, and keeping the ${others} from <Video 1>.${noteClause}`;
 }
 
+export async function unloadLocalLlmVram(btn = null) {
+  const orig = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = '释放中...'; }
+  const stEl = document.getElementById('cfgLlmStatus');
+  try {
+    const res = await callApiJson('/api/llm/unload-local', { method: 'POST', body: '{}' });
+    const msg = res?.message || '已发送释放显存指令';
+    if (stEl) { stEl.style.color = '#059669'; stEl.textContent = msg; }
+    toast(msg);
+  } catch (err) {
+    const msg = `释放失败：${err?.message || err}`;
+    if (stEl) { stEl.style.color = '#DC2626'; stEl.textContent = msg; }
+    toast(msg);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = orig; }
+  }
+}
+
 registerActions({
+  unloadLocalLlmVram,
   loadPromptBank,
   getPromptTextByKind,
   applyPromptEntry,
@@ -1418,6 +1467,7 @@ registerActions({
   attachRefReorderHandlers,
   _refChipOrdHtml,
   _dropDimPill,
+  _parseRefItemModifiers,
   _formatRefWithModifiers,
   setRefItemMod,
   toggleRefPromptOnly,

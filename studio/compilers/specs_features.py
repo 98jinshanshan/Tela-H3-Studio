@@ -124,6 +124,21 @@ def resolve_auto_checkpoint_and_lora(
         if not matched:
             matched = next((l["filename"] for l in loras if l["role"] == "fl2va" and is_accel_lora(l["filename"])), "")
         final_lora = matched or "none"
+    elif req_lora == "auto_lightx2v_4step":
+        matched = next(
+            (l["filename"] for l in loras if "4step" in l["filename"].lower() and ("lightx2v" in l["filename"].lower() or "turbo" in l["filename"].lower()) and l["role"] == role_want),
+            "",
+        )
+        if not matched:
+            matched = next(
+                (l["filename"] for l in loras if "4step" in l["filename"].lower() and ("lightx2v" in l["filename"].lower() or "turbo" in l["filename"].lower())),
+                "",
+            )
+        if not matched:
+            matched = next((l["filename"] for l in loras if ("ref2v_turbo_8step" if role_want == "ref2va" else "fl2v_turbo_8step") in l["filename"].lower()), "")
+        if not matched:
+            matched = next((l["filename"] for l in loras if "fl2v_turbo_8step" in l["filename"].lower()), "")
+        final_lora = matched or "none"
     elif req_lora == "auto_anyflow2":
         matched = next(
             (l["filename"] for l in loras if "anyflow" in l["filename"].lower() and l["role"] == role_want),
@@ -132,11 +147,26 @@ def resolve_auto_checkpoint_and_lora(
         if not matched:
             matched = next((l["filename"] for l in loras if "anyflow" in l["filename"].lower()), "")
         final_lora = matched or "none"
-    elif req_lora == "auto_pika":
+    elif req_lora == "auto_pika_8step":
         matched = next(
-            (l["filename"] for l in loras if "pika" in l["filename"].lower() and l["role"] == role_want),
+            (l["filename"] for l in loras if "pika" in l["filename"].lower() and "8step" in l["filename"].lower() and l["role"] == role_want),
             "",
         )
+        if not matched:
+            matched = next((l["filename"] for l in loras if "pika" in l["filename"].lower() and "8step" in l["filename"].lower()), "")
+        if not matched:
+            matched = next((l["filename"] for l in loras if "pika" in l["filename"].lower() and l["role"] == role_want), "")
+        final_lora = matched or "none"
+    elif req_lora == "auto_pika":
+        matched = next(
+            (l["filename"] for l in loras if "pika" in l["filename"].lower() and "8step" not in l["filename"].lower() and l["role"] == role_want),
+            "",
+        )
+        if not matched:
+            matched = next(
+                (l["filename"] for l in loras if "pika" in l["filename"].lower() and l["role"] == role_want),
+                "",
+            )
         if not matched:
             matched = next((l["filename"] for l in loras if l["role"] == role_want and is_accel_lora(l["filename"])), "")
         final_lora = matched or "none"

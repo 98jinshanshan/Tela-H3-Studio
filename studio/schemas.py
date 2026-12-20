@@ -205,11 +205,15 @@ class SettingsReq(MigratedModel):
     comfyui_fallback: bool | None = None
     extra_models_dirs: list[str] | None = None
     user_ui_mode: str | None = None
+    llm_provider: str | None = None
+    llm_local_agent: str | None = None
+    llm_local_agent_model: str | None = None
     llm_api_base: str | None = None
     llm_api_key: str | None = None
     clear_llm_key: bool = False
     llm_model: str | None = None
     llm_auto_analyze: bool | None = None
+    llm_auto_unload: bool | None = None
     auto_check_update: bool | None = None
     update_mirror: str | None = None
     model_download_source: str | None = None
@@ -239,12 +243,17 @@ class UpdateSkipReq(MigratedModel):
 
 
 class LlmTestReq(MigratedModel):
+    llm_provider: str = ""
+    llm_local_agent: str = ""
+    llm_local_agent_model: str = ""
     llm_api_base: str = ""
     llm_api_key: str = ""
     llm_model: str = ""
 
 
 class LlmModelsReq(MigratedModel):
+    llm_provider: str = ""
+    llm_local_agent: str = ""
     llm_api_base: str = ""
     llm_api_key: str = ""
 
@@ -321,7 +330,15 @@ class SaveRecipeReq(MigratedModel):
     desc: str = ""
     badge: str = "已保存配方"
     source: str = "custom"
-    params: dict[str, Any]
+    params: dict[str, Any] = Field(default_factory=dict)
+    schema_version: int = 2
+    target_task: str = "video"
+    recommended_vram_gb: int = 12
+    scene_tags: list[str] = Field(default_factory=list)
+    slots: dict[str, Any] = Field(default_factory=dict)
+    author: str = ""
+    origin: str = ""
+    required_models: list[str] = Field(default_factory=list)
 
 
 class PromptItemReq(MigratedModel):

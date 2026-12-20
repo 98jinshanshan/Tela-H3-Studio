@@ -82,8 +82,9 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
   background: rgba(245, 158, 11, 0.16); border: 1px solid rgba(245, 158, 11, 0.45);
   color: #B45309;
 }
-.btn-canvas-exp.active .exp-pill {
-  background: rgba(255, 255, 255, 0.22); border-color: rgba(255, 255, 255, 0.45); color: #FFFFFF;
+.btn-canvas-exp.active .exp-pill,
+.btn-workshop-top.active .exp-pill {
+  background: rgba(255, 255, 255, 0.24); border-color: rgba(255, 255, 255, 0.55); color: #FFFFFF;
 }
 
 /* Floating Right-Docked Collapsible Hardware Monitor */
@@ -192,15 +193,15 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
   .exp-pill { font-size: 9px; padding: 1px 4px; }
 }
 @media (max-width: 1520px) {
-  .gpu-chip { max-width: 170px; padding: 4px 8px; font-size: 11.5px; }
+  .gpu-chip { max-width: 160px; padding: 4px 8px; font-size: 11.5px; }
   .task-tab { padding: 5px 10px; font-size: 12.5px; white-space: nowrap; }
-  .exp-pill { display: none; }
+  .exp-pill { font-size: 8.5px; padding: 0 4px; }
 }
 @media (max-width: 1440px) {
   .top-r { gap: 4px; }
-  .top-r .btn { padding: 4px 7px; font-size: 11.5px; }
+  .top-r .btn { padding: 4px 6px; font-size: 11.5px; }
   .mode-btn { padding: 4px 6px; font-size: 11.5px; }
-  .btn-canvas-exp { padding: 4px 7px; gap: 4px; }
+  .btn-canvas-exp { padding: 4px 6px; gap: 3px; }
 }
 @media (max-width: 1380px) {
   .topbar { padding: 5px 8px; column-gap: 4px; }
@@ -211,7 +212,7 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
   .task-tab { padding: 4px 7px; font-size: 12px; }
   .mode-btn { padding: 3px 5px; font-size: 11px; }
   .top-r .btn { padding: 4px 5px; font-size: 11px; gap: 3px; }
-  .exp-pill { display: none; }
+  .exp-pill { font-size: 8.5px; padding: 0 3px; }
   .language-switch { gap: 2px; }
   .language-switch button { font-size: 11px; padding: 2px 1px; }
   .official-pill { padding: 2px 6px; font-size: 10.5px; gap: 4px; }
@@ -367,8 +368,9 @@ html[data-theme="dark"] .btn-canvas-exp.active {
 html[data-theme="dark"] .exp-pill {
   background: rgba(245, 158, 11, 0.20); border-color: rgba(251, 191, 36, 0.42); color: #FCD34D;
 }
-html[data-theme="dark"] .btn-canvas-exp.active .exp-pill {
-  background: rgba(255, 255, 255, 0.22); border-color: rgba(255, 255, 255, 0.45); color: #FFFFFF;
+html[data-theme="dark"] .btn-canvas-exp.active .exp-pill,
+html[data-theme="dark"] .btn-workshop-top.active .exp-pill {
+  background: rgba(255, 255, 255, 0.24); border-color: rgba(255, 255, 255, 0.55); color: #FFFFFF;
 }
 html[data-theme="dark"] .hw-dock-toggle { background: rgba(17, 24, 38, 0.94); border-color: var(--line); color: var(--ink-2); box-shadow: -4px 4px 16px rgba(0, 0, 0, 0.42); }
 html[data-theme="dark"] .hw-dock-toggle:hover { background: #1D293E; color: #93C5FD; border-color: rgba(96, 165, 250, 0.45); }

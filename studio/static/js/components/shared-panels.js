@@ -1074,6 +1074,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
 }
 
 export function setMode(m, persist = false) {
+  invokeAction('closePresetWorkshop', { skipRestoreView: true });
   mode = m;
   document.getElementById('btn-beg').classList.toggle('active', m === 'beginner');
   document.getElementById('btn-pro').classList.toggle('active', m === 'pro');
@@ -1090,6 +1091,7 @@ export function setMode(m, persist = false) {
     resetSteps(task);
   }
   invokeAction('syncBeginnerRecipeSelect');
+  invokeAction('renderBeginnerPresetDocks');
   invokeAction('updateBeginnerSyncBanner');
   invokeAction('updateDialogueHint');
   invokeAction('refreshDialogueHighlights');
@@ -1105,6 +1107,10 @@ export function getSwapCtaLabel() {
 }
 
 export function setTask(t) {
+  const pwEl = document.getElementById('presetWorkshopView');
+  if (pwEl && !pwEl.classList.contains('hidden')) {
+    invokeAction('closePresetWorkshop');
+  }
   invokeAction('pauseAllStageVideos');
   task = t;
   ['swap', 'video', 'image', 'upscale'].forEach(k => {
@@ -1118,6 +1124,7 @@ export function setTask(t) {
   mountStage();
   if (mode === 'pro') { renderProRail(); resetSteps(t); }
   syncBatchUiFromState();
+  invokeAction('renderBeginnerPresetDocks');
   invokeAction('updateBeginnerSyncBanner');
   invokeAction('updateDialogueHint');
   invokeAction('refreshDialogueHighlights');

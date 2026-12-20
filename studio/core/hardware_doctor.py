@@ -929,8 +929,8 @@ def list_windows_drives() -> list[dict[str, Any]]:
     if os_mod.name == "nt":
         for letter in "CDEFGHIJ":
             root = Path(f"{letter}:\\")
-            if root.exists():
-                try:
+            try:
+                if root.exists():
                     usage = shutil_mod.disk_usage(str(root))
                     drives.append({
                         "drive": f"{letter}:",
@@ -938,8 +938,8 @@ def list_windows_drives() -> list[dict[str, Any]]:
                         "free_gb": round(usage.free / (1024**3), 1),
                         "total_gb": round(usage.total / (1024**3), 1),
                     })
-                except OSError:
-                    pass
+            except OSError:
+                pass
     else:
         target_path = root_dir if root_dir.exists() else Path("/")
         try:

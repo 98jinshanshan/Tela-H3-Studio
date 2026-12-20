@@ -54,7 +54,7 @@ export const state = {
     rolePath: '', roleUrl: '', roleName: '',
     vidPath: '', vidUrl: '', vidName: '', vidMeta: null,
     extraRefs: [], refmods: [], maskPath: '', maskName: '',
-    pins: '', keyframeUntil: 0.9,
+    pins: '', keyframeUntil: 0.9, roleInputMode: 'character', lastCutInfo: null,
     target: '', roleDesc: '', charType: 'realistic', isTurnaround: false, blurMode: 'none',
     aspect: 'auto', mp: '0.98', customW: 736, customH: 1312, durMode: 'preview_5s', startSec: 0,
     lora: 'auto', loraStr: 1.0, extraLoras: [], customPrompt: '', sceneNote: '',
@@ -67,6 +67,8 @@ export const state = {
     latentUpscalerDenoise: 0.45, latentUpscalerScale: 2, latentUpscalerSize: '', latentUpscalerSteps: 0,
     controlnet: 'off', controlMedia: '', controlName: '', controlStrength: 1.0, controlStart: 0.0, controlEnd: 1.0,
     dials: [],
+    activePreset: null,
+    begPlugins: { latent: false, pixel: false },
     outName: '', batchCount: 1, batchSeedMode: 'random'
   },
   video: {
@@ -100,6 +102,8 @@ export const state = {
     controlnet: 'off', controlMedia: '', controlName: '', controlStrength: 1.0, controlStart: 0.0, controlEnd: 1.0,
     dials: [],
     proCustomized: false,
+    activePreset: null,
+    begPlugins: { latent: false, pixel: false },
     outName: '', batchCount: 1, batchSeedMode: 'random'
   },
   image: {
@@ -113,6 +117,8 @@ export const state = {
     colorMatch: 'off', upscaler: 'off', upscalerScale: 2, upscalerQuant: 'int8',
     upscalerDetail: 1.0, upscalerInterval: 15, upscalerColorFix: 'lab', upscalerTile: 0, lastUpscaler: 'relayvsr',
     dials: [],
+    activePreset: null,
+    begPlugins: { latent: false, pixel: false },
     outName: '', batchCount: 1, batchSeedMode: 'random'
   },
   upscale: {
@@ -850,8 +856,13 @@ export function resetWorkspacePrefs() {
   clearTimeout(store._wsSaveTimer);
   store._workspacePrefsReady = false;
   try {
-    if (typeof localStorage.removeItem === 'function') localStorage.removeItem(WORKSPACE_PREFS_KEY);
-    else localStorage.setItem(WORKSPACE_PREFS_KEY, '');
+    if (typeof localStorage.removeItem === 'function') {
+      localStorage.removeItem(WORKSPACE_PREFS_KEY);
+      localStorage.removeItem('tela_beginner_last_v1');
+    } else {
+      localStorage.setItem(WORKSPACE_PREFS_KEY, '');
+      localStorage.setItem('tela_beginner_last_v1', '');
+    }
   } catch {}
   state.video.extendFrames = 0;
   state.video.extendAt = '';

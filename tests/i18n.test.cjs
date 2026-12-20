@@ -5,6 +5,28 @@ const path = require('node:path');
 const vm = require('node:vm');
 const root = path.resolve(__dirname, '..');
 const read = name => fs.readFileSync(path.join(root, name), 'utf8');
+const listFilesSorted = (relDir, ext) => {
+  const absDir = path.join(root, relDir);
+  if (!fs.existsSync(absDir)) return [];
+  const out = [];
+  const walk = dir => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.isFile() && entry.name.endsWith(ext)) {
+        out.push(path.relative(root, full).replace(/\\/g, '/'));
+      }
+    }
+  };
+  walk(absDir);
+  return out.sort();
+};
+const readFrontendCorpus = () => {
+  const parts = [read('studio/static/index.html')];
+  for (const rel of listFilesSorted('studio/static/css', '.css')) parts.push(read(rel));
+  for (const rel of listFilesSorted('studio/static/js', '.js')) parts.push(read(rel));
+  return parts.join('\n');
+};
 
 // A small DOM fixture exercises the actual localization runtime without browser dependencies.
 class TextNode {
@@ -197,8 +219,8 @@ test('Beginner swap blur_mode syncs and drag-drop prevents navigation while uplo
 });
 
 test('Storyboard Dual-Mode cleanly separates Frame+Text cuts and RefMod Pack mode plus v0.4.5 UI controls',async()=>{
-  const html=read('studio/static/index.html');
-  assert.ok(html.includes('<title>Tela Studio v0.4.13</title>'));
+  const html=readFrontendCorpus();
+  assert.ok(html.includes('<title>Tela Studio v0.5.7</title>'));
   assert.ok(html.includes('id="bShotFirstDrop"')&&html.includes('id="bShotLastDrop"'));
   assert.ok(html.includes('id="pShotFirstDrop"')&&html.includes('id="pShotLastDrop"'));
   assert.ok(html.includes('id="bShotsModeSeg"')&&html.includes('id="pShotsModeSeg"'));

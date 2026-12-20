@@ -1,7 +1,7 @@
-# Tela Studio v0.5.6
+# Tela Studio v0.5.7
 
 [![Language: English | 简体中文 | 繁體中文](https://img.shields.io/badge/Language-EN%20%7C%20%E7%AE%80%E4%BD%93%20%7C%20%E7%B9%81%E9%AB%94-blue)](#language-support--多语言支持)
-[![Release: v0.5.6](https://img.shields.io/badge/Release-v0.5.6-2563EB)](https://github.com/panxxpan/Tela-H3-Studio/releases)
+[![Release: v0.5.7](https://img.shields.io/badge/Release-v0.5.7-2563EB)](https://github.com/panxxpan/Tela-H3-Studio/releases)
 [![Engine: tela v0.5.25 / main](https://img.shields.io/badge/Best%20Engine-tela%20v0.5.25%20%2F%20main-10B981)](https://github.com/sfumato-ai/tela/releases)
 
 **English** | [简体中文](./README.zh-CN.md) | [Changelog](./CHANGELOG.md)
@@ -23,7 +23,24 @@ Tela Studio is an unofficial local web workbench for [sfumato-ai/tela](https://g
 - Switching languages affects presentation only — model identifiers, user prompts, CLI flags, and generation payloads stay 100% identical.
 - See the [localization guide](./docs/I18N.md) for the i18n architecture, `tools/audit_i18n.py` maintenance workflow, and adding new languages.
 
-## What's New in v0.5.6
+## What's New in v0.5.7
+
+- **Experimental Preset Center (`⚡ 配置中心 [实验]`) & Guided Beginner Mode Redesign**:
+  - Added a full-screen Experimental **Preset Center** with a color-coded dual-column layout (**My Presets** vs compact 3×3 **Official Presets**), 5-slot pipeline editor, live GPU feasibility check, **1-click single & bundle export (`.tela-preset.json` / `.tela-presets-bundle.json`)**, universal Tela + ComfyUI JSON importer, and low-level **Attention / Spark Sparse Attention / VAE Decode** controls (`--spark off` Dense anti-oily mode, `--quant attn=fp8/int8/fp4`, `--spark-reblock-reuse`, `--quant vae-video-dec=int8:bf16/fp16`).
+  - Rebuilt **Beginner Mode** into a clean left-rail guided wizard with persistent last-choice memory (`localStorage`), resolution & live output-size preview pills, true `FL2VA` tail-frame continuation with an attached-media bar, full-screen result lightbox, and fixed `Reuse Params` / image-to-video handoffs.
+- **Zero-Config Local AI Agent Integration & Local LLM VRAM Release ([Issue #92](https://github.com/panxxpan/Tela-H3-Studio/issues/92), thanks [@244972866](https://github.com/244972866))**:
+  - Auto-discovers installed local AI CLIs & services (**Antigravity (`agy`)**, **ZCode**, **WorkBuddy/CodeBuddy**, **DeepSeek Harness**, **Gemini CLI**, **Qwen Code**, **Claude Code**, **Codex**, **Ollama**, **LM Studio**) alongside 8 one-click API provider presets in a widened `860px` Settings modal.
+  - Added optional **auto-unload after AI calls** and one-click **`🧹 Free Model VRAM`** (`POST /api/llm/unload-local`) for **LM Studio** (`lms unload --all` / REST) and **Ollama** (`keep_alive: 0`).
+- **Chained Stage-1 Preservation & RelayVSR Long-Video Auto-Chunking ([Issue #94](https://github.com/panxxpan/Tela-H3-Studio/issues/94), [Issue #95](https://github.com/panxxpan/Tela-H3-Studio/issues/95), thanks [@jakeuj](https://github.com/jakeuj) & [@Ehustein](https://github.com/Ehustein))**:
+  - When Stage 1 completes successfully and chained Stage 2 pixel upscaling fails, Studio now preserves the finished Stage 1 video (`*_stage1_saved.mp4`) instead of deleting it in `finally`.
+  - Long videos (`>45s`) routed through **RelayVSR** (both standalone Upscale and chained Stage 2) now automatically split into `30s` segments, upscale each segment safely, and losslessly concatenate them while keeping the original audio track.
+- **Infinite Canvas Upgraded to `v1.0.11` & Startup Patch Mirror Recovery ([PR #90](https://github.com/panxxpan/Tela-H3-Studio/pull/90), thanks [@Alice414](https://github.com/Alice414))**:
+  - Synced built-in Experimental Infinite Canvas to **`v1.0.11`** (drag-box multi-select, double-click rename, z-index layering fixes, CapCut-style frame scrubbing, mask editor original-image fix) while preserving Studio `v0.5.6`'s `resumeRunningNodes()` (Issue #87) and `flex-shrink` scroll hardening (Issue #88).
+  - Integrated startup background patch check with `raw GitHub → jsDelivr → statically` mirror fallback (hardened with HTTPS domain allowlist validation for manifest mirrors).
+- **Ref Modifier Replay & Multi-LoRA Stage Params Fix ([PR #91](https://github.com/panxxpan/Tela-H3-Studio/pull/91), thanks [@pokedo0](https://github.com/pokedo0))**:
+  - Fixed `:match` / `:max` / `:prompt` reference suffix parsing during parameter replay & backend file validation, and restored secondary + extra LoRA display in the Stage Generation Parameters fold.
+
+### Earlier in v0.5.6
 
 - **Searchable LoRA Dropdown Clipping Fix & Full-Codebase Scroll Flex-Shrink Audit ([Issue #88](https://github.com/panxxpan/Tela-H3-Studio/issues/88), thanks [@244972866](https://github.com/244972866))**:
   - Fixed vertical text crushing / garbled rows when 11+ LoRAs exceed the `.ss-list` scroll height (`flex-shrink: 0` + `min-height: 32px`), added bottom-of-viewport upward flipping (`.ss-align-top`), horizontal/vertical max-dimension clamping, internal list scrolling without outer page jumps, flush `37px` button alignment, live `MutationObserver` i18n mirroring, and restored missing `--blue-bg` / `--mono` CSS tokens.

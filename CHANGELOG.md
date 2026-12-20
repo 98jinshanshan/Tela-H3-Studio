@@ -6,6 +6,36 @@ All notable changes to **Tela Studio** are documented in this file.
 
 ---
 
+## v0.5.7 (2026-12-20)
+
+### Experimental Preset Center & Guided Beginner Mode Redesign
+- **Experimental Full-Screen Preset Center (`⚡ 配置中心 [实验]`)**:
+  - Added a dedicated dual-column color-coded Preset Center (purple **My Presets** vs sky-blue 3×3 **Official Presets**) with 5-slot pipeline editing, live GPU VRAM & model readiness diagnostics, universal `.tela-preset.json` / `.tela-presets-bundle.json` / ComfyUI workflow import, and direct **1-click single & bundle export** buttons across cards, list toolbar, and editor topbar.
+  - Exposed low-level **Spark Sparse Attention (`--spark off|auto|on`)**, **Attention Precision (`--quant attn=fp8|int8|fp4`)**, **Spark Reblock Reuse**, **VAE Decode Precision (`int8|int8:bf16|fp16|int4`)**, **Spark Tau / Warmup / Min Rows**, and **DnA Ref Cache** controls in Slot 2 and wired them cleanly into both Beginner and Pro payloads.
+- **Guided Beginner Mode & Result Lightbox**:
+  - Replaced the crowded Beginner form with a step-by-step left-rail wizard, per-task `localStorage` persistence (preset, step variant, plugins, aspect, resolution, duration), plain-language resolution & live output-size preview pills, true `FL2VA` tail-frame continuation with an attached-media context bar, fixed Lightbox `Reuse Params` (`it.meta.params`), and image-to-video / image-to-swap quick handoffs.
+
+### Local AI Agents & Local LLM VRAM Release
+- **Zero-Config Local AI Agent Discovery**:
+  - Widened the Settings modal to `860px` and added automatic local AI discovery & chat adapters for **Antigravity (`agy`)**, **ZCode**, **WorkBuddy/CodeBuddy**, **DeepSeek Harness**, **Gemini CLI**, **Qwen Code**, **Claude Code**, **Codex**, **Ollama**, and **LM Studio**, plus 8 one-click manual API provider presets.
+- **Local LLM VRAM Auto-Unload & One-Click Release ([Issue #92](https://github.com/panxxpan/Tela-H3-Studio/issues/92), thanks [@244972866](https://github.com/244972866))**:
+  - Added `POST /api/llm/unload-local`, a Settings toggle (`llm_auto_unload`) to automatically unload local **LM Studio** / **Ollama** models right after AI prompt/vision calls, and quick `🧹 Free VRAM` buttons beside AI prompt controls.
+
+### Long-Video RelayVSR Stability & Stage-1 Protection
+- **Preserve Completed Stage-1 Output on Chained Upscale Failure ([Issue #94](https://github.com/panxxpan/Tela-H3-Studio/issues/94), thanks [@jakeuj](https://github.com/jakeuj))**:
+  - Updated `_execute_planned_tela_cmds` so that when Stage 1 finishes successfully and Stage 2 chained pixel upscaling fails, the finished Stage 1 intermediate video is moved to `*_stage1_saved.mp4` and reported in logs/errors instead of deleted.
+- **RelayVSR Long-Video Automatic Chunking & Lossless Concat ([Issue #95](https://github.com/panxxpan/Tela-H3-Studio/issues/95), thanks [@Ehustein](https://github.com/Ehustein))**:
+  - Added `_run_tela_cmd_with_relayvsr_chunking`: videos longer than `45s` processed by RelayVSR (standalone or chained Stage 2) are automatically segmented into `30s` chunks, upscaled sequentially, and losslessly concatenated with original audio preserved.
+
+### Infinite Canvas v1.0.11 & Community PRs
+- **Infinite Canvas Upgraded to `v1.0.11` & Multi-Mirror Startup Patch Recovery ([PR #90](https://github.com/panxxpan/Tela-H3-Studio/pull/90), thanks [@Alice414](https://github.com/Alice414))**:
+  - Pulled SHA-256 verified Infinite Canvas `v1.0.11` from `Alice414/tela-infinite-canvas` and preserved Studio `v0.5.6`'s `resumeRunningNodes()` (Issue #87) and `flex-shrink` scroll hardening (Issue #88).
+  - Merged PR #90 background startup patch check and `raw GitHub → jsDelivr → statically` mirror fallback, hardened with HTTPS domain allowlist validation on manifest mirror URLs.
+- **Ref Modifier Replay & Secondary/Extra LoRA Stage Params ([PR #91](https://github.com/panxxpan/Tela-H3-Studio/pull/91), thanks [@pokedo0](https://github.com/pokedo0))**:
+  - Merged PR #91 fixing `:match` / `:max` / `:prompt` suffix parsing on workspace replay & backend validation, and displaying secondary/extra LoRAs in the Stage Generation Parameters fold.
+
+---
+
 ## v0.5.6 (2026-12-19)
 
 ### UI Flex-Shrink Scroll Audit & Searchable LoRA Dropdown Fixes

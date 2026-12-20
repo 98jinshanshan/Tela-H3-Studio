@@ -1,7 +1,7 @@
-# Tela Studio v0.5.6
+# Tela Studio v0.5.7
 
 [![多语言支持 / Language Support: English · 简体中文 · 繁體中文](https://img.shields.io/badge/Language-EN%20%7C%20%E7%AE%80%E4%BD%93%20%7C%20%E7%B9%81%E9%AB%94-blue)](#多语言支持--language-support)
-[![Release: v0.5.6](https://img.shields.io/badge/Release-v0.5.6-2563EB)](https://github.com/panxxpan/Tela-H3-Studio/releases)
+[![Release: v0.5.7](https://img.shields.io/badge/Release-v0.5.7-2563EB)](https://github.com/panxxpan/Tela-H3-Studio/releases)
 [![最佳兼容引擎: tela v0.5.25 / main](https://img.shields.io/badge/Best%20Engine-tela%20v0.5.25%20%2F%20main-10B981)](https://github.com/sfumato-ai/tela/releases)
 
 [English](./README.md) | **简体中文** | [完整更新日志](./CHANGELOG.zh-CN.md)
@@ -23,7 +23,24 @@ Tela Studio 的**新手模式**和**专业模式**均支持简体中文、繁體
 - 语言切换仅影响界面显示，模型标识、用户提示词、CLI 参数和推理载荷保持完全一致。
 - 了解本地化架构、上游更新后的翻译审计流程及添加新语言的方法，请参阅[本地化文档](./docs/I18N.md)。
 
-## 最新更新（v0.5.6）
+## 最新更新（v0.5.7）
+
+- **全新「⚡ 配置中心（实验模式）」与引导式新手工作台重构**：
+  - 新增全屏实验性**配置中心**：紫/蓝双栏分区区分「我的配置」与紧凑 3×3「官方预设」，支持 5 步插槽装配、实时本机算力体检、**单卡/批量导出配置（`.tela-preset.json` / `.tela-presets-bundle.json`）** 与 Tela / ComfyUI 工作流万能导入；新增 **Spark 稀疏注意力 / 注意力精度（Attn）/ 块序复用 / VAE 解码精度** 底层防油腻微调并透传至新手与专业模式。
+  - 重做**新手模式**为左侧管线分步引导工作台，自动记忆上次方案/分辨率/插件/画幅选择、展示清晰度与预计成片分辨率链路、`尾帧 → 续拍` 走真 `FL2VA` 首帧续拍并显示已挂素材条、支持结果大灯箱预览与无损复用参数。
+- **本地 AI Agent 免填 API 联通 & 本地大模型显存释放（[Issue #92](https://github.com/panxxpan/Tela-H3-Studio/issues/92)，感谢 [@244972866](https://github.com/244972866)）**：
+  - 设置页升级 `860px` 宽弹窗，支持自动识别并直连本机 **Antigravity (`agy`) / ZCode / WorkBuddy / DeepSeek Harness / Gemini / Qwen / Codex / Claude / Ollama / LM Studio**，同时在手动 API 模式内置豆包、DeepSeek、智谱、通义千问等 8 家一键预设。
+  - 新增「**AI 写词/看图后自动卸载本地大模型释放显存**」开关与提示词区 / 设置页一键 **「🧹 释显存」** 按钮（`POST /api/llm/unload-local`，自动兼容 LM Studio 与 Ollama 显存卸载）。
+- **串接超分失败自动保留阶段 1 成片 & RelayVSR 长视频自动分段超分（[Issue #94](https://github.com/panxxpan/Tela-H3-Studio/issues/94)、[Issue #95](https://github.com/panxxpan/Tela-H3-Studio/issues/95)，感谢 [@jakeuj](https://github.com/jakeuj) 与 [@Ehustein](https://github.com/Ehustein)）**：
+  - 修复两阶段渲染（一采/二采 + 像素超分）在阶段 2 超分失败时无条件删除阶段 1 中间视频的严重痛点：现自动保留为 `*_stage1_saved.mp4` 并在日志与报错中提示路径，无需重跑前段。
+  - 独立「高清超分」与串接阶段 2 使用 **RelayVSR** 处理长视频（`>45s`）时自动按 `30s` 切片逐段超分，再无损拼接并完整保留原视频音轨，避免长视频内存/显存溢出。
+- **内置无限画布升级至 `v1.0.11` & 启动多源镜像补丁恢复（[PR #90](https://github.com/panxxpan/Tela-H3-Studio/pull/90)，感谢 [@Alice414](https://github.com/Alice414)）**：
+  - 同步拉取 `Alice414/tela-infinite-canvas` 最新 **`v1.0.11`**（左键框选批量拖拽、双击改标题、层级穿模修复、剪映式滑动预览取帧、遮罩编辑器黑屏修复等），并完整保留 Studio `v0.5.6` 的运行中节点自动恢复（Issue #87）与滚动 `flex-shrink` 加固（Issue #88）。
+  - 合入 PR #90 启动后台画布补丁检查与 `raw GitHub → jsDelivr → statically` 多源镜像回退，并加固清单镜像 URL 的官方域名白名单校验。
+- **参考图修饰后缀复用修复 & 舞台多 LoRA 展示补全（[PR #91](https://github.com/panxxpan/Tela-H3-Studio/pull/91)，感谢 [@pokedo0](https://github.com/pokedo0)）**：
+  - 修复参考素材带 `:match` / `:max` / `:prompt` 后缀复用时缩略图裂图、二次叠拼及后端本地校验失败的问题，并补齐舞台「生成参数」面板的副 LoRA 与额外 LoRA 展示。
+
+### v0.5.6 更新要点
 
 - **LoRA 搜索下拉列表多条目压扁修复 & 全代码库滚动容器布局审计（[Issue #88](https://github.com/panxxpan/Tela-H3-Studio/issues/88)，感谢 [@244972866](https://github.com/244972866)）**：
   - 彻底修复本地安装 11+ 个 LoRA 时下拉列表被纵向压缩截断（形似乱码）的 Flexbox 收缩问题（`flex-shrink: 0` + `min-height: 32px`）；新增贴底自动向上弹出（`.ss-align-top`）、可视区最大宽高限幅、列表内部滚动不带动外层页面跳动、`37px` 等高对齐与多语言切换实时同步，并补齐未定义的 `--blue-bg` / `--mono` 样式变量。

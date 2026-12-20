@@ -5,6 +5,7 @@
 
 import {
   state,
+  store,
   GAL_PAGE_SIZE,
   SchemaMigrator,
 } from '../core/store-schema.js';
@@ -35,6 +36,7 @@ import {
 import {
   _classifyRatioJs,
   _normalizeRefmodItems,
+  _parseRefItemModifiers,
   applySuggestedMediaAspect,
   renderRefmodLists,
 } from './media-prompt.js';
@@ -205,6 +207,7 @@ export async function syncGalleryForCompletedTask(snap) {
       activeStageItem = found;
       renderActiveStage();
       renderGallery();
+      if (mode === 'beginner') invokeAction('bwOpenResultLightbox', found);
     }
   }
 }
@@ -233,6 +236,7 @@ export function selectGalleryItem(item) {
   }
   renderActiveStage();
   if (!syncGalleryActiveCard()) renderGallery();
+  if (mode === 'beginner') invokeAction('bwOpenResultLightbox', item);
 }
 
 const _STAGE_PREVIEW_COLLAPSED_KEY = 'tela.ui.stagePreviewCollapsed';
@@ -481,6 +485,38 @@ export function copyStagePrompt(kind) {
   }
 }
 
+function _isStageUnset(val) {
+  const low = String(val || '').trim().toLowerCase();
+  return !low || low === 'off' || low === 'none' || low === 'auto';
+}
+
+function _formatStageLoraText(meta, p) {
+  const entries = [];
+  const pushLora = (rawName, rawStrength) => {
+    const name = String(rawName || '').trim();
+    if (_isStageUnset(name)) return;
+    let suffix = '';
+    if (rawStrength !== undefined && rawStrength !== null && String(rawStrength).trim() !== '') {
+      const n = Number(rawStrength);
+      if (Number.isFinite(n)) {
+        const txt = Number.isInteger(n) ? n.toFixed(1) : String(n);
+        suffix = ` · (${txt}x)`;
+      }
+    }
+    entries.push(`${name}${suffix}`);
+  };
+  const mLora = String(meta?.lora || '').trim();
+  const primaryLora = !_isStageUnset(mLora) ? mLora : String(p?.lora || '').trim();
+  pushLora(primaryLora, p?.lora_strength ?? meta?.lora_strength);
+  pushLora(p?.lora2, p?.lora2_strength);
+  if (Array.isArray(p?.extra_loras)) {
+    p.extra_loras.forEach(item => {
+      if (item && typeof item === 'object') pushLora(item.file, item.strength);
+    });
+  }
+  return entries.join(' + ');
+}
+
 export function renderStageParamsFold(kind, item) {
   const fold = document.getElementById(`stParamsFold-${kind}`);
   const briefEl = document.getElementById(`stParamsBrief-${kind}`);
@@ -548,9 +584,7 @@ export function renderStageParamsFold(kind, item) {
   ].filter(Boolean);
 
   const ckptRaw = String(m.checkpoint || (p.checkpoint && p.checkpoint !== 'auto' ? p.checkpoint : '') || '').trim();
-  const loraName = String(m.lora || p.lora || '').trim();
-  const loraOk = loraName && !['none', 'auto'].includes(loraName.toLowerCase());
-  const loraTxt = loraOk ? `${loraName}${p.lora_strength != null ? ` · (${p.lora_strength}x)` : ''}` : '';
+  const loraTxt = _formatStageLoraText(m, p);
   const teRaw = String(p.text_encoder || m.text_encoder || '').trim();
   const teVal = teRaw && teRaw.toLowerCase() !== 'auto' ? teRaw : '';
 
@@ -697,7 +731,12 @@ export function renderGallery() {
     upscale: '暂无超分作品，超分完成后会自动展示在这里'
   };
   const titleEl = document.getElementById('galTitle');
-  if (titleEl) titleEl.textContent = `${titles[task] || '最近作品'}（点击回看 / 复用参数）`;
+  if (titleEl) {
+    const baseT = titles[task] || '最近作品';
+    titleEl.textContent = mode === 'beginner'
+      ? `之前生成的${baseT.replace(/^最近/, '')}作品（点击任意一张放大观看）`
+      : `${baseT}（点击回看 / 复用参数）`;
+  }
   const kindItems = (galleryItems || []).filter(g => g.kind === task);
   const starCount = kindItems.filter(g => !!g.starred).length;
   const starFilterBtn = document.getElementById('galStarFilterBtn');
@@ -736,6 +775,7 @@ export function renderGallery() {
         <button type="button" class="gal-star ${g.starred ? 'on' : ''}" title="${g.starred ? '取消收藏' : '收藏'}" data-kind="${esc(g.kind)}" data-rel="${esc(key)}" data-name="${esc(g.name)}" onclick="toggleGalleryStar(this.dataset.kind,this.dataset.rel,this.dataset.name,event)">${_starSvg(!!g.starred, 11, true)}</button>
         ${elTxt ? `<span class="gal-elapsed" data-i18n-skip>${esc(elTxt)}</span>` : ''}
         <span class="gal-t">${tagMap[g.kind] || g.kind}</span>
+        <span class="bw-gal-zoom-hint">放大查看</span>
         <button class="gal-x" title="删除作品" data-kind="${esc(g.kind)}" data-name="${esc(g.name)}" data-rel="${esc(key)}" onclick="event.stopPropagation();deleteGallery(this.dataset.kind,this.dataset.name,this.dataset.rel)">×</button>
       </div>
       <div data-i18n-skip class="gal-n mono" title="${esc(key)}">${esc(key)}</div>
@@ -770,30 +810,26 @@ export async function extractLastFrameToVideo(kindArg = '', relArg = '') {
     });
     invokeAction('closeTaskDrawer');
     const prevVidLora = state.video.lora;
-    if (state.video.submode === 'fl2va') {
-      state.video.firstPath = res.path;
-      state.video.firstUrl = res.url;
-      state.video.firstName = res.name;
-      state.video.firstMeta = null;
-    } else {
-      state.video.singlePath = res.path;
-      state.video.singleUrl = res.url;
-      state.video.singleName = res.name;
-      state.video.singleMeta = null;
-      setVidSubmode('standard');
-      if (prevVidLora && prevVidLora !== 'auto' && prevVidLora !== 'none') {
-        const mapped = _findSameFamilyLoraForRole(prevVidLora, inferVideoTargetRoleJs());
-        if (mapped) syncVidField('lora', mapped, { silent: true });
-      }
-    }
-    setTask('video');
-    renderVidDrops();
     const frameMeta = (res.width && res.height)
       ? { probed: true, width: res.width, height: res.height, suggested_aspect: _classifyRatioJs(res.width, res.height) }
       : null;
+    state.video.firstPath = res.path;
+    state.video.firstUrl = res.url;
+    state.video.firstName = res.name;
+    state.video.firstMeta = frameMeta;
+    state.video.lastPath = ''; state.video.lastUrl = ''; state.video.lastName = ''; state.video.lastMeta = null;
+    state.video.singlePath = ''; state.video.singleUrl = ''; state.video.singleName = ''; state.video.singleMeta = null;
+    setVidSubmode('fl2va');
+    if (prevVidLora && prevVidLora !== 'auto' && prevVidLora !== 'none') {
+      const mapped = _findSameFamilyLoraForRole(prevVidLora, 'fl2va');
+      if (mapped) syncVidField('lora', mapped, { silent: true });
+    }
+    setTask('video');
+    renderVidDrops();
     applySuggestedMediaAspect('video', frameMeta, res.url);
+    if (store.mode === 'beginner') invokeAction('bwOnLastFrameMounted', { ...res, source: 'last_frame' });
     invokeAction('schedulePreview', true);
-    toast('已提取视频尾帧并设为下一段视频首帧');
+    toast('已提取视频尾帧并设为首帧（FL2VA 续拍模式）');
   } catch (err) {
     toast(err.message);
   }
@@ -807,6 +843,7 @@ export function handoffImage(dest) {
     state.swap.roleName = activeStageItem.name;
     renderSwapDrops();
     setTask('swap');
+    if (store.mode === 'beginner') invokeAction('bwOnSwapMediaHandoff');
     toast('已将此图直接设为「视频换人」角色图');
   } else {
     state.video.singlePath = activeStageItem.path;
@@ -819,6 +856,7 @@ export function handoffImage(dest) {
     renderVidDrops();
     setTask('video');
     applySuggestedMediaAspect('video', state.video.singleMeta, activeStageItem.url);
+    if (store.mode === 'beginner') invokeAction('bwOnVideoMediaHandoff', 'standard');
     toast('已将此图直接设为「视频生成」首帧图');
   }
 }
@@ -886,7 +924,20 @@ export function applyMetaParamsToWorkspace(kind, rawParams) {
     state.video.singleName = _shotBaseName(p.ref_image);
     state.video.singleUrl = p.ref_image ? ((p.ref_image === prevS && state.video.singleUrl) ? state.video.singleUrl : _restoreUploadUrl(p.ref_image)) : '';
     state.video.multiItems = Array.isArray(p.ref_items)
-      ? p.ref_items.filter(Boolean).map(rp => ({ path: rp, url: _restoreUploadUrl(rp), name: _shotBaseName(rp), media_type: _guessMediaType(rp) }))
+      ? p.ref_items.filter(Boolean).map(rp => {
+          const parsed = _parseRefItemModifiers(rp);
+          const cleanPath = parsed.path;
+          const url = _restoreUploadUrl(cleanPath);
+          return {
+            path: cleanPath,
+            url,
+            thumbUrl: buildThumbUrl(url, '', 360),
+            name: _shotBaseName(cleanPath),
+            media_type: _guessMediaType(cleanPath),
+            sizeMode: parsed.sizeMode,
+            promptOnly: parsed.promptOnly,
+          };
+        }).filter(it => it.path)
       : [];
     renderVidMultiList();
     const prevC = state.video.canvasPath;
@@ -1040,7 +1091,19 @@ export function applyMetaParamsToWorkspace(kind, rawParams) {
 
   if (kind === 'image') {
     const imgRefs = Array.isArray(p.ref_images) ? p.ref_images.filter(Boolean) : (p.ref_image ? [p.ref_image] : []);
-    state.image.refs = imgRefs.map(rp => ({ path: rp, url: _restoreUploadUrl(rp), name: _shotBaseName(rp) }));
+    state.image.refs = imgRefs.map(rp => {
+      const parsed = _parseRefItemModifiers(rp);
+      const cleanPath = parsed.path;
+      const url = _restoreUploadUrl(cleanPath);
+      return {
+        path: cleanPath,
+        url,
+        thumbUrl: buildThumbUrl(url, '', 360),
+        name: _shotBaseName(cleanPath),
+        sizeMode: parsed.sizeMode,
+        promptOnly: parsed.promptOnly,
+      };
+    }).filter(it => it.path);
     renderImgRefList();
     state.image.canvasPath = p.canvas_path || '';
     state.image.canvasName = _shotBaseName(p.canvas_path);
@@ -1106,18 +1169,22 @@ export function applyMetaParamsToWorkspace(kind, rawParams) {
   const rawRoles = Array.isArray(p.extra_ref_roles) ? p.extra_ref_roles : [];
   const knownRoles = new Set(['outfit', 'prop', 'bg', 'symbol', 'face', 'other']);
   state.swap.extraRefs = rawExtra.map((rp, idx) => {
+    const parsed = _parseRefItemModifiers(rp);
+    const cleanPath = parsed.path;
     const r = String(rawRoles[idx] || 'outfit').trim() || 'outfit';
     const isKnown = knownRoles.has(r);
-    const url = _restoreUploadUrl(rp);
+    const url = _restoreUploadUrl(cleanPath);
     return {
-      path: rp,
+      path: cleanPath,
       url,
       thumbUrl: buildThumbUrl(url, '', 360),
-      name: _shotBaseName(rp),
+      name: _shotBaseName(cleanPath),
       role: isKnown ? r : 'custom',
       customRole: isKnown ? '' : r,
+      sizeMode: parsed.sizeMode,
+      promptOnly: parsed.promptOnly,
     };
-  });
+  }).filter(it => it.path);
   state.swap.maskPath = p.ref_mask || '';
   const psMaskBtn = document.getElementById('psMaskBtn');
   if (psMaskBtn) psMaskBtn.textContent = _shotBaseName(p.ref_mask) || '上传黑白遮罩 (可选)';

@@ -6,6 +6,36 @@
 
 ---
 
+## v0.5.7（2026-12-20）
+
+### 配置中心（实验模式）与引导式新手工作台重构
+- **全屏独立「⚡ 配置中心（实验模式）」**：
+  - 采用紫/蓝双栏分区展示「我的配置」与紧凑 3×3 网格「官方预设」，支持 5 步装配插槽、本机显存与模型就绪体检、单卡与批量 **一键导出（`.tela-preset.json` / `.tela-presets-bundle.json`）** 以及 Tela 配置卡 / 合集 / ComfyUI 工作流万能导入。
+  - 在槽 2 新增常驻的 **Spark 稀疏注意力（关闭即 Dense 全量抗油腻）、注意力精度（Attn FP8/INT8/FP4）、Spark 块序复用、VAE 解码精度（`int8:bf16`/`fp16`）** 以及 Tau / Warmup / Min Rows / DnA 参考缓存精细调节，并完整透传至新手与专业模式。
+- **引导式新手工作台与结果大灯箱**：
+  - 重构为左侧创作管线分步引导，自动记忆各任务上次选用的方案、步数档位、二采/超分插件、画幅与清晰度；展示清晰度像素与预计成片分辨率链路；修复 `尾帧 → 续拍` 走真 `FL2VA` 首帧续拍并展示写词页已挂素材条；修复灯箱「复用参数」回填与生图快捷接力。
+
+### 本地 AI Agent 免填 API 与本地大模型显存释放
+- **本地 AI Agent 自动发现与联通**：
+  - 设置弹窗拓宽至 `860px`，新增 **Antigravity (`agy`) / ZCode / WorkBuddy / DeepSeek Harness / Gemini / Qwen / Claude / Codex / Ollama / LM Studio** 自动识别与直连适配器，以及 8 家国内/常用 API 一键填入预设。
+- **本地大模型自动卸载与一键释放显存（[Issue #92](https://github.com/panxxpan/Tela-H3-Studio/issues/92)，感谢 [@244972866](https://github.com/244972866)）**：
+  - 新增 `POST /api/llm/unload-local` 接口、设置项「AI 写词/看图后自动卸载本地大模型释放显存（LM Studio / Ollama）」及提示词栏一键「🧹 释显存」按钮，避免本地大模型长期占显存导致 Tela 爆显存。
+
+### 长视频 RelayVSR 稳定性与阶段 1 成果保护
+- **串接像素超分失败自动保留阶段 1 成片（[Issue #94](https://github.com/panxxpan/Tela-H3-Studio/issues/94)，感谢 [@jakeuj](https://github.com/jakeuj)）**：
+  - 修复 `_execute_planned_tela_cmds` 在阶段 1 已成功生成视频、阶段 2 像素超分失败时无条件清理中间文件的问题：现自动保留为 `*_stage1_saved.mp4` 并在日志与错误提示中给出文件名，可直接拖入「高清超分」重试。
+- **RelayVSR 长视频自动分段超分与无损拼接（[Issue #95](https://github.com/panxxpan/Tela-H3-Studio/issues/95)，感谢 [@Ehustein](https://github.com/Ehustein)）**：
+  - 独立「高清超分」与两阶段串接使用 RelayVSR 处理 `>45s` 长视频时，自动按 `30s` 切片分段跑超分并无损拼接回单条 MP4，同时完整保留原视频音轨。
+
+### 无限画布升级至 v1.0.11 与社区 PR 合入
+- **无限画布升级至 `v1.0.11` 与启动后台多源镜像补丁恢复（[PR #90](https://github.com/panxxpan/Tela-H3-Studio/pull/90)，感谢 [@Alice414](https://github.com/Alice414)）**：
+  - 从 `Alice414/tela-infinite-canvas` 拉取 SHA-256 校验通过的最新 `v1.0.11` 画布资源，并完整保留 Studio `v0.5.6` 的运行中节点自动恢复（Issue #87）与滚动 `flex-shrink` 加固（Issue #88）。
+  - 合入 PR #90 启动后台检查恢复与 `raw GitHub → jsDelivr → statically` 镜像回退，并补齐清单源 HTTPS 域名白名单校验。
+- **参考素材修饰后缀复用修复与舞台多 LoRA 显示（[PR #91](https://github.com/panxxpan/Tela-H3-Studio/pull/91)，感谢 [@pokedo0](https://github.com/pokedo0)）**：
+  - 合入 PR #91，修复 `:match` / `:max` / `:prompt` 修饰符复用破图与后端校验问题，并补回舞台「生成参数」面板副 LoRA 与额外 LoRA 展示。
+
+---
+
 ## v0.5.6（2026-12-19）
 
 ### LoRA 下拉菜单修复与全代码库滚动 Flex 容器布局审计
