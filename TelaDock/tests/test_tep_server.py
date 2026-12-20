@@ -788,6 +788,129 @@ class TepServerTests(unittest.IsolatedAsyncioTestCase):
         self.host.engine.state = "ready"
 
 
+    # ---------- v0.5.7: parameter dictionary + prompt validation ----------
+    async def test_dictionary_index_no_token(self):
+        r = await self.client.get("/engine/v1/dictionary")
+        self.assertEqual(r.status_code, 200, r.text)
+        d = r.json()
+        ids = [p["profile"] for p in d["profiles"]]
+        self.assertIn("std.video.fl2va@1", ids)
+        self.assertIn("std.image.standard@1", ids)
+        self.assertIn("std.swap.ref2va@1", ids)
+        self.assertIn("std.upscale@1", ids)
+        self.assertIn("prompt_spec", d)
+
+    async def test_dictionary_detail_ui_labels_and_groups(self):
+        r = await self.client.get(
+            "/engine/v1/dictionary/std.video.fl2va@1")
+        self.assertEqual(r.status_code, 200, r.text)
+        d = r.json()
+        by_name = {p["name"]: p for p in d["params"]}
+        # UI-aligned granularity: sampling/frame/model params all exposed
+        for name in ("steps", "cfg", "sampler", "aspect", "seconds",
+                     "checkpoint", "dit_quant", "upscaler", "crf",
+                     "batch_count", "prompt", "negative_prompt"):
+            self.assertIn(name, by_name, f"{name} missing from dictionary")
+        # every entry carries the UI label the operator sees
+        steps = by_name["steps"]
+        self.assertEqual(steps["label"], "步数 (0=自动)")
+        self.assertEqual(steps["group"], "sampling")
+        self.assertIn("sampling", d["groups"])
+        # prompt grammar documented for external agents
+        tokens = [s["token"] for s in d["prompt_spec"]["syntax"]]
+        self.assertIn("<Picture N>", tokens)
+
+    async def test_dictionary_unknown_profile_404(self):
+        r = await self.client.get("/engine/v1/dictionary/nope@1")
+        self.assertEqual(r.status_code, 404)
+
+    async def test_dictionary_live_enum_recipe(self):
+        r = await self.client.get(
+            "/engine/v1/dictionary/std.video.fl2va@1")
+        self.assertEqual(r.status_code, 200, r.text)
+        by_name = {p["name"]: p for p in r.json()["params"]}
+        recipe = by_name.get("recipe")
+        self.assertIsNotNone(recipe)
+        self.assertIn("enum", recipe)  # live from /api/recipes
+        self.assertIn("builtin_lightx2v8", recipe["enum"])
+
+    async def test_schema_exposes_ui_params(self):
+        r = await self.client.get("/engine/v1/schemas/std.video.fl2va@1")
+        self.assertEqual(r.status_code, 200, r.text)
+        props = r.json()["properties"]
+        # UI-aligned params must now be part of the accepted contract
+        for name in ("steps", "cfg", "checkpoint", "crf", "pix_fmt",
+                     "upscaler", "batch_count", "negative_prompt"):
+            self.assertIn(name, props, f"{name} not in schema")
+
+    async def test_submit_ui_param_reaches_engine_body(self):
+        sess = await self._session()
+        r = await self.client.post("/engine/v1/jobs", headers=self._auth(sess),
+                                   json={
+            "profile": "std.image.standard@1",
+            "params": {"prompt": "x", "steps": 12,
+                       "checkpoint": "foo.safetensors",
+                       "upscaler": "relayvsr", "batch_count": 2},
+        })
+        self.assertEqual(r.status_code, 202, r.text)
+        _, body = self.tela.generate_calls[-1]
+        self.assertEqual(body["steps"], 12)
+        self.assertEqual(body["checkpoint"], "foo.safetensors")
+        self.assertEqual(body["upscaler"], "relayvsr")
+        self.assertEqual(body["batch_count"], 2)
+
+    async def test_submit_omitted_ui_param_stays_engine_default(self):
+        sess = await self._session()
+        r = await self.client.post("/engine/v1/jobs", headers=self._auth(sess),
+                                   json={"profile": "std.image.standard@1",
+                                         "params": {"prompt": "x"}})
+        self.assertEqual(r.status_code, 202, r.text)
+        _, body = self.tela.generate_calls[-1]
+        self.assertNotIn("steps", body)
+        self.assertNotIn("upscaler", body)
+
+    async def test_prompt_placeholder_overrun_rejected(self):
+        sess = await self._session()
+        r = await self.client.post("/engine/v1/jobs", headers=self._auth(sess),
+                                   json={
+            "profile": "std.image.standard@1",
+            "params": {"prompt": "character in <Picture 3>"},
+            "inputs": {"reference_images": ["asset://sha256:aa"]},
+        })
+        self.assertEqual(r.status_code, 400, r.text)
+        err = r.json()["error"]
+        self.assertEqual(err["code"], "PARAM_INVALID")
+        self.assertIn("<Picture 3>", err["message"])
+
+    async def test_prompt_unknown_placeholder_rejected(self):
+        sess = await self._session()
+        r = await self.client.post("/engine/v1/jobs", headers=self._auth(sess),
+                                   json={
+            "profile": "std.image.standard@1",
+            "params": {"prompt": "see <Picutre 1>"},
+            "inputs": {"reference_images": ["asset://sha256:aa"]},
+        })
+        self.assertEqual(r.status_code, 400, r.text)
+        self.assertIn("unknown placeholder", r.json()["error"]["message"])
+
+    async def test_prompt_placeholder_within_uploads_accepted(self):
+        sess = await self._session()
+        refs = []
+        for i in range(2):
+            up = await self.client.post(
+                "/engine/v1/assets", headers=self._auth(sess),
+                files={"file": (f"{i}.png", b"img" + bytes([i]), "image/png")})
+            self.assertEqual(up.status_code, 201, up.text)
+            refs.append(up.json()["asset"])
+        r = await self.client.post("/engine/v1/jobs", headers=self._auth(sess),
+                                   json={
+            "profile": "std.image.standard@1",
+            "params": {"prompt": "the person in <Picture 1> beside <Picture 2>"},
+            "inputs": {"reference_images": refs},
+        })
+        self.assertEqual(r.status_code, 202, r.text)
+
+
 async def state_poll(host) -> None:
     """Run one reconciliation pass of the tep poller synchronously."""
     tep = getattr(host, "_tep_server_state", None)

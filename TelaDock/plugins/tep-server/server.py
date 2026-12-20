@@ -371,6 +371,7 @@ class TepState:
         self._poll_task: asyncio.Task | None = None
         self._upload_cache: dict[str, str] = {}  # sha -> absolute Tela path
         self._recipe_cache: tuple[float, list[dict[str, Any]]] | None = None
+        self._openapi_cache: tuple[float, dict[str, Any]] | None = None
         self.job_file = _job_file_path()
         self._load_jobs()
         self._load_uploads()
@@ -623,6 +624,28 @@ class TepState:
         for item in await self.recipe_list():
             if item.get("id") == recipe_id:
                 return item
+
+    async def openapi_params(self) -> dict[str, dict[str, Any]]:
+        """Engine openapi per-profile param specs (60s cache); {} on failure."""
+        now = time.monotonic()
+        if self._openapi_cache and now - self._openapi_cache[0] < 60.0:
+            return self._openapi_cache[1]
+        out: dict[str, dict[str, Any]] = {}
+        try:
+            code, payload, _ = await self.engine.get_json("/openapi.json", timeout=8.0)
+            schemas = ((payload or {}).get("components") or {}).get("schemas") or {}
+            name_by_kind = {"image": "ImageGenReq", "video": "VideoGenReq",
+                            "swap": "SwapGenReq", "upscale": "UpscaleReq"}
+            for kind, sname in name_by_kind.items():
+                props = ((schemas.get(sname) or {}).get("properties")) or {}
+                out[kind] = {k: {kk: v[kk] for kk in ("type", "default", "enum",
+                                                      "minimum", "maximum")
+                                 if kk in v}
+                             for k, v in props.items() if isinstance(v, dict)}
+        except Exception:  # noqa: BLE001 - dictionary degrades gracefully
+            out = {}
+        self._openapi_cache = (now, out)
+        return out
         return None
 
     # ---------- asset resolution ----------
@@ -1118,6 +1141,61 @@ def register(host: Any) -> None:  # noqa: ANN001
             return _err(404, "PROFILE_UNSUPPORTED", f"unknown profile: {profile_id}")
         return JSONResponse(schema, media_type="application/schema+json")
 
+    # ---------- parameter dictionary (UI-aligned) ----------
+    async def _live_enum_args() -> dict[str, Any]:
+        try:
+            maps = await state.live_maps()
+        except Exception:
+            maps = {}
+        try:
+            recipes = await state.recipe_list()
+        except Exception:
+            recipes = []
+        try:
+            engine_params = await state.openapi_params()
+        except Exception:
+            engine_params = {}
+        return {
+            "video_mp_enum": list((maps.get("video_size_map") or {}).keys()) or None,
+            "image_mp_enum": sorted({k.split("|", 1)[1] for k in (maps.get("image_size_map") or {}) if "|" in k}) or None,
+            "recipe_enum": [str(r.get("id")) for r in recipes] or None,
+            "engine_params": engine_params,
+        }
+
+    async def dictionary_index(request: Request) -> Response:
+        """GET /dictionary — index of all profile dictionaries (no token: same
+        discovery surface as /manifest, read-only capability metadata)."""
+        del request
+        args = await _live_enum_args()
+        items = []
+        for pid in prof.profile_ids():
+            try:
+                d = prof.param_dictionary(pid, **args)
+            except Exception:  # noqa: BLE001 - never fail the index
+                continue
+            items.append({
+                "profile": pid,
+                "kind": d["kind"],
+                "param_count": len(d["params"]),
+                "groups": sorted(d["groups"]),
+                "href": f"{TEP_BASE}/dictionary/{pid}",
+            })
+        return JSONResponse({"profiles": items, "prompt_spec": prof.PROMPT_SPEC})
+
+    async def dictionary_detail(profile_id: str) -> Response:
+        """GET /dictionary/{profile} — full parameter dictionary: accepted
+        names/types/enums/defaults/ranges + the exact UI label the Tela
+        operator sees next to each control (granularity aligned)."""
+        pid = unquote(profile_id)
+        if not prof.get_profile(pid):
+            return _err(404, "PROFILE_UNSUPPORTED", f"unknown profile: {profile_id}")
+        args = await _live_enum_args()
+        try:
+            d = prof.param_dictionary(pid, **args)
+        except Exception as exc:  # noqa: BLE001
+            return _err(500, "DICTIONARY_FAILED", f"dictionary build failed: {exc}")
+        return JSONResponse(d)
+
     # ---------- sessions ----------
     async def create_session(request: Request) -> Response:
         try:
@@ -1181,6 +1259,7 @@ def register(host: Any) -> None:  # noqa: ANN001
                 merged_params, recipe_extra, recipe_notes = (raw_params or {}), {}, []
             params = prof.validate_params(pid_key, merged_params)
             inputs = prof.validate_inputs(pid_key, payload.get("inputs"))
+            prof.validate_prompt(pid_key, params, inputs)
             prof.validate_ext(payload.get("ext"))
         except prof.ParamError as exc:
             return _err(400, "PARAM_INVALID", exc.message, details=exc.details)
@@ -1388,6 +1467,7 @@ def register(host: Any) -> None:  # noqa: ANN001
             params = prof.validate_params(pid_key, base)
             inputs = _map_refs(intent, list(scene.get("refs") or []), warnings)
             inputs = prof.validate_inputs(pid_key, inputs)
+            prof.validate_prompt(pid_key, params, inputs)
             prof.validate_ext(payload.get("ext"))
         except prof.ParamError as exc:
             return _err(400, "PARAM_INVALID", exc.message, details=exc.details)
@@ -1468,6 +1548,7 @@ def register(host: Any) -> None:  # noqa: ANN001
                 merged_params, recipe_extra = (raw_params or {}), {}
             params = prof.validate_params(pid_key, merged_params)
             inputs = prof.validate_inputs(pid_key, payload.get("inputs"))
+            prof.validate_prompt(pid_key, params, inputs)
             ext = prof.validate_ext(payload.get("ext"))
         except prof.ParamError as exc:
             return _err(400, "PARAM_INVALID", exc.message, details=exc.details)
@@ -1822,6 +1903,8 @@ def register(host: Any) -> None:  # noqa: ANN001
     # Canonical TEP-1 base plus the TUP-1 native.v1 mount alias (same handlers).
     routes: list[tuple[str, Any, list[str]]] = [
         ("/manifest", manifest, ["GET"]),
+        ("/dictionary", dictionary_index, ["GET"]),
+        ("/dictionary/{profile_id:path}", dictionary_detail, ["GET"]),
         ("/schemas/{profile_id:path}", schema_endpoint, ["GET"]),
         ("/sessions", create_session, ["POST"]),
         ("/translate", translate, ["POST"]),

@@ -719,3 +719,88 @@ Tela v0.5.7 引入配方中心（`GET /api/recipes`，`schema_version=2`）。TE
 - 预检走 Tela 自身 `POST /api/preview-cmd`，缺模型时 `422 PARAM_INVALID`（含 `reasons`）。
 - 错误：`400 PARAM_INVALID`（缺 summary/参数非法）、`422 RECIPE_UNSUPPORTED`（未知配方）、
   `422 PROFILE_UNSUPPORTED`（未知 intent）、`422 PARAM_INVALID`（intent 与配方 target_task 不符）。
+
+---
+
+## 16. v0.5.7 扩展：参数字典（dictionary）与提示词接收校验
+
+### 16.1 动机：外部 Agent 的颗粒度必须与 Tela UI 对齐
+
+Tela v0.5.7 的生成参数分散在三处：引擎 openapi（`ImageGenReq` 56 项 /
+`VideoGenReq` 103 项 / `SwapGenReq` 96 项 / `UpscaleReq` 20 项）、UI 控件
+（index.html 中的 label/select）、TEP profile schema（原 8/24/8/7 项）。
+外部短剧平台若只拿得到 TEP 的精简 schema，就无法复现 UI 上可见的采样、
+底座、超分、分窗等参数——颗粒度断层。
+
+TEP 现在把三者合并为**参数字典**主动暴露：
+
+```
+GET /engine/v1/dictionary              # 全 profile 索引（无需 token，与 /manifest 同级）
+GET /engine/v1/dictionary/{profile}    # 单 profile 完整字典（无需 token）
+```
+
+每条参数条目：
+
+```json
+{
+  "name": "steps",
+  "label": "步数 (0=自动)",
+  "group": "sampling",
+  "type": "integer",
+  "required": false,
+  "default": null,
+  "range": {"minimum": 0},
+  "description": "覆盖配方步数（0=配方自带 knots）"
+}
+```
+
+- `label` 是 **Tela UI 上该控件旁的原文**（如 `随机种子 (-1随机)`、
+  `CFG (1.0=关)`、`空间分块 tile (省显存)`），外部 Agent 按 label 推理
+  即与操作员看到的完全一致。
+- `group`：`prompt | frame | sampling | model | quality | control | output`。
+- `default: null` 表示**未传时引擎自定**（TEP 不填充、不伪造默认）；
+  引擎侧实际默认值在 `engine_default`（若可从 openapi 获取）。
+- `enum` 为 TEP 接受的封闭白名单；`engine_enum` 为引擎侧候选（仅参考，
+  冲突时以 TEP `enum` 为准）。
+- `inputs` / `outputs` 为该 profile 的输入输出角色声明。
+- `prompt_spec` 为提示词语法（见 16.3）。
+
+分组统计见索引响应的 `groups`；实时枚举（配方 id、分辨率档）自动注入。
+
+### 16.2 schema 扩展：UI 专业参数进入白名单
+
+四 profile 的 params 已扩展至与 UI 可见参数对齐（image 29 / video 54 /
+swap 38 / upscale 17 项），新增覆盖：
+
+- **采样**：`sampler/steps/cfg/shift/knots/spark_*/step_cache/window_*`
+- **模型**：`checkpoint/dit_quant/text_encoder/lora*/lora_mode/image_vae/dwd_adapter`
+- **超分/质量**：`upscaler*/latent_upscaler*/color_match/crf/pix_fmt`
+- **批量/输出**：`batch_count/batch_seed_mode/out_name`
+- **控制**：`mask_*/controlnet*/diff_diffusion/keep_background/blur…`
+
+规则：
+
+1. **未传 = 引擎默认**。TEP 不为省事填 schema 默认值进 body——与 Tela UI
+   "只发改过的项"行为一致，也保证配方 slots 不被 schema 默认值覆盖。
+2. **显式参数 > 配方 > 引擎默认**（优先级链不变）。
+3. `ext.tela` 直通合并仍在最后，高级调用者可覆盖任意引擎键。
+
+### 16.3 提示词接收校验（validate_prompt）
+
+外部 Agent 写的 prompt 在 quote / translate / jobs 三处统一过
+`validate_prompt`：
+
+- **空校验**：`prompt` 为 required 的 profile 拒绝全空白（400 PARAM_INVALID）。
+- **占位符越界**：`<Picture N>` / `<Video N>` / `<Audio N>` 的 N 必须 ≤
+  实际上传的输入数。索引约定：
+  - image：`<Picture 1..k>` ↔ `reference_images[k]`（1..4）
+  - video：`<Picture 1>`=first_frame，`<Picture 2>`=last_frame
+  - swap：`<Picture 1>`=role_image，`<Picture 2..>`=extra_reference_images；
+    `<Video 1>`=guide_video；`<Subject N>`/`<Shot N>` 为自由文本不校验
+- **未知占位符**：`<...>` 内不是已知 token（如拼错 `<Picutre 1>`）→ 拒绝，
+  `details.allowed` 列出合法形式，杜绝静默死引用。
+- 通过校验的 prompt 原样进入引擎；TEP **不改写、不截断**（改写属
+  `/api/polish-prompt` 的职责，见 §15）。
+
+`GET /engine/v1/dictionary/{profile}` 的 `prompt_spec` 携带完整语法说明，
+外部 Agent 接入时先读字典再写 prompt 即可一次通过。
