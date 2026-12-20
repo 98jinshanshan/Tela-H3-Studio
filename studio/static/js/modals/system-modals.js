@@ -338,16 +338,6 @@ function summarizeModelPackage(ids, coreIds, catalog, downloadStates) {
   };
 }
 
-export async function refreshModelManagerStatus(button) {
-  if (button) button.disabled = true;
-  try {
-    await globalThis.loadStatus?.();
-    if (document.getElementById('modelsModal')?.classList.contains('open')) renderModelManager();
-  } finally {
-    if (button) button.disabled = false;
-  }
-}
-
 export function renderModelManager() {
   const doc = store.appStatus?.env?.doctor || {};
   const env = store.appStatus?.env || {};
@@ -1292,7 +1282,6 @@ export function syncUpdateMetaFromStatus() {
       supervised: !!u.supervised,
       pending_apply: !!u.pending_apply,
       backups: u.backups || [],
-      git_result: u.git_result || null,
       tela_compat: u.tela_compat || null,
       release_url: u.releases_url || 'https://github.com/panxxpan/Tela-H3-Studio/releases',
     };
@@ -1302,7 +1291,6 @@ export function syncUpdateMetaFromStatus() {
     store.updateInfo.supervised = !!u.supervised;
     store.updateInfo.pending_apply = !!u.pending_apply;
     store.updateInfo.backups = u.backups || store.updateInfo.backups || [];
-    if (u.git_result) store.updateInfo.git_result = u.git_result;
     if (!store.updateInfo.update_available && u.tela_compat) {
       store.updateInfo.tela_compat = u.tela_compat;
     }
@@ -1314,15 +1302,9 @@ export function syncUpdateMetaFromStatus() {
     window._updateResultNotified = true;
     const r = u.unseen_result;
     if (r.ok) {
-      if (r.action === 'git_safe_update') {
-        const keptN = (r.preserved || []).length;
-        const msg = `已安全更新至 Tela Studio v${r.to_version}：更新 ${(r.updated || []).length + (r.merged || []).length} 个文件，保留 ${keptN} 个本地修改`;
-        toast(r.app_updated === false ? msg + '；版本文件保留本地版，手动合并后才会切换版本号' : msg);
-      } else {
-        toast(r.action === 'rollback'
-          ? `已成功回滚至 Tela Studio v${r.to_version}`
-          : `已成功更新至 Tela Studio v${r.to_version}`);
-      }
+      toast(r.action === 'rollback'
+        ? `已成功回滚至 Tela Studio v${r.to_version}`
+        : `已成功更新至 Tela Studio v${r.to_version}`);
     } else if (r.error) {
       toast(r.error);
     }
@@ -1400,31 +1382,7 @@ export function renderUpdateModal() {
   if (hasNotes) notesBox.textContent = info.release_notes;
 
   document.getElementById('btnApplyUpdate').classList.toggle('hidden', !info.can_self_update || pendingApply);
-  const gitSafeBtn = document.getElementById('btnGitSafeUpdate');
-  if (gitSafeBtn) gitSafeBtn.classList.toggle('hidden', !(info.can_git_safe_update && !pendingApply));
   document.getElementById('btnApplyPending').classList.toggle('hidden', !pendingApply || gitManaged);
-  const gitResEl = document.getElementById('updGitResult');
-  if (gitResEl) {
-    const gr = info.git_result || null;
-    if (gr && gr.ok) {
-      const kept = Array.isArray(gr.preserved) ? gr.preserved : [];
-      const pieces = [`上次安全更新至 v${gr.to_version || curVer}：更新 ${(gr.updated || []).length + (gr.merged || []).length} 个文件`];
-      if ((gr.merged || []).length) pieces.push(`其中自动合并 ${gr.merged.length} 个`);
-      if (kept.length) pieces.push(`保留本地修改 ${kept.length} 个`);
-      let txt = pieces.join('，') + '。';
-      if (kept.length) {
-        const names = kept.slice(0, 5).map(x => x.path).join('、');
-        txt += ` 未覆盖的本地文件：${names}${kept.length > 5 ? ' 等' : ''}。`;
-        if (gr.preserved_dir) txt += ` 上游版本已另存至 ${gr.preserved_dir} 供手动合并。`;
-      }
-      if (gr.app_updated === false) txt += ' 版本文件保留本地版，手动合并后才会切换版本号。';
-      gitResEl.textContent = txt;
-      gitResEl.classList.remove('hidden');
-    } else {
-      gitResEl.textContent = '';
-      gitResEl.classList.add('hidden');
-    }
-  }
   document.getElementById('btnSkipUpdate').classList.toggle('hidden', !(avail && !skipped));
   document.getElementById('btnUnskipUpdate').classList.toggle('hidden', !(avail && skipped));
   const relLink = document.getElementById('updReleaseLink');
@@ -1470,7 +1428,7 @@ export function renderUpdateModal() {
   const modeNote = document.getElementById('updModeNote');
   if (modeNote) {
     modeNote.textContent = gitManaged
-      ? 'Git 安全更新模式：仅更新未改动的文件，本地修改自动保留'
+      ? 'Git 仓库保护模式：已禁用自动覆盖'
       : (supervised ? '托管重启模式：更新后自动重启并刷新页面' : '独立进程模式：更新写入后请手动重启服务');
   }
 }
@@ -1512,17 +1470,6 @@ export async function startStudioUpdate() {
 }
 
 export const prepareStudioUpdate = startStudioUpdate;
-
-export async function startGitSafeUpdate() {
-  try {
-    await callApiJson('/api/update/git-safe', { method: 'POST', body: JSON.stringify({}) });
-    closeModal('updateModal');
-    callStartTaskWatch();
-    toast('开始拉取上游仓库：仅更新未改动文件，本地修改将自动保留...');
-  } catch (err) {
-    toast(err.message);
-  }
-}
 
 export async function rollbackStudioUpdate(backupName) {
   if (!backupName) return;
@@ -1603,8 +1550,7 @@ export async function triggerUpdateRestart(prepResult = null) {
       if (resp.ok) {
         const data = await resp.json().catch(() => null);
         const reachedTarget = !!(prepResult?.to_version && data?.version === prepResult.to_version);
-        const sameVersionOk = prepResult?.version_applied === false && data?.version === prepResult?.from_version;
-        if (sawDown || reachedTarget || sameVersionOk) {
+        if (sawDown || reachedTarget) {
           window.location.reload();
           return;
         }
@@ -1651,7 +1597,6 @@ registerActions({
   closeModelsModal,
   openComfyModal,
   renderModelManager,
-  refreshModelManagerStatus,
   setMgrPrec,
   togglePkg,
   toggleMgrPkg,
@@ -1702,7 +1647,6 @@ registerActions({
   checkStudioUpdate,
   startStudioUpdate,
   prepareStudioUpdate,
-  startGitSafeUpdate,
   rollbackStudioUpdate,
   skipStudioUpdate,
   skipStudioUpdateVersion,

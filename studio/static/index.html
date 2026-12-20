@@ -2994,10 +2994,7 @@
       <div>
         <div class="lbl" style="margin-bottom:8px;">
           <span>勾选你想玩的功能（已按上方精度映射，自动包含 4 个核心底座文件）</span>
-          <div class="pill-row">
-            <button type="button" class="btn btn-sm" onclick="refreshModelManagerStatus(this)">刷新模型状态</button>
-            <button class="btn btn-sm" onclick="toggleAllPkgs()">全选全部功能</button>
-          </div>
+          <button class="btn btn-sm" onclick="toggleAllPkgs()">全选全部功能</button>
         </div>
         <div class="pkg-grid" id="mgrPkgGrid"></div>
       </div>
@@ -3563,14 +3560,12 @@
           <span class="sub mono" id="updCheckTime"></span>
         </div>
         <div style="font-size:12.5px;line-height:1.5;color:var(--ink-2);" id="updSummaryTxt">点击「立即检查」可向 GitHub 获取最新正式版与校验信息。</div>
-        <div class="sub hidden" id="updGitResult" style="line-height:1.5;" data-i18n-skip></div>
         <div class="hidden" id="updNotesWrap" style="display:flex;flex-direction:column;gap:5px;">
           <div class="lbl" style="margin:0;"><span>版本更新日志</span></div>
           <pre class="upd-notes" id="updNotesBox" data-i18n-skip></pre>
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-top:2px;" id="updActionsRow">
           <button type="button" class="btn btn-sm hidden" id="btnApplyUpdate" style="background:var(--blue);color:#fff;border:none;padding:6px 14px;" onclick="startStudioUpdate()">一键下载并更新重启</button>
-          <button type="button" class="btn btn-sm hidden" id="btnGitSafeUpdate" style="background:var(--blue);color:#fff;border:none;padding:6px 14px;" onclick="startGitSafeUpdate()">安全拉取仓库更新（保留本地修改）</button>
           <button type="button" class="btn btn-sm hidden" id="btnApplyPending" style="background:var(--blue);color:#fff;border:none;padding:6px 14px;" onclick="triggerUpdateRestart()">应用已就绪更新并重启</button>
           <button type="button" class="btn btn-sm hidden" id="btnSkipUpdate" onclick="skipStudioUpdate()">跳过此版本</button>
           <button type="button" class="btn btn-sm hidden" id="btnUnskipUpdate" onclick="unskipStudioUpdate()">恢复提醒</button>
