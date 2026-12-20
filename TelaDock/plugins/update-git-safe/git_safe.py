@@ -31,6 +31,16 @@ GIT_UPSTREAM_URL = "https://github.com/panxxpan/Tela-H3-Studio.git"
 
 _UPD: Any = None
 
+# Fetch candidate order: custom mirror -> GitHub official (proxy-stripped) ->
+# public mirrors. The official attempt runs with HTTP(S) proxy variables
+# removed because an injected local proxy can 502 CONNECT tunnels to
+# github.com even when direct egress works fine.
+GIT_FALLBACK_MIRRORS_ORDERED: tuple[tuple[str, str], ...] = (
+    ("https://gh-proxy.com/", "公共镜像 gh-proxy"),
+    ("https://ghfast.top/", "公共镜像 ghfast"),
+    ("https://ghproxy.net/", "公共镜像 ghproxy"),
+)
+
 
 def _upd() -> Any:
     """studio.updater module (sys.path must already include the Tela root)."""
@@ -58,12 +68,23 @@ def _git_run(
     args: list[str],
     *,
     timeout: float = GIT_LOCAL_TIMEOUT_SEC,
+    clean_env: bool = False,
 ) -> subprocess.CompletedProcess:
-    """Run git non-interactively in `root_dir` and return raw byte streams."""
+    """Run git non-interactively in `root_dir` and return raw byte streams.
+
+    ``clean_env=True`` strips HTTP(S) proxy variables: when the shell carries
+    an injected proxy (e.g. ``127.0.0.1:64746``) that proxy can 502 CONNECT
+    tunnels to github.com even though direct egress works — used for the
+    GitHub-official fetch attempt so the proxy can never break it.
+    """
     env = os.environ.copy()
     env["GIT_TERMINAL_PROMPT"] = "0"
     env["GCM_INTERACTIVE"] = "never"
     env.setdefault("GIT_ASKPASS", "echo")
+    if clean_env:
+        for key in ("http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY",
+                    "all_proxy", "ALL_PROXY"):
+            env.pop(key, None)
     try:
         return subprocess.run(
             ["git", "-C", str(root_dir), "-c", "core.quotepath=false", *args],
@@ -111,23 +132,23 @@ def fetch_git_update_target(
     upd = _upd()
     norm_mirror = upd.normalize_update_mirror(mirror)
     base_url = get_git_update_upstream_url(root_dir)
-    candidates: list[tuple[str, str]] = []
-    seen: set[str] = set()
+    candidates: list[tuple[str, str, bool]] = []  # (url, label, clean_env)
 
-    def _add(url: str, label: str) -> None:
-        if url and url not in seen:
-            seen.add(url)
-            candidates.append((url, label))
+    def _add(url: str, label: str, clean_env: bool = False) -> None:
+        if url and not any(url == c[0] for c in candidates):
+            candidates.append((url, label, clean_env))
 
     if norm_mirror:
         _add(upd.apply_mirror_url(base_url, norm_mirror), "自定义加速镜像")
-    _add(base_url, "GitHub 官方")
-    for fallback in GIT_FALLBACK_MIRRORS:
-        _add(upd.apply_mirror_url(base_url, fallback), "公共镜像")
+    # GitHub official with proxies stripped: an injected local proxy may 502
+    # CONNECT tunnels to github.com while direct egress works fine.
+    _add(base_url, "GitHub 官方", clean_env=True)
+    for fallback, label in GIT_FALLBACK_MIRRORS_ORDERED:
+        _add(upd.apply_mirror_url(base_url, fallback), label)
 
     refspec = f"+refs/tags/{tag}:{GIT_UPDATE_REF}"
     last_err = ""
-    for url, label in candidates:
+    for url, label, clean_env in candidates:
         if log_cb:
             log_cb(f"→ 正在通过 {label} 拉取上游仓库标签 {tag}...")
         try:
@@ -135,6 +156,7 @@ def fetch_git_update_target(
                 root_dir,
                 ["fetch", "--no-tags", "--force", url, refspec],
                 timeout=timeout,
+                clean_env=clean_env,
             )
         except RuntimeError as exc:
             last_err = str(exc)
@@ -144,6 +166,8 @@ def fetch_git_update_target(
         if proc.returncode == 0:
             resolved = _git_text(root_dir, ["rev-parse", "--verify", f"{GIT_UPDATE_REF}^{{commit}}"])
             if resolved:
+                if log_cb:
+                    log_cb(f"  ✓ 已通过 {label} 拉取标签 {tag}")
                 return GIT_UPDATE_REF
             last_err = "拉取成功但无法解析上游标签提交"
         else:

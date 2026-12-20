@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import asyncio
 import importlib.util as _ilu
+import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -75,6 +76,29 @@ def _load_modules(root: Path) -> tuple[Any, Any]:
         _UPDATER_ROOT = str(root)
         return updater, engine
     raise HTTPException(409, detail="studio/updater.py not found under tela_root")
+
+
+def _pid_listening(port: int) -> int:
+    """PID of the process listening on 127.0.0.1:port (Windows netstat)."""
+    import subprocess as _sp
+    if not port:
+        return 0
+    try:
+        proc = _sp.run(["netstat", "-ano", "-p", "tcp"],
+                       stdout=_sp.PIPE, stderr=_sp.DEVNULL,
+                       timeout=10, creationflags=0x08000000)
+    except Exception:  # noqa: BLE001
+        return 0
+    for line in proc.stdout.decode("utf-8", "replace").splitlines():
+        if "LISTENING" not in line:
+            continue
+        cols = line.split()
+        if len(cols) >= 5 and cols[1].endswith(f":{port}"):
+            try:
+                return int(cols[4])
+            except ValueError:
+                return 0
+    return 0
 
 
 def register(host) -> None:  # noqa: ANN001
@@ -152,13 +176,25 @@ def register(host) -> None:  # noqa: ANN001
         ref = str(body.get("ref") or "").strip()
         tag = str(body.get("tag") or "").strip()
         mirror = str(body.get("mirror") or "").strip()
+        # Current version: studio.updater does NOT export STUDIO_VERSION (it
+        # lives in studio.app / studio.core.context). Without the fallback the
+        # current version arrives empty, check_remote_release then reports
+        # update_available=False and every update misfires as "already latest".
+        from_version = str(body.get("from_version") or "")
+        if not from_version:
+            try:
+                from studio.core.context import STUDIO_VERSION as _CUR_VER
+                from_version = str(_CUR_VER or "")
+            except Exception:  # noqa: BLE001
+                from_version = ""
+            if not from_version and hasattr(upd, "STUDIO_VERSION"):
+                from_version = str(upd.STUDIO_VERSION or "")
         if not ref and not tag:
             # No explicit target: discover the latest official release tag,
             # mirroring the pre-D5 official _worker_git_safe_update flow.
             info = await asyncio.to_thread(
                 upd.check_remote_release,
-                current_version=str(body.get("from_version") or "")
-                or (upd.STUDIO_VERSION if hasattr(upd, "STUDIO_VERSION") else ""),
+                current_version=from_version,
                 default_min_tela="", default_best_tela="",
                 mirror=mirror, timeout=12.0,
             )
@@ -171,7 +207,6 @@ def register(host) -> None:  # noqa: ANN001
             tag = f"v{str(info['latest_version']).strip().lstrip('vV')}"
         if ref and not eng._git_text(root, ["rev-parse", "--verify", f"{ref}^{{commit}}"]):
             raise HTTPException(400, detail=f"ref not found: {ref}")
-        from_version = str(body.get("from_version") or "")
         to_version = str(body.get("to_version") or tag or ref)
 
         # Drain the engine so no job is mid-flight while files swap underneath.
@@ -225,6 +260,71 @@ def register(host) -> None:  # noqa: ANN001
                 )
                 eng.write_git_update_result(root, result)
                 state["last_error"] = ""
+
+                # ---- restart the engine so the new code actually loads ----
+                # Files swapped underneath a live process; without a restart
+                # the UI keeps serving the OLD build and the update looks
+                # like it never happened. Two paths:
+                #   a) engine is Dock-managed (pid owned by Dock) -> stop +
+                #      ensure_started relaunches run_tela.py --worker;
+                #   b) engine runs standalone (pid 0 / not ours) -> kill the
+                #      listening process tree, then ensure_started relaunches.
+                # Skipped entirely when no engine is running (state off, no
+                # pid, no port) so tests / idle installs never spawn one.
+                restarted = False
+                engine_up = (
+                    host.engine.state in ("ready", "busy", "warming", "draining")
+                    or bool(host.engine.pid)
+                    or bool(host.engine.tela_port)
+                )
+                try:
+                    if not engine_up:
+                        state["progress"] = {"stage": "done", "pct": 100,
+                                             "detail": "更新已写入（引擎当前未运行，下次启动即生效）"}
+                    else:
+                        state["progress"] = {"stage": "restarting", "pct": 92,
+                                             "detail": "更新完成，正在重启引擎加载新版本…"}
+                        _publish("update.progress",
+                                 {"plugin": PID, "message": "更新完成，正在重启引擎…"},
+                                 loop)
+                        managed = bool(host.engine.pid) and host.engine._proc \
+                            and host.engine._proc.poll() is None
+                        if managed:
+                            await host.engine.stop()
+                        else:
+                            # standalone engine (started by the .bat / manual run):
+                            # kill whatever listens on the engine port so the
+                            # relaunch can rebind it.
+                            port_now = host.engine.tela_port or 0
+                            victim = _pid_listening(port_now)
+                            if victim and victim != os.getpid():
+                                import subprocess as _sp
+                                if os.name == "nt":
+                                    _sp.run(["taskkill", "/F", "/T", "/PID", str(victim)],
+                                            stdout=_sp.DEVNULL, stderr=_sp.DEVNULL,
+                                            check=False, creationflags=0x08000000)
+                                else:
+                                    import signal as _sig
+                                    try:
+                                        os.kill(victim, _sig.SIGTERM)
+                                    except OSError:
+                                        pass
+                                await asyncio.sleep(1.5)
+                            host.engine.tela_port = 0
+                            host.engine.pid = 0
+                        snap = await host.engine.ensure_started()
+                        restarted = snap.get("state") == "ready"
+                        if restarted:
+                            state["progress"] = {"stage": "done", "pct": 100,
+                                                 "detail": "引擎已重启并加载新版本"}
+                        else:
+                            state["progress"] = {"stage": "done", "pct": 100,
+                                                 "detail": "更新已写入；引擎重启未就绪，"
+                                                           f"请手动重启（{snap.get('reason') or '原因未知'}）"}
+                except Exception as rex:  # noqa: BLE001
+                    state["progress"] = {"stage": "done", "pct": 100,
+                                         "detail": f"更新已写入；引擎重启失败：{str(rex)[:160]}"}
+
                 _publish("update.done", {
                     "plugin": PID,
                     "changed_count": result.get("changed_count", 0),
@@ -233,6 +333,8 @@ def register(host) -> None:  # noqa: ANN001
                     "protected_skipped": len(result.get("protected_skipped", []) or []),
                     "integrity_resigned": bool(result.get("integrity_resigned")),
                     "app_updated": bool(result.get("app_updated")),
+                    "engine_restarted": restarted,
+                    "to_version": to_version,
                 }, loop)
             except Exception as exc:  # noqa: BLE001
                 state["last_error"] = str(exc)[:300]
@@ -240,7 +342,7 @@ def register(host) -> None:  # noqa: ANN001
                                      "detail": state["last_error"]}
                 _publish("update.failed", {"plugin": PID, "error": state["last_error"]}, loop)
             finally:
-                if state.get("progress", {}).get("stage") != "failed":
+                if state.get("progress", {}).get("stage") not in ("failed", "done"):
                     state["progress"] = {"stage": "done" if not state["last_error"] else "failed",
                                          "pct": 100, "detail": ""}
                 state["busy"] = False

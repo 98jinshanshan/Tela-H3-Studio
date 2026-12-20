@@ -26,11 +26,12 @@ const STAGE_LABEL = {
   fetching: '② 拉取上游标签（网络传输）',
   merging: '③ 白名单三方合并（保留本地修改）',
   backing_up: '④ 备份旧版本',
+  restarting: '⑤ 重启引擎加载新版本',
   done: '✓ 完成',
   failed: '✗ 失败',
   working: '进行中',
 };
-const STAGE_PCT = { checking: 5, fetching: 25, merging: 60, backing_up: 80, done: 100, failed: 0 };
+const STAGE_PCT = { checking: 5, fetching: 25, merging: 60, backing_up: 80, restarting: 92, done: 100, failed: 0 };
 
 async function officialUpdateInfo() {
   try {
