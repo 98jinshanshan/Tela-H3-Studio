@@ -34,6 +34,19 @@ class FakeTela:
         self.preview_ok = True
         self.preview_reasons: list[str] = []
         self.vram_free_gb = 12.0
+        self.polish_ok = True
+        self.recipes = [
+            {"id": "builtin_lightx2v8", "name": "LightX2V 8步官方极速",
+             "target_task": "video", "schema_version": 2,
+             "params": {"prefer_role": "fl2va", "sampler": "euler", "steps": 8,
+                        "cfg": 1.0, "shift": "6/3", "knots": "", "spark_mode": "on",
+                        "step_cache": "off", "lora": "auto_lightx2v",
+                        "lora_strength": 1.0, "aspect": "16:9", "mp": "0.98",
+                        "seconds": 5}},
+            {"id": "builtin_image_2k", "name": "H3-Image 2K 商业精图",
+             "target_task": "image", "schema_version": 2,
+             "params": {"aspect": "3:4", "megapixels": "4mp"}},
+        ]
 
     # -- helpers -----------------------------------------------------------
     def status(self) -> dict:
@@ -78,6 +91,13 @@ class FakeTela:
                 "total_queued": len(self.queue) + (1 if self.active else 0),
                 "history_count": len(self.history),
             })
+        if path == "/api/recipes":
+            return httpx.Response(200, json={"recipes": list(self.recipes)})
+        if path == "/api/polish-prompt":
+            if not self.polish_ok:
+                return httpx.Response(400, json={"detail": "尚未配置大模型接口"})
+            body = json.loads(request.content.decode("utf-8"))
+            return httpx.Response(200, json={"prompt": f"POLISHED({body.get('mode')}): {body.get('raw_text')}"})
         if path == "/api/preview-cmd":
             body = json.loads(request.content.decode("utf-8"))
             ready = self.preview_ok
@@ -455,6 +475,172 @@ class TepServerTests(unittest.IsolatedAsyncioTestCase):
         _, body = self.tela.generate_calls[-1]
         self.assertEqual(body["steps"], 12)
         self.assertEqual(body["sampler"], "euler")
+
+    # ---------- v0.5.7 recipe passthrough ----------
+    async def _upload_ref(self, sess: dict, name: str = "f.png") -> str:
+        up = await self.client.post("/engine/v1/assets", headers=self._auth(sess),
+                                    files={"file": (name, b"fake-bytes", "image/png")})
+        return up.json()["asset"]
+
+    async def test_schema_video_exposes_recipe_enum(self):
+        r = await self.client.get("/engine/v1/schemas/std.video.fl2va@1")
+        self.assertEqual(r.status_code, 200)
+        schema = r.json()
+        recipe = schema["properties"].get("recipe")
+        self.assertIsNotNone(recipe, "video schema must expose recipe")
+        self.assertIn("builtin_lightx2v8", recipe.get("enum") or [])
+
+    async def test_submit_video_recipe_expands_slots(self):
+        sess = await self._session()
+        ref = await self._upload_ref(sess)
+        r = await self.client.post("/engine/v1/jobs", headers=self._auth(sess), json={
+            "profile": "std.video.fl2va@1",
+            "inputs": {"first_frame": ref},
+            "params": {"prompt": "ep01 opening", "recipe": "builtin_lightx2v8",
+                       "seconds": 4},
+        })
+        self.assertEqual(r.status_code, 202, r.text)
+        _, body = self.tela.generate_calls[-1]
+        # recipe sampling knobs grafted onto the engine body
+        self.assertEqual(body["steps"], 8)
+        self.assertEqual(body["sampler"], "euler")
+        self.assertEqual(body["cfg"], 1.0)
+        self.assertEqual(body["shift"], "6/3")
+        self.assertEqual(body["spark_mode"], "on")
+        self.assertEqual(body["step_cache"], "off")
+        self.assertEqual(body["lora"], "auto_lightx2v")
+        # explicit caller param beats the recipe default (5 -> 4)
+        self.assertEqual(body["seconds"], 4)
+        self.assertEqual(body["video_submode"], "fl2va")
+
+    async def test_submit_recipe_explicit_param_wins(self):
+        sess = await self._session()
+        ref = await self._upload_ref(sess)
+        r = await self.client.post("/engine/v1/jobs", headers=self._auth(sess), json={
+            "profile": "std.video.fl2va@1",
+            "inputs": {"first_frame": ref},
+            "params": {"prompt": "p", "recipe": "builtin_lightx2v8", "steps": 25},
+        })
+        self.assertEqual(r.status_code, 202, r.text)
+        _, body = self.tela.generate_calls[-1]
+        self.assertEqual(body["steps"], 25)  # explicit wins over recipe 8
+
+    async def test_submit_unknown_recipe_rejected(self):
+        sess = await self._session()
+        r = await self.client.post("/engine/v1/jobs", headers=self._auth(sess), json={
+            "profile": "std.image.standard@1",
+            "params": {"prompt": "x", "recipe": "builtin_nope"},
+        })
+        self.assertEqual(r.status_code, 400)
+        d = r.json()
+        self.assertEqual(d["error"]["code"], "PARAM_INVALID")
+        self.assertIn("builtin_lightx2v8", d["error"]["details"].get("available") or [])
+
+    async def test_submit_recipe_kind_mismatch_rejected(self):
+        sess = await self._session()
+        r = await self.client.post("/engine/v1/jobs", headers=self._auth(sess), json={
+            "profile": "std.image.standard@1",
+            "params": {"prompt": "x", "recipe": "builtin_lightx2v8"},
+        })
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("targets 'video'", r.json()["error"]["message"])
+
+    async def test_quote_recipe_note(self):
+        sess = await self._session()
+        ref = await self._upload_ref(sess)
+        r = await self.client.post("/engine/v1/quote", headers=self._auth(sess), json={
+            "profile": "std.video.fl2va@1",
+            "inputs": {"first_frame": ref},
+            "params": {"prompt": "p", "recipe": "builtin_lightx2v8"},
+        })
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertTrue(any("builtin_lightx2v8" in w for w in r.json()["warnings"]))
+
+    # ---------- scene translator ----------
+    async def test_translate_image_scene(self):
+        sess = await self._session()
+        r = await self.client.post("/engine/v1/translate", headers=self._auth(sess), json={
+            "scene": {"summary": "夜晚雨巷，霓虹反光", "intent": "image",
+                      "aspect": "9:16", "seed": 7},
+        })
+        self.assertEqual(r.status_code, 200, r.text)
+        d = r.json()
+        self.assertEqual(d["profile"], "std.image.standard@1")
+        self.assertEqual(d["params"]["prompt"], "夜晚雨巷，霓虹反光")
+        self.assertEqual(d["params"]["aspect"], "9:16")
+        self.assertEqual(d["params"]["seed"], 7)
+        self.assertEqual(d["prompt"]["channel"], "none")
+        self.assertEqual(d["job_template"]["profile"], "std.image.standard@1")
+
+    async def test_translate_video_recipe_with_polish(self):
+        sess = await self._session()
+        ref = await self._upload_ref(sess)
+        r = await self.client.post("/engine/v1/translate", headers=self._auth(sess), json={
+            "scene": {"summary": "主角推门走入旧宅", "intent": "video",
+                      "recipe": "builtin_lightx2v8", "refs": [ref], "seconds": 4},
+            "polish": True,
+        })
+        self.assertEqual(r.status_code, 200, r.text)
+        d = r.json()
+        self.assertEqual(d["profile"], "std.video.fl2va@1")
+        # official prompt channel hooked in
+        self.assertEqual(d["prompt"]["channel"], "polish-prompt")
+        self.assertTrue(d["prompt"]["final"].startswith("POLISHED(video_fl2va):"))
+        self.assertEqual(d["inputs"]["first_frame"], ref)
+        self.assertEqual(d["recipe"]["id"], "builtin_lightx2v8")
+        self.assertIn("steps", d["recipe"]["expanded"])
+        self.assertEqual(d["params"]["seconds"], 4)
+        # job_template is directly submit-able
+        sub = await self.client.post("/engine/v1/jobs", headers=self._auth(sess),
+                                     json=d["job_template"])
+        self.assertEqual(sub.status_code, 202, sub.text)
+        _, body = self.tela.generate_calls[-1]
+        self.assertEqual(body["steps"], 8)
+        self.assertEqual(body["video_submode"], "fl2va")
+
+    async def test_translate_polish_failure_keeps_raw(self):
+        sess = await self._session()
+        self.tela.polish_ok = False
+        r = await self.client.post("/engine/v1/translate", headers=self._auth(sess), json={
+            "scene": {"summary": "海边日出", "intent": "image"},
+            "polish": True,
+        })
+        self.assertEqual(r.status_code, 200, r.text)
+        d = r.json()
+        self.assertEqual(d["prompt"]["channel"], "none")
+        self.assertEqual(d["params"]["prompt"], "海边日出")
+        self.assertTrue(any("polish-prompt unavailable" in w for w in d["warnings"]))
+
+    async def test_translate_intent_recipe_mismatch(self):
+        sess = await self._session()
+        r = await self.client.post("/engine/v1/translate", headers=self._auth(sess), json={
+            "scene": {"summary": "x", "intent": "image", "recipe": "builtin_lightx2v8"},
+        })
+        self.assertEqual(r.status_code, 422)
+        self.assertIn("targets 'video'", r.json()["error"]["message"])
+
+    async def test_translate_requires_summary(self):
+        sess = await self._session()
+        r = await self.client.post("/engine/v1/translate", headers=self._auth(sess), json={
+            "scene": {"intent": "image"},
+        })
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(r.json()["error"]["details"].get("param"), "scene.summary")
+
+    async def test_translate_drops_inapplicable_field_explicitly(self):
+        sess = await self._session()
+        r = await self.client.post("/engine/v1/translate", headers=self._auth(sess), json={
+            "scene": {"summary": "x", "intent": "image", "seconds": 6},
+        })
+        self.assertEqual(r.status_code, 200, r.text)
+        d = r.json()
+        self.assertNotIn("seconds", d["params"])
+        self.assertTrue(any("'seconds' not applicable" in w for w in d["warnings"]))
+
+    async def test_translate_requires_token(self):
+        r = await self.client.post("/engine/v1/translate", json={
+            "scene": {"summary": "x"}})
+        self.assertEqual(r.status_code, 401)
 
     async def test_cancel_queued_job(self):
         sess = await self._session()

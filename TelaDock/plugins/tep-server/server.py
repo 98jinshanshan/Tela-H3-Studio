@@ -370,6 +370,7 @@ class TepState:
         self.max_asset_bytes = int(host.adapter.get("max_asset_bytes", 64 * 1024 * 1024))
         self._poll_task: asyncio.Task | None = None
         self._upload_cache: dict[str, str] = {}  # sha -> absolute Tela path
+        self._recipe_cache: tuple[float, list[dict[str, Any]]] | None = None
         self.job_file = _job_file_path()
         self._load_jobs()
         self._load_uploads()
@@ -601,6 +602,28 @@ class TepState:
             status = await self.engine.status_payload()
         return {"video_size_map": status.get("video_size_map") or {},
                 "image_size_map": status.get("image_size_map") or {}}
+
+    async def recipe_list(self) -> list[dict[str, Any]]:
+        """v0.5.7 builtin/custom recipes from GET /api/recipes (30s cache)."""
+        now = time.monotonic()
+        if self._recipe_cache and now - self._recipe_cache[0] < 30.0:
+            return self._recipe_cache[1]
+        try:
+            code, payload, _ = await self.engine.get_json("/api/recipes", timeout=8.0)
+            recipes = (payload or {}).get("recipes") if code == 200 else None
+            if not isinstance(recipes, list):
+                recipes = []
+            recipes = [r for r in recipes if isinstance(r, dict) and r.get("id")]
+        except Exception:
+            recipes = []
+        self._recipe_cache = (now, recipes)
+        return recipes
+
+    async def recipe_by_id(self, recipe_id: str) -> dict[str, Any] | None:
+        for item in await self.recipe_list():
+            if item.get("id") == recipe_id:
+                return item
+        return None
 
     # ---------- asset resolution ----------
     async def resolve_input(self, ref: Any, role: str, sess: dict[str, Any] | None) -> str:
@@ -984,6 +1007,33 @@ def register(host: Any) -> None:  # noqa: ANN001
             return None, None
         return None, _err(401, "UNAUTHORIZED", "session token required")
 
+    async def resolve_recipe(profile_id: str, params: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any], list[str]]:
+        """Expand params.recipe (v0.5.7 preset) into schema params + body extra.
+
+        Returns (merged_params, body_extra, notes). Raises ParamError on an
+        unknown recipe or a recipe that does not target this profile's kind —
+        never silently falls back to defaults (TEP §8: no silent mutation).
+        """
+        rid = str(params.get("recipe") or "")
+        if not rid:
+            return dict(params), {}, []
+        pdef = prof.get_profile(profile_id)
+        kind = str((pdef or {}).get("kind") or "")
+        item = await state.recipe_by_id(rid)
+        if not item:
+            raise prof.ParamError(
+                f"unknown recipe: {rid}",
+                {"param": "recipe", "got": rid,
+                 "available": [r.get("id") for r in await state.recipe_list()]})
+        target = str(item.get("target_task") or "")
+        if target and target != kind:
+            raise prof.ParamError(
+                f"recipe {rid} targets '{target}', not {kind}",
+                {"param": "recipe", "got": rid, "expected_task": kind})
+        merged, extra = prof.merge_recipe(profile_id, params, item.get("params") or {})
+        note = f"recipe {rid} expanded ({item.get('name') or rid})"
+        return merged, extra, [note]
+
     # ---------- manifest ----------
     async def manifest(request: Request) -> JSONResponse:
         del request
@@ -1062,6 +1112,7 @@ def register(host: Any) -> None:  # noqa: ANN001
                 unquote(profile_id),
                 video_mp_enum=list((maps.get("video_size_map") or {}).keys()) or None,
                 image_mp_enum=sorted({k.split("|", 1)[1] for k in (maps.get("image_size_map") or {}) if "|" in k}) or None,
+                recipe_enum=[str(r.get("id")) for r in await state.recipe_list()] or None,
             )
         except KeyError:
             return _err(404, "PROFILE_UNSUPPORTED", f"unknown profile: {profile_id}")
@@ -1122,14 +1173,20 @@ def register(host: Any) -> None:  # noqa: ANN001
             return _err(422, "PROFILE_UNSUPPORTED", f"unknown profile: {pid_key}",
                         details={"supported_profiles": prof.profile_ids()})
         try:
-            params = prof.validate_params(pid_key, payload.get("params"))
+            raw_params = payload.get("params")
+            raw_params = dict(raw_params) if isinstance(raw_params, dict) else raw_params
+            if isinstance(raw_params, dict) and raw_params.get("recipe"):
+                merged_params, recipe_extra, recipe_notes = await resolve_recipe(pid_key, raw_params)
+            else:
+                merged_params, recipe_extra, recipe_notes = (raw_params or {}), {}, []
+            params = prof.validate_params(pid_key, merged_params)
             inputs = prof.validate_inputs(pid_key, payload.get("inputs"))
             prof.validate_ext(payload.get("ext"))
         except prof.ParamError as exc:
             return _err(400, "PARAM_INVALID", exc.message, details=exc.details)
 
         ready = await state.ready_state()
-        warnings: list[str] = []
+        warnings: list[str] = list(recipe_notes)
         if not ready.get("ready"):
             reason = str(ready.get("reason") or "")
             code = "ENGINE_PAUSED" if reason == "engine_paused" else "NOT_READY"
@@ -1189,6 +1246,181 @@ def register(host: Any) -> None:  # noqa: ANN001
             "alternatives": [],
         })
 
+    # ---------- scene translator (external drama platform -> TEP job) ----------
+    # Maps a high-level scene brief onto a validated, ready-to-submit job
+    # template: intent -> profile, scene fields -> schema params, recipe ->
+    # engine knobs, refs -> input roles, optional official polish-prompt pass.
+    _INTENT_PROFILE = {
+        "image": "std.image.standard@1",
+        "video": "std.video.fl2va@1",
+        "swap": "std.swap.ref2va@1",
+        "upscale": "std.upscale@1",
+    }
+    _POLISH_MODE = {"image": "image", "video": "video_fl2va", "swap": "swap"}
+
+    def _map_refs(intent: str, refs: list[Any], warnings: list[str]) -> dict[str, Any]:
+        inputs: dict[str, Any] = {}
+        if not refs:
+            return inputs
+        if intent == "image":
+            inputs["reference_images"] = list(refs)
+        elif intent == "video":
+            inputs["first_frame"] = refs[0]
+            if len(refs) > 1:
+                inputs["last_frame"] = refs[1]
+            if len(refs) > 2:
+                warnings.append(f"video accepts at most 2 frame refs; {len(refs) - 2} extra ref(s) dropped")
+        elif intent == "swap":
+            inputs["role_image"] = refs[0]
+            if len(refs) > 1:
+                inputs["guide_video"] = refs[1]
+            if len(refs) > 2:
+                inputs["extra_reference_images"] = list(refs[2:])
+        elif intent == "upscale":
+            inputs["input"] = refs[0]
+            if len(refs) > 1:
+                warnings.append(f"upscale takes a single input; {len(refs) - 1} extra ref(s) dropped")
+        return inputs
+
+    async def translate(request: Request) -> Response:
+        sess, err = session_or_error(request)
+        if err:
+            return err
+        try:
+            payload = await request.json()
+        except Exception:
+            return _err(400, "PARAM_INVALID", "invalid JSON body")
+        if not isinstance(payload, dict):
+            return _err(400, "PARAM_INVALID", "body must be a JSON object")
+
+        allowed_keys = {"scene", "polish", "tier", "ext"}
+        unknown = sorted(k for k in payload if k not in allowed_keys)
+        if unknown:
+            return _err(400, "PARAM_INVALID", f"unknown fields: {', '.join(unknown)}",
+                        details={"unknown": unknown})
+
+        scene = payload.get("scene")
+        if not isinstance(scene, dict):
+            return _err(400, "PARAM_INVALID", "scene must be an object",
+                        details={"param": "scene"})
+        summary = str(scene.get("summary") or "").strip()
+        if not summary:
+            return _err(400, "PARAM_INVALID", "scene.summary is required",
+                        details={"param": "scene.summary"})
+
+        warnings: list[str] = []
+
+        # ---- intent + recipe selection (no silent fallback on mismatch) ----
+        recipe_id = str(scene.get("recipe") or "").strip()
+        recipe_item = None
+        if recipe_id:
+            recipe_item = await state.recipe_by_id(recipe_id)
+            if not recipe_item:
+                return _err(422, "RECIPE_UNSUPPORTED", f"unknown recipe: {recipe_id}",
+                            details={"param": "scene.recipe", "got": recipe_id,
+                                     "available": [r.get("id") for r in await state.recipe_list()]})
+        intent = str(scene.get("intent") or "").strip().lower()
+        if not intent:
+            intent = "video" if (recipe_item and recipe_item.get("target_task") == "video") else "image"
+        pid_key = _INTENT_PROFILE.get(intent)
+        if not pid_key:
+            return _err(422, "PROFILE_UNSUPPORTED", f"unknown intent: {intent}",
+                        details={"supported_intents": sorted(_INTENT_PROFILE)})
+        if recipe_item:
+            target = str(recipe_item.get("target_task") or "")
+            if target and target != intent:
+                return _err(422, "PARAM_INVALID",
+                            f"recipe {recipe_id} targets '{target}' but intent is '{intent}'",
+                            details={"param": "scene.recipe", "recipe_task": target,
+                                     "intent": intent})
+
+        # ---- scene fields -> schema params (inapplicable fields: explicit drop + report) ----
+        lang_hint = str(scene.get("language") or "").strip()
+        base: dict[str, Any] = {"prompt": summary}
+        if scene.get("negative"):
+            base["negative_prompt"] = str(scene["negative"])
+        for key in ("aspect", "megapixels", "size", "seed", "seconds", "batch_count",
+                    "audio_mode", "duration_mode", "scale", "quality"):
+            val = scene.get(key)
+            if val is not None and val != "":
+                base[key] = val
+        schema_props = (prof.PROFILES[pid_key].get("schema") or {}).get("properties") or {}
+        for key in sorted(k for k in base if k not in schema_props):
+            del base[key]
+            warnings.append(f"scene field '{key}' not applicable to {intent}; dropped explicitly")
+
+        # ---- optional hook: official prompt channel (/api/polish-prompt) ----
+        channel = "none"
+        polish_mode = _POLISH_MODE.get(intent, "")
+        if payload.get("polish") and polish_mode:
+            try:
+                code, pl, _ = await state.engine.post_json("/api/polish-prompt", {
+                    "mode": polish_mode,
+                    "raw_text": summary,
+                    "has_ref_image": bool(scene.get("refs")),
+                    "aspect": str(base.get("aspect") or ""),
+                    "seconds": float(base.get("seconds") or 5),
+                    "language": lang_hint,
+                    "frame_role": str(scene.get("frame_role") or ""),
+                }, timeout=90.0)
+                text = str((pl or {}).get("prompt") or "").strip() if isinstance(pl, dict) else ""
+                if code == 200 and text:
+                    base["prompt"] = text
+                    channel = "polish-prompt"
+                else:
+                    warnings.append(f"polish-prompt unavailable (http {code}); raw summary kept")
+            except Exception as exc:  # noqa: BLE001 - polish is best-effort
+                warnings.append(f"polish-prompt failed ({type(exc).__name__}); raw summary kept")
+        base.pop("_language", None)
+
+        # ---- recipe expansion + validation (recipe values lose to explicit scene) ----
+        recipe_extra: dict[str, Any] = {}
+        recipe_view: dict[str, Any] | None = None
+        if recipe_item:
+            base, recipe_extra = prof.merge_recipe(
+                pid_key, base, recipe_item.get("params") or {})
+            warnings.append(
+                f"recipe {recipe_item.get('id')} expanded ({recipe_item.get('name') or recipe_item.get('id')})")
+            recipe_view = {"id": recipe_item.get("id"), "name": recipe_item.get("name"),
+                           "target_task": recipe_item.get("target_task"),
+                           "expanded": sorted(recipe_extra)}
+        try:
+            params = prof.validate_params(pid_key, base)
+            inputs = _map_refs(intent, list(scene.get("refs") or []), warnings)
+            inputs = prof.validate_inputs(pid_key, inputs)
+            prof.validate_ext(payload.get("ext"))
+        except prof.ParamError as exc:
+            return _err(400, "PARAM_INVALID", exc.message, details=exc.details)
+
+        # ---- preflight through Tela's own plan compiler (missing models etc.) ----
+        try:
+            plan = await state.engine.preview_plan(str(prof.PROFILES[pid_key]["kind"]), dict(params))
+        except Exception:
+            plan = {}
+        readiness = plan.get("readiness") or {}
+        if readiness and not readiness.get("ready", True):
+            reasons = readiness.get("reasons") or ["engine preflight failed"]
+            return _err(422, "PARAM_INVALID", "；".join(str(r) for r in reasons),
+                        details={"reasons": reasons, "plan_step": plan.get("step_desc")})
+
+        tier = str(payload.get("tier") or "balanced")
+        if tier not in prof.TIERS:
+            return _err(400, "PARAM_INVALID", f"tier must be one of {prof.TIERS}",
+                        details={"param": "tier", "allowed": prof.TIERS})
+        return JSONResponse({
+            "intent": intent,
+            "profile": pid_key,
+            "tier": tier,
+            "params": params,
+            "inputs": inputs,
+            "prompt": {"raw": summary, "final": str(params.get("prompt") or ""),
+                       "channel": channel},
+            "recipe": recipe_view,
+            "warnings": warnings,
+            "job_template": {"profile": pid_key, "tier": tier,
+                             "params": params, "inputs": inputs},
+        })
+
     # ---------- jobs ----------
     async def submit(request: Request) -> Response:
         sess, err = session_or_error(request)
@@ -1228,7 +1460,13 @@ def register(host: Any) -> None:  # noqa: ANN001
                         details={"job_id": prev.get("job_id")})
 
         try:
-            params = prof.validate_params(pid_key, payload.get("params"))
+            raw_params = payload.get("params")
+            raw_params = dict(raw_params) if isinstance(raw_params, dict) else raw_params
+            if isinstance(raw_params, dict) and raw_params.get("recipe"):
+                merged_params, recipe_extra, _recipe_notes = await resolve_recipe(pid_key, raw_params)
+            else:
+                merged_params, recipe_extra = (raw_params or {}), {}
+            params = prof.validate_params(pid_key, merged_params)
             inputs = prof.validate_inputs(pid_key, payload.get("inputs"))
             ext = prof.validate_ext(payload.get("ext"))
         except prof.ParamError as exc:
@@ -1264,7 +1502,8 @@ def register(host: Any) -> None:  # noqa: ANN001
                 return _err(503, "NOT_READY", f"input resolution failed: {exc}", retryable=True)
 
         try:
-            kind, body = prof.build_tela_body(pid_key, params, resolved, ext)
+            kind, body = prof.build_tela_body(pid_key, params, resolved, ext,
+                                              recipe_extra=recipe_extra)
         except prof.ParamError as exc:
             return _err(400, "PARAM_INVALID", exc.message, details=exc.details)
 
@@ -1585,6 +1824,7 @@ def register(host: Any) -> None:  # noqa: ANN001
         ("/manifest", manifest, ["GET"]),
         ("/schemas/{profile_id:path}", schema_endpoint, ["GET"]),
         ("/sessions", create_session, ["POST"]),
+        ("/translate", translate, ["POST"]),
         ("/quote", quote, ["POST"]),
         ("/jobs", submit, ["POST"]),
         ("/jobs", list_jobs, ["GET"]),

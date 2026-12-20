@@ -18,6 +18,14 @@ TIERS = ["turbo", "balanced", "eco"]
 UPSCALER_BY_QUALITY = {"fast": "relayvsr", "high": "seedvr2-3b", "max": "seedvr2-7b"}
 AUDIO_MODE_MAP = {"generate": "generate", "use_input": "custom_file", "none": "none"}
 
+# Tela v0.5.7 recipe params -> Tela body fields. prefer_role folds into
+# video_submode; prefer_precision is a workshop-internal hint and is dropped.
+_RECIPE_BODY_KEYS = (
+    "sampler", "steps", "cfg", "shift", "knots", "spark_mode", "spark_tau",
+    "spark_warmup", "spark_min_rows", "step_cache", "step_cache_thresh",
+    "window_mode", "dwd_adapter", "lora", "lora_strength",
+)
+
 
 def _p_str(default: Any = None, **kw: Any) -> dict[str, Any]:
     schema: dict[str, Any] = {"type": "string"}
@@ -71,6 +79,8 @@ IMAGE_SCHEMA: dict[str, Any] = {
         "size": _p_str("", description='显式尺寸 "WxH"，给出时覆盖 aspect+megapixels'),
         "seed": _p_int(-1, minimum=-1, description="-1 表示随机"),
         "batch_count": _p_int(1, minimum=1, maximum=8),
+        "recipe": _p_str(description="0.5.7 配置方案 id；服务端展开其 slots，"
+                                     "显式参数优先于配方默认值"),
     },
 }
 
@@ -88,6 +98,25 @@ FL2VA_SCHEMA: dict[str, Any] = {
         "size": _p_str(""),
         "seed": _p_int(-1, minimum=-1),
         "audio_mode": _p_enum(["generate", "use_input", "none"], "generate"),
+        "recipe": _p_str(description="0.5.7 配置方案 id（如 builtin_lightx2v8）；"
+                                     "服务端展开其 slots 覆盖采样/LoRA 参数，显式参数优先"),
+        # Recipe knob overrides (v0.5.7 sampling/LoRA slots). Optional, no
+        # defaults — omitted means "take the recipe's value, else engine default".
+        "sampler": _p_str(description="覆盖配方采样器"),
+        "steps": _p_int(minimum=0, description="覆盖配方步数（0=配方自带 knots）"),
+        "cfg": _p_num(minimum=0, description="覆盖配方 CFG"),
+        "shift": _p_str(description="覆盖配方 shift 档"),
+        "knots": _p_str(description="覆盖配方 sigmas knots"),
+        "spark_mode": _p_str(description="覆盖配方 spark 模式"),
+        "spark_tau": _p_num(minimum=0),
+        "spark_warmup": _p_num(minimum=0),
+        "spark_min_rows": _p_int(minimum=0),
+        "step_cache": _p_str(description="覆盖配方 step_cache（off/tea/…）"),
+        "step_cache_thresh": _p_num(minimum=0, maximum=1),
+        "window_mode": _p_str(),
+        "dwd_adapter": _p_str(),
+        "lora": _p_str(description="覆盖配方 LoRA"),
+        "lora_strength": _p_num(minimum=0, maximum=2),
     },
 }
 
@@ -213,7 +242,8 @@ def get_profile(profile_id: str) -> dict[str, Any] | None:
 
 
 def schema_for(profile_id: str, *, video_mp_enum: list[str] | None = None,
-               image_mp_enum: list[str] | None = None) -> dict[str, Any]:
+               image_mp_enum: list[str] | None = None,
+               recipe_enum: list[str] | None = None) -> dict[str, Any]:
     """Return a copy of the profile schema, with live enum augmentation."""
     import copy
 
@@ -229,6 +259,10 @@ def schema_for(profile_id: str, *, video_mp_enum: list[str] | None = None,
     if profile_id == "std.image.standard@1" and image_mp_enum and "megapixels" in props:
         props["megapixels"] = {"type": "string", "enum": image_mp_enum,
                                "default": props["megapixels"].get("default", "4mp")}
+    if recipe_enum and "recipe" in props:
+        props["recipe"] = {"type": "string", "enum": list(recipe_enum),
+                           "description": "0.5.7 配方 id；服务端展开其 slots，"
+                                          "显式参数优先于配方默认值"}
     return schema
 
 
@@ -346,8 +380,45 @@ def validate_ext(ext: Any) -> dict[str, Any]:
 # translation -> Tela /api/generate/* body
 # ---------------------------------------------------------------------------
 
+def merge_recipe(profile_id: str, user_params: dict[str, Any],
+                 recipe_params: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Merge a v0.5.7 recipe's params under the caller's explicit params.
+
+    Returns ``(schema_params, body_extra)``:
+    - ``schema_params``: recipe values for schema-declared keys (aspect/mp/seconds…)
+      with the user's explicit params winning — feed to validate_params().
+    - ``body_extra``: recipe-only engine knobs (sampler/steps/cfg/shift/knots/
+      spark_*/step_cache/lora…) to graft onto the generate body; keys the user
+      set explicitly are excluded so nothing is silently overridden.
+    Unknown recipe keys (prefer_role/prefer_precision/…) are dropped from both.
+    """
+    prof = get_profile(profile_id)
+    if not prof:
+        raise ParamError(f"unknown profile: {profile_id}")
+    props: dict[str, Any] = prof["schema"].get("properties", {})
+    user = dict(user_params or {})
+    # null in a recipe means "engine default" — never forward it anywhere.
+    rec = {k: v for k, v in (recipe_params or {}).items() if v is not None}
+
+    base: dict[str, Any] = {}
+    for key, value in rec.items():
+        if key == "mp" and "megapixels" in props:
+            base["megapixels"] = value
+        elif key in props:
+            base[key] = value
+    base.update(user)  # explicit caller params always win
+
+    extra: dict[str, Any] = {}
+    for key in _RECIPE_BODY_KEYS:
+        if key in rec and key not in user:
+            # null in a recipe means "engine default" — never forward it.
+            extra[key] = rec[key]
+    return base, extra
+
+
 def build_tela_body(profile_id: str, params: dict[str, Any], inputs: dict[str, Any],
-                    ext: dict[str, Any]) -> tuple[str, dict[str, Any]]:
+                    ext: dict[str, Any],
+                    recipe_extra: dict[str, Any] | None = None) -> tuple[str, dict[str, Any]]:
     """Return (kind, tela_body) for the profile.
 
     ``inputs`` values must already be resolved to Tela-local upload paths.
@@ -373,6 +444,11 @@ def build_tela_body(profile_id: str, params: dict[str, Any], inputs: dict[str, A
             "batch_seed_mode": "random",
             "ref_images": list(inputs.get("reference_images") or []),
         }
+        for key in _RECIPE_BODY_KEYS:
+            if key in (recipe_extra or {}) and key not in body:
+                body[key] = recipe_extra[key]
+            if key in params:
+                body[key] = params[key]
     elif profile_id == "std.video.fl2va@1":
         audio_mode = str(params.get("audio_mode", "generate"))
         audio_path = str(inputs.get("audio") or "")
@@ -395,6 +471,12 @@ def build_tela_body(profile_id: str, params: dict[str, Any], inputs: dict[str, A
             "first_frame": str(inputs.get("first_frame") or ""),
             "last_frame": str(inputs.get("last_frame") or ""),
         }
+        # v0.5.7 recipe knobs: recipe slots first, explicit params win.
+        for key in _RECIPE_BODY_KEYS:
+            if key in (recipe_extra or {}) and key not in body:
+                body[key] = recipe_extra[key]
+            if key in params:
+                body[key] = params[key]
     elif profile_id == "std.swap.ref2va@1":
         body = {
             "swap_engine": "ref2va",

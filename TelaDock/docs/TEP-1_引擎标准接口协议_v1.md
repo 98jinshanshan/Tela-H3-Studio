@@ -658,3 +658,64 @@ data: {"seq":1045,"ts":"...","type":"job.state","job_id":"job_01HQ8Z6M2K","state
 - [ ] 取消：queued 立即取消，running 进入 canceling 并最终 canceled，终态重复取消幂等
 - [ ] 未知 `ext` 字段被忽略且作业成功
 - [ ] 管理接口通过引擎端口不可达
+
+---
+
+## 14. v0.5.7 扩展：配方透传（recipe）
+
+Tela v0.5.7 引入配方中心（`GET /api/recipes`，`schema_version=2`）。TEP 将其透传给外部客户端：
+
+- `std.video.fl2va@1` / `std.image.standard@1` 的 params 新增 `recipe` 字段，取值为配方 id
+  （`builtin_lightx2v8` / `builtin_anyflow2` / `builtin_pika6` / `builtin_czx15` /
+  `builtin_native25_tea` / `builtin_pih3_dwd` 等，动态来自引擎）。
+- `GET /engine/v1/schemas/{profile}` 的 `recipe` 属性携带实时 `enum`。
+- 服务端展开配方 params 到引擎 body：`sampler/steps/cfg/shift/knots/spark_*/step_cache/
+  window_mode/dwd_adapter/lora/lora_strength`。
+- **显式参数永远优先**：调用方给出的同名参数覆盖配方值。
+- 配方 `null` 值 = 引擎默认，不转发。
+- 未知配方 id → `400 PARAM_INVALID`（`details.available` 列出可用 id）；
+  配方 `target_task` 与 profile kind 不符 → `400 PARAM_INVALID`，**绝不静默降级**。
+- `prefer_role` 并入 `video_submode`；`prefer_precision` 为工坊内部提示，丢弃。
+
+## 15. v0.5.7 扩展：场景翻译器（translate）
+
+`POST /engine/v1/translate`（Bearer）——把外部短剧平台的场景简报翻译成可直接提交的作业载荷：
+
+```json
+{
+  "scene": {
+    "summary": "月光下的古镇石桥，少女撑伞缓行",
+    "intent": "video",
+    "recipe": "builtin_lightx2v8",
+    "refs": ["asset://sha256:<hex>"],
+    "aspect": "16:9", "seconds": 4
+  },
+  "polish": true,
+  "tier": "balanced"
+}
+```
+
+- `intent`：`image | video | swap | upscale`；缺省时按 `recipe.target_task` 推断（video 否则 image）。
+- `scene.refs` 语义按 intent 映射：video → `first_frame`(+`last_frame`)；swap → `role_image`/
+  `guide_video`/`extra_*`；upscale → `input`；image → `reference_images`。超出个数的 ref 显式丢弃并出 warning。
+- `scene` 中不属于该 profile schema 的字段（如 image 传 `seconds`）→ 显式删除并出 warning，不静默吞掉。
+- `polish: true` → 服务端调用官方 `POST /api/polish-prompt` 挂钩提示词通道；
+  失败（如 LLM 未配置/余额不足）→ 保留原 `summary` 并出 warning，**不阻断翻译**。
+- 响应 `200`：
+
+```json
+{
+  "intent": "video", "profile": "std.video.fl2va@1", "tier": "balanced",
+  "params": { "...": "已校验、已展开配方的完整参数" },
+  "inputs": { "first_frame": "asset://sha256:..." },
+  "prompt": { "raw": "...", "final": "...", "channel": "polish-prompt|none" },
+  "recipe": { "id": "...", "name": "...", "target_task": "video", "expanded": ["steps", "..."] },
+  "warnings": ["..."],
+  "job_template": { "profile": "...", "tier": "...", "params": {}, "inputs": {} }
+}
+```
+
+- `job_template` 可直接作为 `POST /engine/v1/jobs` 的 body 提交（实测 202→done）。
+- 预检走 Tela 自身 `POST /api/preview-cmd`，缺模型时 `422 PARAM_INVALID`（含 `reasons`）。
+- 错误：`400 PARAM_INVALID`（缺 summary/参数非法）、`422 RECIPE_UNSUPPORTED`（未知配方）、
+  `422 PROFILE_UNSUPPORTED`（未知 intent）、`422 PARAM_INVALID`（intent 与配方 target_task 不符）。
